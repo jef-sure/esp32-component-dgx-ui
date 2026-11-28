@@ -41,6 +41,59 @@ The builder reads the project's own declarations:
   its preset) has boards' page as its main one, which holds this builder: the builder says so in a line above the
   project, with the command of the copy of boards it found.
 
+## A new page
+
+"New page", under the pages, makes one; a project of no page shows its form at once. It asks a name of C, of at most
+23 characters and not beginning with `dgx_`, and, where the project has more than one component, the folder. The
+builder writes `<folder>/<name>.json`, a box of a column whose tree takes the name, and puts
+`dgx_ui_tree(<name>.json)` at the end of the component's `CMakeLists.txt`, with the `NAMES` and `APPEARANCE` of the
+page open when the same CMakeLists makes it. The form shows the file and the line before they are written. The new
+page opens with its box selected, and "Add" puts widgets into it.
+
+A page goes into `main/` or `components/<name>/`, a folder whose CMakeLists calls `idf_component_register()`, and is
+made where the builder writes in place: a folder opened, or [from a terminal](#from-a-terminal); not where a save
+comes as a download. The builder changes a CMakeLists only so: this line, and those of [fonts](#fonts) and of an
+appearance made for a page. With no names file the page's names are taken for C by a rule, and its texts take the
+style `<name>_style`, which the program defines ([project_include.cmake](../docs/en/api.md#project_includecmake)).
+
+## Fonts
+
+"Fonts", under the pages, lists the fonts the project's CMakeLists need by `dgx_font_need()` of DGX, and how each
+stands: on the panel, being made, made by a build, or not made with the words of why. "Add a font" asks a name of
+C, a face of this computer found by a filter of its family and style, a size in pixels, the edges (soft of 4 or 2
+bits, or sharp of 1) and letters besides, those the program writes at run time. The builder puts at the end of the
+component's `CMakeLists.txt`
+
+```cmake
+dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS home.json LETTERS "0123456789")
+dgx_fonts_files()
+```
+
+the face by its PostScript name, the pages of the component as its texts, so the font carries every string of them
+as DGX reads a JSON, and `dgx_fonts_files()` where no CMakeLists of the project calls it yet. The build makes the same
+font; on another computer without the face it stops and names it.
+
+[From a terminal](#from-a-terminal), the builder makes such a font at once, by the maker of fonts of the project's
+own DGX, and draws it: a need of a face by its PostScript name and a size in pixels, of the letters of its texts as
+the builder holds them, edits not saved among them, two seconds after the last edit. While the pages are made, a font
+is made with more than its letters: ASCII, the common marks (« » — … № °), and the alphabet of each script its letters
+are of, Cyrillic, Latin with marks or Greek, of those the face has. The panel is given the font of its letters alone,
+cut out of that one: its glyphs and measures those of the font the build makes of them. The server keeps
+every font it makes in a pool, `~/.cache/dgx-ui/fonts/` (`$XDG_CACHE_HOME/dgx-ui/fonts/`), one file a face, size and
+edges of one maker of DGX, for every project of this computer: a font of letters the pool has is given from it, and
+one of a letter it has not is made once, of all. A need the builder does not make, by the rules
+(`MONO`, `FAMILY`), of a file or in points, is drawn after a build, from `build/dgx_fonts/`. Opened from the disk,
+the builder writes the need but makes no font: the build does.
+
+A font reaches a text through a style of the page's appearance: "Appearance", "Styles", its fonts, each a list of the
+project's fonts by face and size; one the project does not need is marked so, as the build would not find it. "Add a
+font…" of that list opens the form under Fonts, and the font added goes into the style. A page with no appearance gets
+one by "Make an appearance" in the side pane: `<folder>/look.json` of the painter's four colours and, when the project
+has a font, a style `text` of its first; with none, no style, and the texts keep the program's. Its call
+`dgx_ui_appearance(look.json)` put before the page's line, and `APPEARANCE look.json` at the end of the page's call,
+when the call is the page's only one and stands on one line. The program then takes the appearance's colours
+([dgx_ui_appearance.h](../docs/en/api.md#dgx_ui_appearanceh)).
+
 ## From a terminal
 
 A server of the component, run in the project's folder, serves the builder and reads and writes the project for it:
@@ -67,8 +120,11 @@ takes a free one and says so, and there the zoom and the language the browser ke
   `dgx_ui_names()` calls name, read anew at each save, and pages and appearances already there; of `.json` and
   `.txt`, into folders that are there; and a PNG file of a picture the builder imports, beside the file of
   pictures' needs or below it, never over a PNG no need names
-  ([A picture from a PNG file](#a-picture-from-a-png-file)). Never a file or folder whose name begins with a dot, nor `CMakeLists.txt`,
-  `CMakeCache.txt`, `CMake*.json`, `requirements.txt`, `sdkconfig*` or `dependencies.lock`, in any case of letters;
+  ([A picture from a PNG file](#a-picture-from-a-png-file)); [a new page](#a-new-page), where no file is, with its
+  line at the end of its component's `CMakeLists.txt`; a [font's](#fonts) need and `dgx_fonts_files()` at the end of
+  it; an appearance for a page, where no file is, its call before the page's line and `APPEARANCE` in that call: the
+  only changes of a CMakeLists it makes. Never a file or folder whose name begins with a dot, nor, but for those
+  lines, `CMakeLists.txt`, `CMakeCache.txt`, `CMake*.json`, `requirements.txt`, `sdkconfig*` or `dependencies.lock`, in any case of letters;
   nothing under `build/`, `managed_components/` or another folder of a build; nothing outside the project, links
   followed. A file it refuses is not saved, and the builder says why.
 - Every page and file it serves is under a Content-Security-Policy: a page calls this server alone, and cannot send
@@ -81,12 +137,16 @@ takes a free one and says so, and there the zoom and the language the browser ke
   with a `CHECKSUMS.json`, every file matches it. These checks keep out a damaged copy, not a forged one: what holds
   is the browser's sandbox, the policy, and this server's own rules of reading and writing. A copy not taken gets
   the server's own page, and the server says why.
-- It runs one program, and only to make a picture the builder imports: the writer of pictures of the project's own
-  DGX, `managed_components/jef-sure__dgx/tools/dgx_images.py`, when its bytes match the `CHECKSUMS.json` the component
-  manager wrote beside it, and no path a request gives. It runs it by its own Python, isolated (`-I`), in a new empty
-  folder, with no environment but `PATH`, for 30 seconds at most, keeping 4 KB of what it prints. A project whose DGX
-  is not the registry's copy, taken by a path or from git, has no `CHECKSUMS.json`: the picture is not made, and the
-  builder says so.
+- It runs three programs, and no path a request gives. To make a picture the builder imports: the writer of pictures
+  of the project's own DGX, `managed_components/jef-sure__dgx/tools/dgx_images.py`, when its bytes match the
+  `CHECKSUMS.json` the component manager wrote beside it; to make a font: the maker of fonts of the same copy,
+  `font2c/dgx_fonts.py`, which builds DGX's `font2c` by the computer's C compiler and FreeType, when every file of the
+  copy matches its `CHECKSUMS.json`. Each by its own Python, isolated (`-I`), in a new empty folder, with no
+  environment but `PATH`, for 30 seconds at most (90 for fonts), keeping 4 KB of what it prints. A project whose DGX
+  is not the registry's copy, taken by a path or from git, has no `CHECKSUMS.json`: the picture or the font is not
+  made, and the builder says so. And fontconfig's `fc-list`, for the faces of the computer.
+- Out of the project it writes the pool of fonts, `~/.cache/dgx-ui/fonts/`, at most 256 files and 64 MB, the oldest
+  let go.
 - It takes only the standard library of Python, so ESP-IDF's Python runs it.
 
 ## With an agent
@@ -145,9 +205,9 @@ done, and the panel shows the title so](../docs/images/builder-agent.png)
 
 | Part | What it does |
 | --- | --- |
-| Pages, widgets | the project's pages; the widgets of the one open, as a tree in the order they are added. Under them: add a widget of a kind, delete, move up and down, wrap in a box. |
+| Pages, fonts, widgets | the project's pages, and [New page](#a-new-page); its [fonts](#fonts), and Add a font; the widgets of the one open, as a tree in the order they are added. Under them: add a widget of a kind, delete, move up and down, wrap in a box. |
 | The panel | the page drawn by the preview, zoomed 1 to 4 times. "Select": a click selects the widget under it, outlined over the panel. "Try": the finger and the six keys go to the page, as on the board, and the events are listed. |
-| Properties | the keys of the selected widget, as the format has them for its kind: words as boxes to tick, numbers and pairs in their ranges, names to pick of the names file's tables, or a new one. An empty number removes its key. |
+| Properties | the keys of the selected widget, as the format has them for its kind: words as boxes to tick, numbers and pairs in their ranges, names to pick of the names file's tables, or a new one. An empty number removes its key. A number that may be a percent has a switch, points or %, chosen before the number is typed too; a pair given one number takes 0 for the other. The looks offered are those that draw the widget's kind, by their names, the others apart; `at` of a widget in a column or a row says which of its numbers the box uses. |
 | Appearance | the appearance of the page open, by forms: [its colours, styles and looks](#the-appearance), drawn on the panel as they are set. |
 | Names | the names file of the page open, by forms: [its lines](#the-names-file), and the names the page uses that the file has not. |
 | Texts | the page, its names file and its appearance as text, edited by hand; the loader's verdict in words, and the cursor put at the byte it stops at. |

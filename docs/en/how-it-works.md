@@ -15,6 +15,7 @@ things as code, and the [API reference](api.md) lists every call.
 | `dgx_ui_msg.h` | messages: offering one to the tree, decoders, code points typed | no |
 | `dgx_ui_post.h` | sending a message through a queue of FreeRTOS, from an interrupt too | no |
 | `dgx_ui_ticker.h` | a message every so many milliseconds | no |
+| `dgx_ui_run.h` | the loop of a program of one tree, ready | no |
 | `dgx_ui_paint.h` | the painter and the looks: all that draws the widgets | yes |
 | `dgx_ui_dropdown.h` | the list of a dropdown, opened as a popup | no |
 | `dgx_ui_transition.h` | pages that change by a slide or a crossfade: two pictures of the screen, composed by the painter and sent | yes |
@@ -374,7 +375,7 @@ covers; a dialog or a list leaves the tree under it seen. See
 | a block of 64 nodes, when the program's array is full | 1792 bytes<!-- sizeof dgx_ui_node_t * DGX_UI_BLOCK --> |
 | a message | 20 bytes<!-- sizeof dgx_ui_msg_t --> |
 | a text box | 28 bytes<!-- sizeof dgx_ui_textbox_t --> and the program's buffer |
-| a tree, `dgx_ui_t` | 100 bytes<!-- sizeof dgx_ui_t --> |
+| a tree, `dgx_ui_t` | 108 bytes<!-- sizeof dgx_ui_t --> |
 | the code of the smallest program, one label fed by a message | about 8 KB |
 | the library's own RAM | pointers of 4 bytes, through which a program reaches only what it names: five in the program of Getting started, 20 bytes (a text set, the place of pages, and three for the loop's `dgx_ui_time()`: the key's repeat, the finger's, the user's idle); a few more with keys, popups and input; and a byte in a look that warns once in the log |
 | the keys and the focus, when the program gives the tree keys or buttons | about 1.5 KB |

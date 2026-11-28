@@ -201,6 +201,7 @@ void dgx_ui_remove(dgx_ui_t *ui, int i)
     }
     free_subtree(ui, i);
     while (ui->count > 0 && !NODE(ui, ui->count - 1)->widget) --ui->count;
+    if (ui->ticks && dgx_ui_tick_prune) dgx_ui_tick_prune(ui); /* the ticks of what was removed let go */
     ui->needs_layout = true;
     if (place_gone) place_hook(ui, PLACE_TOLD); /* the pages on the screen, the chain told: last */
 }
@@ -480,6 +481,8 @@ static bool (*finger_repeat)(dgx_ui_t *home, uint32_t now_ms);
 
 bool (*dgx_ui_idle_hook)(dgx_ui_t *ui, int input, uint32_t ms, const dgx_ui_pointer_t *p, uint32_t *held);
 void (*dgx_ui_idle_step)(dgx_ui_t *ui, uint32_t now_ms);
+void (*dgx_ui_tick_step)(dgx_ui_t *home, uint32_t now_ms);
+void (*dgx_ui_tick_prune)(dgx_ui_t *ui);
 void (*dgx_ui_scroll_follow)(dgx_ui_t *ui, int i);
 bool (*dgx_ui_scroll_take)(dgx_ui_t *ui, int x, int y);
 bool (*dgx_ui_scroll_busy)(const dgx_ui_t *ui, int i);
@@ -1214,6 +1217,7 @@ static bool finger_step(dgx_ui_t *home, uint32_t now_ms)
 bool dgx_ui_time(dgx_ui_t *ui, uint32_t now_ms)
 {
     if (dgx_ui_idle_step) dgx_ui_idle_step(ui, now_ms); /* the idle judged and told */
+    if (dgx_ui_tick_step) dgx_ui_tick_step(ui, now_ms); /* the ticks come: told, the next kept for dgx_ui_wake() */
     if (ui->repeat_key == DGX_UI_REPEAT_FINGER) return finger_repeat(ui, now_ms); /* named by the press that began it */
     if ((uint8_t)ui->repeat_key >= DGX_UI_REPEAT_IDLE) return false; /* none (-1), or the idle's moment: no time asked */
     return repeat_step(ui, now_ms); /* a key is held only after dgx_ui_buttons(), which named the step */

@@ -2,7 +2,9 @@
 """
 test_serve.py: tools/dgx_ui_serve.py on a project in a temporary directory. The builder's files served, nothing else
 of the component, each under the Content-Security-Policy that lets a page call nothing but the server; the project
-listed, read and written by the token of the link; each refusal: another Host, for a file of the page too, no token or
+listed, read and written by the token of the link; a new page, its file and its line at the end of its component's
+CMakeLists, refused for a folder of no component, a name not of C, a file there, a names file or appearance no call
+names, a text of no page, nothing written; each refusal: another Host, for a file of the page too, no token or
 another, a write from another page, a path with "..", from the root, of a backslash, a link leading out, into a folder
 not there, a body too large or cut short; no answer to a question of another origin and no header that keeps the page
 out of a frame. What is read: the CMakeLists, CMakePresets.json, the files the calls name, the pages and appearances
@@ -110,6 +112,8 @@ def stop(process):
     process.stdout.close()
 
 
+umask = os.umask(0o022)  # the test's own umask, which the server takes
+os.umask(umask)
 work = pathlib.Path(tempfile.mkdtemp(prefix="dgx-ui-serve-"))
 try:
     project, outside = work / "demo", work / "outside"
@@ -393,6 +397,65 @@ try:
     status_after, _, _ = ask("POST", at("file", "main/later.json"), "{}\n")
     check(status == 400 and status_after == 200 and (project / "main" / "later.json").read_text() == "{}\n",
           f"a call added, its file written at once: {status} then {status_after}")
+
+    # a new page: its file and its line at the end of its component's CMakeLists, the one write of a CMakeLists; refused,
+    # nothing written
+    x_list = project / "components" / "x" / "CMakeLists.txt"
+    x_before = x_list.read_text()
+    page = '{"dgx-ui": 1, "name": "home", "tree": {"kind": "box", "flags": ["column"]}}\n'
+
+    def new_page(**asked):
+        status, body, _ = ask("POST", "/project/page", json.dumps({"folder": "components/x", "name": "home", "text": page, **asked}))
+        return status, json.loads(body or b"{}")
+    status, made = new_page(names="other.txt")
+    check(status == 200 and (project / "components" / "x" / "home.json").read_text() == page and
+          x_list.read_text() == x_before + "dgx_ui_tree(home.json NAMES other.txt)\n" and
+          made == {"path": "components/x/home.json", "from": "components/x/CMakeLists.txt:3", "call": "dgx_ui_tree(home.json NAMES other.txt)"},
+          f"a new page: its file and its line ({status} {made})")
+    check(stat.S_IMODE((project / "components" / "x" / "home.json").stat().st_mode) == 0o666 & ~umask,
+          f"a new page of the mode a new file takes, not 0600: {oct(stat.S_IMODE((project / 'components' / 'x' / 'home.json').stat().st_mode))}")
+    (project / "components" / "y").mkdir()
+    y_list = project / "components" / "y" / "CMakeLists.txt"
+    y_list.write_bytes(b'idf_component_register(SRCS "y.c")\r\n# the end')
+    status, made = new_page(folder="components/y", name="menu")
+    check(status == 200 and y_list.read_bytes() == b'idf_component_register(SRCS "y.c")\r\n# the end\r\ndgx_ui_tree(menu.json)\r\n' and
+          made.get("from") == "components/y/CMakeLists.txt:3", f"a new page in a CMakeLists of CRLF and no last line end ({status} {made})")
+    (project / "components" / "z").mkdir()
+    (project / "components" / "z" / "CMakeLists.txt").symlink_to(x_list)
+    (project / "components" / "x" / "out.json").symlink_to(outside / "page.json")
+    kept = {path: path.read_bytes() for path in project.rglob("*") if path.is_file() and not path.is_symlink()}
+    for what, asked, code in [
+        ("the same again", {}, 400),
+        ("main/, its CMakeLists of no idf_component_register()", dict(folder="main", name="fresh"), 400),
+        ("a folder of no component", dict(folder="pages"), 400),
+        ("a folder out", dict(folder="components/../.."), 400),
+        ("a component's CMakeLists by a link", dict(folder="components/z"), 400),
+        ("a component not there", dict(folder="components/none"), 400),
+        ("a name of dgx_", dict(name="dgx_home"), 400),
+        ("a name of a digit first", dict(name="1home"), 400),
+        ("a name of a dash", dict(name="my-home"), 400),
+        ("a name longer than 23", dict(name="h" * 24), 400),
+        ("a name of a path", dict(name="../home"), 400),
+        ("a link out where the file would be", dict(name="out"), 400),
+        ("a names file no call names", dict(name="other", names="nothere.txt"), 400),
+        ("a names file out of the project", dict(name="other", names="a/../../../../x.txt"), 400),
+        ("an appearance no call names", dict(name="other", appearance="look.json"), 400),
+        ("a word that would end the call", dict(name="other", names="other.txt) dgx_ui_tree(x.json"), 400),
+        ("a text not JSON", dict(name="other", text="{"), 400),
+        ("a text of no tree", dict(name="other", text='{"dgx-ui": 1}'), 400),
+        ("a text of no dgx-ui", dict(name="other", text='{"tree": {"kind": "box"}}'), 400),
+    ]:
+        status, said = new_page(**asked)
+        check(status == code and said.get("error"), f"a new page, {what}: {status} {said}, not {code}")
+    for what, options, code in [("no token", dict(token_given=False), 401), ("no Origin", dict(origin_given=False), 403),
+                                ("another Host", dict(host_given="evil.example"), 403)]:
+        status, body, _ = ask("POST", "/project/page", json.dumps({"folder": "components/x", "name": "other", "text": page}), **options)
+        check(status == code, f"a new page, {what}: {status} {body}, not {code}")
+    status, body, _ = ask("POST", "/project/page", "not json")
+    check(status == 400, f"a new page asked by no JSON: {status} {body}")
+    changed = [str(path.relative_to(project)) for path, data in kept.items() if path.read_bytes() != data]
+    made = [str(path.relative_to(project)) for path in project.rglob("*") if path.is_file() and not path.is_symlink() and path not in kept]
+    check(not changed and not made and not (outside / "page.json").exists(), f"nothing of a new page refused written: changed {changed}, made {made}")
 
     # a body shorter than its length, the connection's writing side closed: refused, nothing written
     def short_body(close):

@@ -113,7 +113,7 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
     dgx_ui_widget_t w = {0};
     uint32_t        seen = 0;
     size_t          key_at[KEY_COUNT] = {0}, text_at = 0, children_at = 0, text_len = 0;
-    int32_t         v, text_size = 0, lines = 1;
+    int32_t         v, text_size = 0, lines = 1, tick_ms = 0;
     uint32_t        bits;
     int             kind = -1, look = -2, style = -1, id = -1, on = -1, picture = -1, context = -1; /* look -2: not said, -1: null */
     bool            ctx_number = false;
@@ -190,6 +190,7 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
             case K_TEXT_SIZE: ok = dgx_ui_json_integer(&L->read.json, 1, UINT16_MAX, &text_size); break;
             case K_LINES: ok = dgx_ui_json_integer(&L->read.json, 1, 255, &lines); break;
             case K_ID: ok = name_of(L, id_name), id = 0; break;
+            case K_TICK_MS: ok = dgx_ui_json_integer(&L->read.json, 1, TICK_MOST_MS, &tick_ms); break;
             /* the children found and passed over, the editor's object passed over, by the levels the first pass gave */
             case K_CHILDREN: ok = (dgx_ui_json_peek(&L->read.json) == '[' ? (children_at = L->read.json.pos, dgx_ui_json_skip(&L->read.json, SKIP_LEVELS - 2 * depth)) : fail(L, DGX_UI_LOAD_SYNTAX, L->read.json.pos, NULL)); break;
             case K_EDITOR: ok = dgx_ui_json_peek(&L->read.json) == '{' ? dgx_ui_json_skip(&L->read.json, SKIP_LEVELS - 2 * depth) : fail(L, DGX_UI_LOAD_SYNTAX, L->read.json.pos, NULL); break;
@@ -244,6 +245,7 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
     int32_t          *own_offset = scrolls && !w.value ? take_bytes(L, sizeof *own_offset, _Alignof(int32_t)) : NULL; /* its offset, of no place named */
     dgx_ui_textbox_t *box  = texted ? take_bytes(L, sizeof *box, _Alignof(dgx_ui_textbox_t)) : NULL;
     char             *buf  = texted ? take_bytes(L, text_size ? (size_t)text_size : text_len + 1, 1) : NULL;
+    dgx_ui_tick_t    *tick = tick_ms ? take_bytes(L, sizeof *tick, _Alignof(dgx_ui_tick_t)) : NULL; /* its tick, given once it is added */
     ++L->nodes;
     int self = -1;
     if (L->build) {
@@ -265,6 +267,7 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
         if (self < 0) return fail(L, DGX_UI_LOAD_NODES, at, NULL);
         if (L->top < 0) L->top = self;
         if (id_entry >= 0) L->ids[id_entry] = self;
+        if (tick) dgx_ui_tick(L->ui, self, tick, (uint32_t)tick_ms);
     }
     *self_out = self, *children_out = children_at;
     return true;

@@ -187,6 +187,23 @@ static bool same_on_made_tables(const generate_case_t *c, const dgx_ui_load_need
 }
 
 /* one case: the loaded tree and the made one, the same */
+/* the ticks of a tree, by their widget's place in the order and their period, sorted: as many as it has, at most 128 */
+static int ticks_of(const dgx_ui_t *ui, const dgx_ui_widget_t *const *widgets, int count, long long out[128])
+{
+    int n = 0;
+    for (const dgx_ui_tick_t *t = ui->ticks; t && n < 128; t = t->next) {
+        int at = 0;
+        while (at < count && widgets[at] != t->widget) ++at;
+        out[n++] = (long long)at << 32 | t->period_ms;
+    }
+    for (int i = 1; i < n; ++i)
+        for (int j = i; j > 0 && out[j - 1] > out[j]; --j) {
+            const long long swap = out[j];
+            out[j] = out[j - 1], out[j - 1] = swap;
+        }
+    return n;
+}
+
 static bool same_trees(const generate_case_t *c)
 {
     static dgx_ui_node_t       loaded_nodes[128], made_nodes[128];
@@ -214,6 +231,13 @@ static bool same_trees(const generate_case_t *c)
     const int              count = same ? order_of(&loaded, 0, a, pa, 0, -1) : 0;
     same                         = same && count == order_of(&made, 0, b, pb, 0, -1);
     for (int k = 0; same && k < count; ++k) same = same_widget(a[k], b[k], c->default_style) && pa[k] == pb[k];
+    /* the ticks: the same widgets, the same periods */
+    if (same) {
+        long long ta[128], tb[128];
+        const int na = ticks_of(&loaded, a, count, ta), nb = ticks_of(&made, b, count, tb);
+        same = na == nb && !memcmp(ta, tb, (size_t)na * sizeof *ta);
+        if (!same) fprintf(stderr, "  %s: %d ticks loaded, %d made, or not the same\n", c->name, na, nb);
+    }
     /* the ids: written alike */
     for (int k = 0; same && k < ID_COUNT; ++k) {
         const int written = c->rule_ids[k] ? *c->rule_ids[k] : *id_places[k];

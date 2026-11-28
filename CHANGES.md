@@ -1,5 +1,20 @@
 # Changes
 
+## 0.1.13 - 2026-11-28
+
+- Ticks of widgets: "tick_ms" of a description and dgx_ui_tick() tell the widget's on_event DGX_UI_EVENT_TICK every
+  so many ms; dgx_ui_wake() wakes the loop for it. A tree is 108 bytes (was 100), a dropdown's popup 296 (was 288).
+- dgx_ui_run.h: the loop of a program of one tree, ready: its page, its appearance, DGX-DI's touch, its tickers.
+- The builder: New page; Fonts, a face of the computer made at once by the project's DGX and kept in a pool; Make an
+  appearance; a style's font picked of the project's; a switch of points or percent; looks named, those of the
+  widget's kind first; notes under at, id, text_size and tick_ms.
+- The builder's server writes a new file of the mode a new file takes, not 0600.
+- dgx_ui_tree() and dgx_ui_appearance() with no HEADERS declare what they name by the rule, the handlers, takes, values,
+  styles, pictures and fonts, in dgx_ui_program/<files>.h, included by their .h. With HEADERS it is empty.
+- Setting a text of a string constant logs once that it changes nothing.
+- A program that uses none of this is about 0.2 KB larger: the getting-started page 260848 -> 261072 bytes on an
+  ESP32-C3, 242096 -> 242288 on an ESP32.
+
 ## 0.1.12 - 2026-11-27
 
 - The version of 0.1.10 and 0.1.11 in the ESP Component Registry: the builder mounted in boards' page, and one MCP

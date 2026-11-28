@@ -28,8 +28,10 @@ _Static_assert(DGX_UI_COLUMN == 1 << 0 && DGX_UI_ROW == 1 << 1 && DGX_UI_STRETCH
                "a word's bit is 1 << its place");
 
 /* the keys of a widget, and the kinds each means something for */
-enum { K_KIND, K_FLAGS, K_STATE, K_PAD, K_GAP, K_AT, K_WANT, K_MIN, K_MAX, K_STEP, K_TAG, K_LOOK, K_VALUE, K_PICTURE, K_STYLE, K_ON_EVENT, K_TAKE, K_CTX, K_TEXT, K_TEXT_SIZE, K_LINES, K_ID, K_CHILDREN, K_EDITOR, KEY_COUNT };
-static const char *const keys[KEY_COUNT] = {"kind", "flags", "state", "pad", "gap", "at", "want", "min", "max", "step", "tag", "look", "value", "picture", "style", "on_event", "take", "ctx", "text", "text_size", "lines", "id", "children", "editor"};
+enum { K_KIND, K_FLAGS, K_STATE, K_PAD, K_GAP, K_AT, K_WANT, K_MIN, K_MAX, K_STEP, K_TAG, K_LOOK, K_VALUE, K_PICTURE, K_STYLE, K_ON_EVENT, K_TAKE, K_CTX, K_TEXT, K_TEXT_SIZE, K_LINES, K_ID, K_TICK_MS, K_CHILDREN, K_EDITOR, KEY_COUNT };
+static const char *const keys[KEY_COUNT] = {"kind", "flags", "state", "pad", "gap", "at", "want", "min", "max", "step", "tag", "look", "value", "picture", "style", "on_event", "take", "ctx", "text", "text_size", "lines", "id", "tick_ms", "children", "editor"};
+/* a widget's tick (dgx_ui_tick()): every so many ms, 1 ms to some 24 days */
+enum { TICK_MOST_MS = INT32_MAX };
 enum {
     ALL       = 0x1fff,
     BOXED     = 1u << DGX_UI_BOX, /* a scrolling box's offset and step: a box of no "scroll" refused them */
@@ -40,4 +42,4 @@ enum {
     OWN_LOOKS = 1u << DGX_UI_BOX | 1u << DGX_UI_FRAME | 1u << DGX_UI_LABEL, /* the core's own look when none is said */
 };
 static const uint16_t key_kinds[KEY_COUNT] = {ALL,    ALL,    ALL,    HOLDING, HOLDING,  ALL,    ALL,    VALUED, VALUED, VALUED | BOXED, ALL, ALL,
-                                              VALUED | BOXED, PICTURED, TEXTED, ALL,   ALL,      ALL,    TEXTED, TEXTED, TEXTED, ALL, HOLDING, ALL};
+                                              VALUED | BOXED, PICTURED, TEXTED, ALL,   ALL,      ALL,    TEXTED, TEXTED, TEXTED, ALL, ALL, HOLDING, ALL};

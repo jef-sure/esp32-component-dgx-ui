@@ -44,7 +44,7 @@ let failures = 0, held = 0;
                                           ['+5%', [SYNTAX]], ['05%', [SYNTAX]], ['%', [SYNTAX]]];
     const kinds = format.kinds;
     const byKey = Object.fromEntries(format.keys.map(entry => [entry.key, entry]));
-    if (kinds.length !== 13 || format.keys.length !== 24 || format.version !== 1) console.error('  the format\'s shape'), ++failures;
+    if (kinds.length !== 13 || format.keys.length !== 25 || format.version !== 1) console.error('  the format\'s shape'), ++failures;
 
     for (const entry of format.keys) {
         for (const kind of entry.kinds) {

@@ -5,9 +5,11 @@ test_generate.py <dgx_ui_c> <directory> <compile command...>: dgx_ui_c against t
 The descriptions of the cases are written to the directory and dgx_ui_c is run on each, with the names file of the
 program of test_generate.c or by its rule. Every description it took is compiled with test_generate.c by the compile
 command given (the program's sources and flags; this adds the files, -I the directory and -o), and the program adds
-each made tree beside the loaded one and holds them together. What dgx_ui_c said of each description it refused is
-held against what the loader says of it, the code, the byte and the name; the first comment of a file made by the rule
-names what was not checked, and one made by a names file that gives every table names nothing.
+each made tree beside the loaded one and holds them together, their widgets' ticks too; one case is made with no
+header of the program's, what it names by the rule declared by the made dgx_ui_program/<files>.h alone. What dgx_ui_c said of
+each description it refused is held against what the loader says of it, the code, the byte and the name; the first
+comment of a file made by the rule names what was not checked, and one made by a names file that gives every table
+names nothing.
 
 The cases: the description of every kind and key, by the names file and by the rule; trees made by chance, by the
 names file (some made wrong on purpose: an unknown name, a key of no meaning, a number for a ctx its handler does not
@@ -68,6 +70,8 @@ partial_path = os.path.join(work, "partial.txt")
 with open(partial_path, "w") as out:
     out.write("look slider\nvalue volume &volume\n")
 PARTIAL = {"partial_slider", "partial_unknown_on", "partial_no_style", "partial_no_look"}
+# made with no header of the program's: what it names by the rule declared by the made dgx_ui_program/<files>.h alone
+NO_HEADERS = {"program_alone"}
 
 
 def make_tables(names, prefix, *options):
@@ -94,14 +98,14 @@ def names_of(table, rule):
 EVERY = r'''{"tree": {"children": [
   {"kind": "label", "text": "Volume é😀", "id": "title", "lines": 2, "style": "SMALL", "text_size": 40},
   {"kind": "slider", "value": "VOLUME", "min": -5, "max": 100, "step": 5, "want": [0, 12], "id": "slider", "tag": 7},
-  {"kind": "button", "text": "Less", "on_event": "step", "flags": ["repeat"], "ctx": -5, "id": "less"},
+  {"kind": "button", "text": "Less", "on_event": "step", "flags": ["repeat"], "ctx": -5, "id": "less", "tick_ms": 1000},
   {"kind": "frame", "flags": ["row", "stretch"], "pad": 3, "gap": 4, "at": [2, -3], "want": [80, 20], "take": "take", "children": [
      {"kind": "switch", "value": "ticked", "text": "Tick", "look": "checkbox"},
      {"kind": "radio", "value": "choice", "step": 2, "text": "Two", "state": ["disabled"]}]},
   {"kind": "list", "value": "picked", "max": 2, "text": "a\nb\nc", "want": [0, 30]},
   {"kind": "dropdown", "value": "picked", "max": 2, "text": "a\nb\nc"},
   {"kind": "input", "text_size": 8, "look": "mine"},
-  {"kind": "picture", "picture": "DOT"},
+  {"kind": "picture", "picture": "DOT", "tick_ms": 2147483647},
   {"kind": "icon", "picture": "dots", "value": "picked", "max": 1, "look": "picture"},
   {"kind": "own", "look": "ring", "value": "volume", "max": 100, "want": [30, 30], "pad": 5, "children": [{"kind": "box", "look": null}]},
   {"kind": "button", "picture": "dot", "look": "picture_button", "on_event": "page", "ctx": "settings", "id": "go", "state": ["hidden"]},
@@ -235,6 +239,8 @@ class Chance:
                 keys.append('"ctx": "other"')
         if rand.randint(0, 9) == 0:
             keys.append('"take": "take"')
+        if rand.randint(0, 7) == 0:
+            keys.append(f'"tick_ms": {rand.choice([1, rand.randint(2, 70000), 2147483647])}')
         if self.ids and rand.randint(0, 5) == 0:
             name = self.ids.pop(rand.randrange(len(self.ids)))
             self.ids_used.append(name)
@@ -301,6 +307,9 @@ for k in range(20):
 # the texts: in buffers of several sizes, one of a byte, the last widget's buffered; none buffered; none at all; a tree
 # named otherwise than its prefix
 cases += [
+    ("program_alone", '{"dgx-ui": 1, "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "slider", "value": "volume", "max": 9, '
+                      '"on_event": "step", "tick_ms": 500}, {"kind": "label", "text": "x", "style": "small", "take": "take"}, '
+                      '{"kind": "icon", "picture": "dots", "value": "picked", "max": 1, "look": "picture"}]}}', True, []),
     ("buffers", '{"dgx-ui": 1, "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "label", "text": "Hello", "text_size": 12}, '
                 '{"kind": "input", "text_size": 1}, {"kind": "button", "text": "Go", "on_event": "saved"}, {"kind": "label", "text": "a\\nb", "lines": 2}, '
                 '{"kind": "label", "text": "Last one", "text_size": 30, "style": "small"}]}}', False, []),
@@ -377,7 +386,7 @@ def run_tool(name, text, rule, names=None, prefix=None):
     path = os.path.join(work, name + ".json")
     with open(path, "w", encoding="utf-8", errors="surrogateescape") as out:
         out.write(text)
-    command = [tool, "-i", "generate_program.h", "-d", work]
+    command = [tool, "-d", work] if name in NO_HEADERS else [tool, "-i", "generate_program.h", "-d", work]
     if not rule:
         command += ["-n", names or names_path]
     if prefix is None and named(text) != name:

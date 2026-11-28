@@ -197,7 +197,8 @@ static inline void dgx_ui_wake_in(dgx_ui_paint_t *paint, uint32_t ms)
 
 /**
  * @brief How long the loop may wait before it calls dgx_ui_paint() and dgx_ui_time() again: the least of the moments
- * the looks named at the last pass (counted from its now_ms) and of the next repeat of a key held (ui; NULL none).
+ * the looks named at the last pass (counted from its now_ms), of the next repeat of a key held and of the next tick of
+ * a widget (dgx_ui_tick()) of ui (NULL none) and the trees over it.
  *
  *     const bool     more = dgx_ui_paint(&ui, &paint, now) | dgx_ui_time(&ui, now);
  *     const uint32_t wait = dgx_ui_wake(&paint, &ui, now);
@@ -219,6 +220,10 @@ static inline uint32_t dgx_ui_wake(const dgx_ui_paint_t *paint, const dgx_ui_t *
     }
     if (ui && ui->repeat_key >= 0) {
         const int32_t left = (int32_t)(ui->repeat_at - now_ms);
+        if ((uint32_t)(left > 0 ? left : 0) < wait) wait = (uint32_t)(left > 0 ? left : 0);
+    }
+    if (ui && ui->tick_waits) { /* the next tick of a widget, as dgx_ui_time() saw them */
+        const int32_t left = (int32_t)(ui->tick_at - now_ms);
         if ((uint32_t)(left > 0 ? left : 0) < wait) wait = (uint32_t)(left > 0 ? left : 0);
     }
     return wait;

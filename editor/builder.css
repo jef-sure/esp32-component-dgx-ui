@@ -1,4 +1,6 @@
-/* The builder's look: every rule under .dgx-ui-builder, so that a page hosting it keeps its own. */
+/* The builder's look: every rule under .dgx-ui-builder, so that a page hosting it keeps its own. A class the hosting
+   page's rules style too (.project, .said, .name, .count of jef-sure/boards' page) is set here whole: what the builder
+   leaves unsaid of it, the page's rules would say. */
 .dgx-ui-builder {
     color-scheme: light dark;
     --line: light-dark(#d5d9e0, #3a3f4a);
@@ -45,7 +47,7 @@
 .dgx-ui-builder .banner { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--wrong); color: var(--wrong); font-weight: 600; }
 .dgx-ui-builder .start { padding: 24px; color: var(--muted); max-width: 60em; }
 
-.dgx-ui-builder main { flex: 1; display: grid; grid-template-columns: 270px minmax(0, 1fr) 320px; min-height: 0; }
+.dgx-ui-builder main { flex: 1; display: grid; grid-template-columns: clamp(220px, 18vw, 300px) minmax(0, 1fr) clamp(320px, 26vw, 480px); min-height: 0; }
 .dgx-ui-builder .pane { overflow: auto; padding: 8px; min-height: 0; }
 .dgx-ui-builder .pane.tree { border-right: 1px solid var(--line); }
 .dgx-ui-builder .pane.properties { border-left: 1px solid var(--line); }
@@ -60,14 +62,25 @@
 .dgx-ui-builder .node.refused { outline: 2px solid var(--wrong); outline-offset: -2px; color: var(--wrong); }
 .dgx-ui-builder .widgets:focus { outline: 1px dotted var(--accent); }
 .dgx-ui-builder .operations { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
-.dgx-ui-builder .project { margin-top: 10px; font-size: 13px; }
-.dgx-ui-builder ul.said { margin: 4px 0; padding-left: 18px; font-size: 12px; }
+.dgx-ui-builder .project { display: block; margin-top: 10px; font-size: 13px; font-weight: 400; }
+.dgx-ui-builder .new-page { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; padding: 6px; border: 1px solid var(--line); border-radius: 4px; }
+.dgx-ui-builder .new-page label { display: flex; gap: 6px; align-items: center; }
+.dgx-ui-builder .new-page input[type=text], .dgx-ui-builder .new-page select { flex: 1; }
+.dgx-ui-builder .new-page p { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.dgx-ui-builder .new-page button { align-self: flex-start; }
+.dgx-ui-builder .new-page-button { margin: 6px 0; }
+.dgx-ui-builder .font-need { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; padding: 1px 0; font-size: 13px; }
+.dgx-ui-builder .font-need .font-name { font-family: ui-monospace, monospace; font-weight: 600; }
+.dgx-ui-builder .font-need .said-font { flex-basis: 100%; font-size: 12px; white-space: pre-wrap; }
+.dgx-ui-builder .new-font select[size] { width: 100%; }
+.dgx-ui-builder .new-font input[type=number] { width: 5em; flex: none; }
+.dgx-ui-builder ul.said { margin: 4px 0; padding: 0 0 0 18px; font-size: 12px; background: none; border-radius: 0; white-space: normal; }
 
 .dgx-ui-builder .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 .dgx-ui-builder .toolbar .close { margin-left: auto; }
 .dgx-ui-builder .keys { display: inline-flex; gap: 4px; }
 .dgx-ui-builder .opened { padding: 4px 8px; border: 1px solid var(--accent); border-radius: 4px; }
-.dgx-ui-builder .stage { position: relative; }
+.dgx-ui-builder .stage { position: relative; width: fit-content; margin: 0 auto; }
 .dgx-ui-builder .stage canvas { display: block; image-rendering: pixelated; border: 1px solid var(--line); cursor: crosshair; }
 .dgx-ui-builder .stage canvas.stale { opacity: 0.35; filter: grayscale(1); }
 .dgx-ui-builder .outline {
@@ -82,21 +95,43 @@
 .dgx-ui-builder .files p { margin: 2px 0; }
 .dgx-ui-builder .files label { display: block; margin: 4px 0; }
 .dgx-ui-builder .files .buttons { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
-.dgx-ui-builder .field { display: flex; gap: 6px; align-items: center; padding: 2px 0; flex-wrap: wrap; }
-.dgx-ui-builder .field .key { width: 70px; flex: none; font-family: ui-monospace, monospace; font-size: 12px; }
+/* a field: its key, its control and the button that removes it, each in a column of its own, the control taking all of
+   its column and no more; a note under them, the whole width */
+.dgx-ui-builder .field { display: grid; grid-template-columns: 76px minmax(0, 1fr) 26px; gap: 2px 6px; align-items: center; padding: 2px 0; }
+.dgx-ui-builder .field > * { grid-column: 2; min-width: 0; }
+.dgx-ui-builder .field > .key { grid-column: 1; font-family: ui-monospace, monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.dgx-ui-builder .field > .remove { grid-column: 3; justify-self: end; }
+.dgx-ui-builder .field > p.note { grid-column: 1 / -1; margin: 0 0 4px; font-size: 12px; }
+/* a variant of a style's fonts: its number, its font, and its buttons, in one row */
+.dgx-ui-builder .variant > .field { display: flex; flex-wrap: wrap; gap: 4px; }
+.dgx-ui-builder .variant > .field > .key { width: 1.5em; flex: none; }
+.dgx-ui-builder .variant > .field > select { flex: 1 1 8em; width: auto; }
+.dgx-ui-builder .field > select, .dgx-ui-builder .field > input[type=text], .dgx-ui-builder .field .name > select { width: 100%; min-width: 0; }
 .dgx-ui-builder .field.absent .key { color: var(--muted); }
 .dgx-ui-builder .field.foreign .key { color: var(--wrong); }
-.dgx-ui-builder .field input[type=text] { flex: 1; min-width: 4em; }
-.dgx-ui-builder .field .pair { display: flex; gap: 4px; flex: 1; }
-.dgx-ui-builder .field .pair input { width: 5em; }
+.dgx-ui-builder .field.unused > .key { text-decoration: line-through; color: var(--muted); }
+.dgx-ui-builder .field.unused > :not(.key):not(.remove):not(.note) { opacity: 0.55; }
+.dgx-ui-builder .field input[type=text] { min-width: 0; }
+.dgx-ui-builder .field .pair { display: flex; gap: 6px; min-width: 0; }
+.dgx-ui-builder .field .pair input { flex: 1 1 0; width: 0; min-width: 2.5em; }
 .dgx-ui-builder .field .percent { padding: 0 5px; }
-.dgx-ui-builder .field .name { display: flex; gap: 4px; flex: 1; }
-.dgx-ui-builder .field .words { display: flex; flex-wrap: wrap; gap: 2px 8px; flex: 1; font-size: 12px; }
+.dgx-ui-builder .field .pair .one { display: flex; gap: 2px; align-items: center; flex: 1 1 0; min-width: 0; }
+.dgx-ui-builder .field .units { flex: none; }
+.dgx-ui-builder .field .units { display: inline-flex; }
+.dgx-ui-builder .field .units button { padding: 0 5px; font-size: 12px; border-radius: 0; }
+.dgx-ui-builder .field .units button:first-child { border-radius: 4px 0 0 4px; }
+.dgx-ui-builder .field .units button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+.dgx-ui-builder .field .units button.here { background: var(--mark); font-weight: 600; }
+.dgx-ui-builder .field .name { display: flex; flex-wrap: wrap; gap: 4px; font: inherit; overflow-wrap: normal; }
+.dgx-ui-builder .field .name > input { flex: 1 1 100%; width: 100%; }
+.dgx-ui-builder .field .words { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12px; }
 .dgx-ui-builder .field .remove { padding: 0 6px; }
 
 .dgx-ui-builder footer {
-    display: flex; gap: 12px; flex-wrap: wrap; padding: 4px 12px; border-top: 1px solid var(--line); font-size: 12px; max-height: 6em; overflow: auto;
+    display: flex; gap: 12px; padding: 4px 12px; border-top: 1px solid var(--line); font-size: 12px; white-space: nowrap; overflow: hidden;
 }
+.dgx-ui-builder footer > * { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dgx-ui-builder footer > .said-last { flex: 1; }
 .dgx-ui-builder .asking { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.35); }
 .dgx-ui-builder .asking .dialog { max-width: 36em; padding: 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--back); }
 
@@ -125,7 +160,7 @@
 .dgx-ui-builder .names .name-row.here .entry-name { background: var(--mark); }
 .dgx-ui-builder .names .entry-name { width: 8em; flex: none; font-family: ui-monospace, monospace; font-size: 12px; }
 .dgx-ui-builder .names .expr { flex: 1; min-width: 6em; font-family: ui-monospace, monospace; font-size: 12px; }
-.dgx-ui-builder .names .count { width: 4em; }
+.dgx-ui-builder .names .count { width: 4em; margin-left: 0; font-size: inherit; }
 .dgx-ui-builder .names .word { font-size: 12px; }
 .dgx-ui-builder .names .comment { flex-basis: 100%; padding-left: 8.5em; }
 .dgx-ui-builder .names .missing code { font-size: 12px; }

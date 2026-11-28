@@ -12,6 +12,7 @@ explained in [How it works](how-it-works.md); the [Cookbook](cookbook.md) shows 
 | [`dgx_ui_msg.h`](#dgx_ui_msgh) | a message, offering it to a tree, decoders, code points typed |
 | [`dgx_ui_post.h`](#dgx_ui_posth) | sending a message through a queue of FreeRTOS |
 | [`dgx_ui_ticker.h`](#dgx_ui_tickerh) | a message every so many milliseconds |
+| [`dgx_ui_run.h`](#dgx_ui_runh) | the loop of a program of one tree, ready: its page, its appearance, the touch, its tickers |
 | [`dgx_ui_paint.h`](#dgx_ui_painth) | the painter, the looks and their parameters |
 | [`dgx_ui_dropdown.h`](#dgx_ui_dropdownh) | the list of a dropdown, opened as a popup |
 | [`dgx_ui_transition.h`](#dgx_ui_transitionh) | pages that change by a slide or a crossfade |
@@ -22,7 +23,7 @@ explained in [How it works](how-it-works.md); the [Cookbook](cookbook.md) shows 
 | [`dgx_ui_picture_file.h`](#dgx_ui_picture_fileh) | pictures of a file of DGX, made of PNG files when the program is built, read where they lie into a table of the widgets' pictures |
 | [`project_include.cmake`](#project_includecmake) | three calls of CMake: descriptions, names files and appearances made C when the program is built |
 
-All public names begin with `dgx_ui_` or `DGX_UI_`. Every header has `extern "C"` for C++. Version 0.1.12: the names and
+All public names begin with `dgx_ui_` or `DGX_UI_`. Every header has `extern "C"` for C++. Version 0.1.13: the names and
 the signatures are fixed since 0.1.0; one that would break a program comes only with 0.2.
 
 One task owns a tree. Every call below is made by that task, except those of `dgx_ui_post.h`, which any task may
@@ -217,6 +218,7 @@ expression in C and in C++. A percent is of pixels: the unit multiplies the poin
 | `DGX_UI_EVENT_EDIT` | a field was clicked, or activated by a key while it has the focus: the program opens its editor, a keyboard |
 | `DGX_UI_EVENT_SHOWN` | told to the root of a tree: the tree came to the screen. It opened as a popup with no page over it, or the page over it closed. Never told to the first tree at the start, nor for `dgx_ui_show()` of a widget |
 | `DGX_UI_EVENT_COVERED` | told to the root of a tree: the tree left the screen. A page opened over it, or it closed while it was shown |
+| `DGX_UI_EVENT_TICK` | its tick came, every so many ms of `dgx_ui_tick()` or of `"tick_ms"`: the program's time, never the user |
 
 `on_event()` is told only what the user did, never what the program set. The two events of a root, `DGX_UI_EVENT_SHOWN` and
 `DGX_UI_EVENT_COVERED`, are the exception: they are told whoever opened or closed the popups, the program too; see
@@ -296,7 +298,7 @@ A widget in a tree, 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM on a 32-bit chi
 
 ### The tree
 
-`dgx_ui_t` is a tree and what the pointer and the keys are doing to it, 100 bytes<!-- sizeof dgx_ui_t -->. The program fills it by
+`dgx_ui_t` is a tree and what the pointer and the keys are doing to it, 108 bytes<!-- sizeof dgx_ui_t -->. The program fills it by
 `dgx_ui_init()` and changes it by the calls only. Its first members are the program's to read, and a look's: `first`,
 `first_size` and `count`, the nodes; `root_rect`, where the root is laid; `screen_w` and `screen_h`; `unit`;
 `focus`, the number of the focused widget, and `pressed`, the one the pointer is held on, both -1 for none; `popup`,
@@ -383,8 +385,25 @@ its behaviour's `key`: [A look and a behaviour](#a-look-and-a-behaviour).
 | `bool dgx_ui_buttons(dgx_ui_t *ui, uint32_t held, uint32_t now_ms)` | The buttons held now. Each that went down is its key; next, previous, more and less repeat while held. Call it at every tick with all the buttons held, also when the program itself acts on one: a button it did not see go down is a new press at the next call. `true` when a widget took a key. |
 | `bool dgx_ui_time(dgx_ui_t *ui, uint32_t now_ms)` | The time step of the logic: a held key repeats when its time comes, and a button of `DGX_UI_REPEAT` held by the finger, in the tree or in a popup over it, is told again; the user's idle, when the program named one for this tree, is judged and told. `true` while such a key or button is held: the loop asks for time. |
 | `void dgx_ui_focus(dgx_ui_t *ui, int i)` | The focus put on a widget, which is told `DGX_UI_EVENT_FOCUS`; -1: on none. A widget that cannot take it (hidden, disabled, of the program's own without `DGX_UI_BEHAVIOR_FOCUS`): on none. |
+| `bool dgx_ui_tick(dgx_ui_t *ui, int i, dgx_ui_tick_t *tick, uint32_t period_ms)` | Widget i told `DGX_UI_EVENT_TICK` every `period_ms` by `dgx_ui_time()` of its tree, or of home under it: the first at the next call, then whenever its time comes, the loop woken for it by `dgx_ui_wake()`; once after a stall, never a burst. A tree covered by a page ticks on. The tick ends when the widget is removed; the same tick given again moves to the widget given. `false`: no widget there, or `period_ms` 0. |
 
 A held key repeats `DGX_UI_REPEAT_FIRST_MS`, 500 ms, after it went down, and every `DGX_UI_REPEAT_MS`, 100 ms, after.
+
+```c
+struct dgx_ui_tick_t {
+    dgx_ui_tick_t         *next;      /* the tree's next tick */
+    const dgx_ui_widget_t *widget;    /* the widget it was given for: one put in its slot later is not told */
+    uint32_t               period_ms;
+    uint32_t               at_ms;     /* the next, once begun */
+    int16_t                i;
+    bool                   begun;
+};
+```
+
+A tick, 20 bytes<!-- sizeof dgx_ui_tick_t --> of the program's memory on a 32-bit chip, alive while its widget is in
+the tree; the library fills it. A page made C keeps the ticks of its `"tick_ms"` in an array of its own, and a page
+loaded in the memory of its load. The code of the ticks comes with `dgx_ui_tick()`, so with the loader of
+descriptions too, which takes `"tick_ms"`. A program of neither carries the tests of the pointers to it alone.
 
 ### Which key a button gives
 
@@ -725,7 +744,7 @@ any number of boxes.
 | `void dgx_ui_textbox_init(dgx_ui_textbox_t *box, char *buf, int size, int lines, const dgx_ui_text_style_t *style)` | A text box over the program's buffer of `size` bytes, empty, of so many lines. A text set is cut to `size - 1` bytes. |
 | `bool dgx_ui_text_printf(dgx_ui_t *ui, int i, const char *format, ...)` | The text of a widget set as by `printf()`, cut to its buffer on a whole letter of UTF-8. `true` when it changed. With a buffer of up to 256 bytes the same text changes nothing; a longer buffer is taken as changed every time. |
 | `bool dgx_ui_text_vprintf(dgx_ui_t *ui, int i, const char *format, va_list args)` | The same with a `va_list`. |
-| `bool dgx_ui_text_set(dgx_ui_t *ui, int i, const char *text)` | The text set as it is. |
+| `bool dgx_ui_text_set(dgx_ui_t *ui, int i, const char *text)` | The text set as it is. A text of a string constant, `DGX_UI_TEXT_CONST()` or a description's text with no `"text_size"`, is not changed by it nor by `dgx_ui_text_printf()`: `false`, and the tree logs it once. |
 | `void dgx_ui_text_written(dgx_ui_t *ui, int i)` | The program wrote the buffer of the widget's text box itself, or pointed the box at another string: the widget is fitted and drawn again, its text begun anew, and a list open over its tree that shows the box is told, as by `dgx_ui_text_set()`. It does not look whether the text differs. A buffer with no 0 within its size is ended at `size - 1`, on a whole letter. |
 | `DGX_UI_TEXT_CONST(text, line_count, text_style)` | The initializer of a text box over a string constant: `static dgx_ui_textbox_t yes = DGX_UI_TEXT_CONST("Yes", 1, &style);`. No buffer, no call. It names every member in its order, so C++ takes it too. |
 | `void dgx_ui_text_appear(dgx_ui_t *ui, int i, int letter_ms)` | The text appears letter by letter from the next pass, a letter every so many ms; 0: all at once. A text set later appears too. For `dgx_ui_look_lines`. |
@@ -812,6 +831,73 @@ of FreeRTOS.
 | ---- | ------------ |
 | `bool dgx_ui_ticker_start(dgx_ui_ticker_t *ticker, QueueHandle_t queue, int what, uint32_t period_ms)` | Ticks from now on. The struct is zeroed before the first start; a static one is. `false`: no timer could be made, or the ticker runs already. |
 | `void dgx_ui_ticker_stop(dgx_ui_ticker_t *ticker)` | No more ticks. The struct must live until `on_its_way` is 0 after this: a tick still in the queue writes into it when it is done with. |
+
+## dgx_ui_run.h
+
+The loop a program of one tree runs, ready: the colours of its appearance packed for the screen, its page added as
+the root, then the loop of the task that owns the tree, as [examples/hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.13/examples/hello/main/main.c)
+writes it: the messages of its queue given to the widgets and to the program, the time, the paint, the sleep till a
+message comes or a widget asks for a moment. With [DGX-DI](https://github.com/jef-sure/esp32-component-dgx-di), the
+touch read at a tick and given to the tree, as `dgx_ui_di_pointer()` gives it; the buttons too, when the program gives a
+function that reads them. All of it `static inline`: a program that does not call it pays nothing.
+
+```c
+typedef struct dgx_ui_run_ticker_t {
+    int      what;      /* the program's number of its message; not DGX_UI_RUN_INPUT */
+    uint32_t period_ms;
+} dgx_ui_run_ticker_t;
+
+typedef struct dgx_ui_run_t {
+    dgx_screen_t              *scr;          /* the screen the tree is drawn on */
+    const dgx_ui_appearance_t *appearance;   /* made by dgx_ui_appearance(): its colours packed for scr; NULL: colors */
+    const uint32_t            *colors;       /* the painter's table, packed by the program, when no appearance */
+    int                        color_count;
+    int (*page)(dgx_ui_t *ui, int parent);   /* made by dgx_ui_tree(), <name>_add: the page, added as the root */
+    int                        nodes;        /* the widgets the tree may hold; 0: DGX_UI_RUN_NODES */
+    int                        unit;         /* pixels a point; 0: 1 */
+    dgx_ui_run_pointer_t      *pointer;      /* with DGX-DI, dgx_di_pointer_t: the touch; NULL: none */
+    int                        mm_w, mm_h;   /* the display's size in mm, for the gestures of the touch */
+    uint32_t (*buttons)(void *ctx);          /* the buttons held, DGX_UI_GAMEPAD_*, read at each tick; NULL: none */
+    uint32_t                   input_ms;     /* the tick of the input; 0: DGX_UI_RUN_INPUT_MS */
+    const dgx_ui_run_ticker_t *tickers;      /* the program's tickers, started with the loop */
+    int                        ticker_count; /* at most DGX_UI_RUN_TICKERS */
+    void (*started)(dgx_ui_t *ui, QueueHandle_t queue, void *ctx);
+    bool (*message)(dgx_ui_t *ui, const dgx_ui_msg_t *msg, void *ctx);
+    void (*gestures)(dgx_ui_t *ui, const dgx_ui_run_gestures_t *g, void *ctx); /* with DGX-DI */
+    void                      *ctx;
+    int                        queue_length; /* 0: DGX_UI_RUN_QUEUE */
+} dgx_ui_run_t;
+```
+
+Every field but `scr` and `page` may be left 0. `started()` is called after the page is added and before the first
+paint: the texts set, the program's own tickers started on the loop's queue, the queue given to the tasks that send
+to it. `message()` takes a message no widget claimed, a tick of the program's tickers too, in the loop's task, where a
+widget may be changed; `false` ends the loop, what that call changed not drawn. `gestures()` takes the gestures of the
+touch that are the program's: a swipe from an edge, a long press on no widget.
+
+| Call or name | What it is |
+| ---- | ---------- |
+| `bool dgx_ui_run(const dgx_ui_run_t *run)` | The program's tree run on its screen in the calling task, until `message()` says `false`; then the tickers stopped, the messages left in the queue done with, the memory given back. `false`: nothing run, as no screen or page was given, the memory was short, or the page had no room in the nodes; the log says which. |
+| `uint32_t dgx_ui_run_now(void)` | The time of the loop in ms, of `esp_timer` |
+| `dgx_ui_run_pointer_t`, `dgx_ui_run_gestures_t` | `dgx_di_pointer_t` and `dgx_ui_di_gestures_t` with DGX-DI, `void` without |
+| `DGX_UI_RUN_INPUT` | `INT_MIN`, the number of the loop's own tick of the input: a number of the program's is any other |
+| `DGX_UI_RUN_NODES` | 64: the nodes the loop keeps when the program says none |
+| `DGX_UI_RUN_QUEUE` | 8: the messages its queue holds |
+| `DGX_UI_RUN_INPUT_MS` | 15: the input read every so many ms |
+| `DGX_UI_RUN_TICKERS` | 8: the program's tickers at most |
+
+A page's own ticks need no ticker: `"tick_ms"` of a widget tells its `"on_event"` `DGX_UI_EVENT_TICK`, and the loop
+wakes for it by `dgx_ui_wake()`. A ticker of the loop is for what is no widget's: a reading sent to several, the
+program's own work at a pace. A program of several trees, its own popups, or another order of things writes its loop
+itself, as the examples do: this one is that loop, written once.
+
+```c
+void app_main(void)
+{
+    dgx_screen_t *scr = display_init();
+    dgx_ui_run(&(dgx_ui_run_t){.scr = scr, .appearance = &day_appearance, .page = home_add}); /* never returns here */
+}
+```
 
 ## dgx_ui_paint.h
 
@@ -1446,7 +1532,7 @@ typedef struct dgx_ui_dropdown_t {
 } dgx_ui_dropdown_t;
 ```
 
-The popup of a list, in the program's RAM: 288 bytes<!-- sizeof dgx_ui_dropdown_t --> on a 32-bit chip, zeroed before its first use, as a `static`
+The popup of a list, in the program's RAM: 296 bytes<!-- sizeof dgx_ui_dropdown_t --> on a 32-bit chip, zeroed before its first use, as a `static`
 is. One list is open at a time, so one serves every dropdown of the program.
 
 | Call | What it does |
@@ -1740,6 +1826,7 @@ came before it gives any memory. A widget is an object of these keys, in any ord
 | `"on_event"`, `"take"` | names of the handlers' and the takes' tables |
 | `"ctx"` | a name of the contexts' table, or an integer for a handler whose entry says it takes a number: a stepper's 5 and -5; to the action `page` only a context marked a page |
 | `"id"` | a name the program finds the widget by; an id of the table on two widgets is an error |
+| `"tick_ms"` | every so many ms, 1 to 2147483647, the widget's `"on_event"` is told `DGX_UI_EVENT_TICK` (`dgx_ui_tick()`): a clock, a reading shown anew; for a widget of any kind |
 | `"children"` | a list of widgets, for a box, a frame and a widget of the program's own |
 | `"editor"` | an object of the tool that edits the description, as at the top: for a widget of any kind |
 
@@ -2042,7 +2129,7 @@ Three calls for the `CMakeLists.txt` of a component, the program's `main` among 
 written before it, a call is `Unknown CMake command` to ESP-IDF. They make a description, a names file or an appearance
 C when the program is built, by `dgx_ui_c`, the component's tool that runs on the computer.
 A recipe: [A description made C when the program is built](cookbook.md#a-description-made-c-when-the-program-is-built);
-the tool's own page: [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.12/tools/README.md).
+the tool's own page: [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.13/tools/README.md).
 
 ```cmake
 dgx_ui_tree(<description> [PREFIX <prefix>] [NAMES <names file>] [APPEARANCE <appearance>] [HEADERS <header>...])
@@ -2063,6 +2150,16 @@ into that component, and the directory is on the component's own include path, w
 files again when the program is built next, with no new configure.
 
 **`HEADERS`** are headers of the program the made `.c` includes: those that declare what the names lead to.
+
+**A call with no `HEADERS` declares what it names of the program's by the rule.** `dgx_ui_tree()` and
+`dgx_ui_appearance()` make a third file beside the two, `dgx_ui_program/<files>.h`, which their `.h` includes: the
+handlers and the takes of the page, `void clock_tick(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what,
+void *ctx);`, its values, `extern int32_t volume;`, its styles and its pictures; the fonts of an appearance, by DGX's
+`dgx_fonts.h` where the project's `dgx_font_need()` made one. So a page of handlers, values, ticks and fonts needs no
+header of the program's, and a program that includes the page's `.h` has its functions held to these declarations by
+the compiler. With `HEADERS` the third file is empty: the program's headers declare all of it, in their own way. A
+context by the rule, whose type only the program knows, and the names a names file gives, are always the program's to
+declare, in `HEADERS`.
 
 **`NAMES`** is the names file: what a description may name, and the C each name leads to. A line is a name: the
 table, the name and a C expression written with no spaces; `#` to the end of a line is a comment.

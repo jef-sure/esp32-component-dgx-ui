@@ -60,6 +60,12 @@ extern bool (*dgx_ui_idle_hook)(dgx_ui_t *ui, int input, uint32_t ms, const dgx_
 /* the idle's step of dgx_ui_time(), named with the hook: of two arguments, as it is in every loop */
 extern void (*dgx_ui_idle_step)(dgx_ui_t *ui, uint32_t now_ms);
 
+/* the ticks of widgets (dgx_ui_tick.c), named by dgx_ui_tick(): dgx_ui_time() and dgx_ui_remove() reach them only through
+   these, so a program that neither gives one nor loads a description carries their tests alone. step: the chain from home
+   told what came and its next time kept for dgx_ui_wake(); prune: the ticks of widgets no longer in the tree let go */
+extern void (*dgx_ui_tick_step)(dgx_ui_t *home, uint32_t now_ms);
+extern void (*dgx_ui_tick_prune)(dgx_ui_t *ui);
+
 /* the scrolling boxes (dgx_ui_scroll.c), reached through these three, set at the first layout of one: so a program of none
    carries their tests alone. follow: the focus came to i, the boxes above it bring it into their view. take: the
    finger pressed on a widget moved to x, y; true when a scrolling box above it took the press and scrolled */

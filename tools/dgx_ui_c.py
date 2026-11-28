@@ -25,7 +25,7 @@ import sys
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 SOURCES = [os.path.join(TOOLS, "dgx_ui_c.c"), os.path.join(TOOLS, "dgx_ui_names.c")] + [os.path.join(ROOT, "src", name) for name in
-                                                 ("dgx_ui.c", "dgx_ui_text.c", "dgx_ui_rect.c", "dgx_ui_msg.c", "dgx_ui_load.c", "dgx_ui_json.c", "dgx_ui_read.c",
+                                                 ("dgx_ui.c", "dgx_ui_text.c", "dgx_ui_rect.c", "dgx_ui_msg.c", "dgx_ui_load.c", "dgx_ui_tick.c", "dgx_ui_json.c", "dgx_ui_read.c",
                                                   "dgx_ui_appearance.c", "dgx_ui_params.c", "dgx_ui_scroll.c")]
 
 

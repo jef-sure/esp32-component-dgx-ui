@@ -74,7 +74,7 @@ function filesOf(directory) {
     return files;
 }
 
-async function storeOf(files, name = 'project') {
+async function storeOf(files, name = 'project', inPlace = false, extra = {}) {
     const { sandbox, run } = page();
     run('Pinia.setActivePinia(Pinia.createPinia())');
     const store = run('dgxUiBuilderStore()');
@@ -85,6 +85,8 @@ async function storeOf(files, name = 'project') {
     sandbox.files = files;
     sandbox.save = (where, text) => ((written[where] = text), true);
     const host = run(`dgxUiMemoryHost(${JSON.stringify(name)}, files, save)`);
+    if (inPlace) host.inPlace = true; // as a folder opened, written in place
+    Object.assign(host, extra); // the calls of the server's host a test gives
     await store.open(host);
     return { store, written, preferences, run };
 }
@@ -824,6 +826,116 @@ const boxOf = (store, widgetPath) => {
         let stopped = false;
         store.startAgent({ stop: () => (stopped = true), say: () => {} });
         check(!store.agent && stopped && !store.agentSay('hello'), 'agent false: no agent, the link given back stopped');
+    }
+
+    /* ---- New page: a project of none; the file and the line at the end of main/CMakeLists.txt, read again as the
+       builder reads a project; the page open, its box selected; refused where it cannot be made ---- */
+    {
+        const lists = 'idf_component_register(SRCS "main.c")'; // no line end at its end
+        const files = { 'CMakeLists.txt': bytes('cmake_minimum_required(VERSION 3.16)\nproject(x)\n'), 'main/CMakeLists.txt': bytes(lists),
+                        'main/main.c': bytes('void app_main(void) {}\n'), 'components/lib/CMakeLists.txt': bytes('# idf_component_register()\n') };
+        let { store } = await storeOf({ ...files });
+        check(store.project.pages.length === 0 && !store.canAddPage, 'a host that saves by downloads: no New page');
+        let written;
+        ({ store, written } = await storeOf(files, 'project', true));
+        check(same(store.project.components, ['main']) && store.canAddPage, 'main/ a component, components/lib/ none: its call in a comment');
+        const plan = store.newPagePlan('home', 'main');
+        check(plan.path === 'main/home.json' && plan.call === 'dgx_ui_tree(home.json)' && plan.wrong === null, 'the plan: ' + JSON.stringify(plan));
+        for (const [name, folder] of [['dgx_home', 'main'], ['1home', 'main'], ['my-home', 'main'], ['h'.repeat(24), 'main'], ['home', 'components/lib']])
+            check(store.newPagePlan(name, folder).wrong !== null, `a plan refused: ${name} in ${folder}`);
+        check(await store.newPage('home', 'main'), 'made');
+        check(new TextDecoder().decode(files['main/CMakeLists.txt']) === lists + '\ndgx_ui_tree(home.json)\n' && written['main/home.json'] !== undefined,
+              'the line at the end of main/CMakeLists.txt, and the file: ' + new TextDecoder().decode(files['main/CMakeLists.txt']));
+        const made = JSON.parse(written['main/home.json']);
+        check(made['dgx-ui'] === 1 && made.name === 'home' && made.tree.kind === 'box' && same(made.tree.flags, ['column']), 'a box of a column: ' + written['main/home.json']);
+        check(store.current === 'main/home.json' && store.page.from === 'main/CMakeLists.txt:2' && store.verdicts.page.code === 0 &&
+              store.selected && store.selection.length === 0 && !store.dirty.includes('main/home.json'), 'open, taken, its box selected, nothing to save');
+        store.addChild('label'), paint(store);
+        check(store.tree.length === 2 && store.verdicts.page.code === 0, 'a label added to it, taken: ' + JSON.stringify(store.verdicts.page));
+        const before = new TextDecoder().decode(files['main/CMakeLists.txt']);
+        check(!(await store.newPage('home', 'main')) && store.said.at(-1).wrong && new TextDecoder().decode(files['main/CMakeLists.txt']) === before,
+              'the same name again: refused, nothing written');
+        check(await store.newPage('page2', 'main') && new TextDecoder().decode(files['main/CMakeLists.txt']) === before + 'dgx_ui_tree(page2.json)\n',
+              'a second page');
+        ({ store } = await storeOf(files, 'project', true));
+        check(same(store.project.pages.map((one) => [one.path, one.from]), [['main/home.json', 'main/CMakeLists.txt:2'], ['main/page2.json', 'main/CMakeLists.txt:3']]),
+              'read again, the pages of their lines: ' + JSON.stringify(store.project.pages));
+        // the names file and appearance of the page open, when the same CMakeLists makes it
+        ({ store } = await storeOf({ 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(a.json NAMES vocab.txt APPEARANCE look/day.json)\n'),
+                                     'main/a.json': bytes('{"dgx-ui": 1, "name": "a", "tree": {"kind": "box"}}\n'), 'main/vocab.txt': bytes('') }, 'project', true));
+        check(store.newPagePlan('b', 'main').call === 'dgx_ui_tree(b.json NAMES vocab.txt APPEARANCE look/day.json)',
+              'the names file and appearance of the page open: ' + store.newPagePlan('b', 'main').call);
+    }
+
+    /* ---- fonts: the needs read; a font added by the files, made at once by the host and given to the panel, made again only
+       when its letters change; an appearance made for the page, its style of the font; a host that makes none ---- */
+    {
+        const run = (await storeOf({})).run;
+        const read = run(`dgxUiBuilderStore.cmakeCalls('main/CMakeLists.txt', ${JSON.stringify([
+            'idf_component_register()',
+            'dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS home.json ../shared/more.po LETTERS "0123456789" EXCEPT "{}")',
+            'dgx_font_need(text SIZE 12pt MONO TEXTS home.json)   # by the rules: the build makes it',
+            'if(CONFIG_X)', '  dgx_font_need(maybe DGX font0ss)', 'endif()', 'dgx_fonts_files()'].join('\n'))})`);
+        const [body, text] = read.fontNeeds;
+        check(read.fontNeeds.length === 2 && read.fontsFiles && body.name === 'body' && body.size === 16 && body.unit === 'px' && body.bits === 4 &&
+              body.postscript === 'DejaVuSans' && same(body.texts, ['main/home.json', 'shared/more.po']) && body.letters === '0123456789' &&
+              body.except === '{}' && body.made === 'now' && body.from === 'main/CMakeLists.txt:2' && text.made === 'build' && text.unit === 'pt',
+              'the needs read, one the builder makes, one the build: ' + JSON.stringify(read.fontNeeds));
+        const font = new Uint8Array(fs.readFileSync(path.join(fontDirectory, 'DejaVuSansBook32.dgxf')));
+        const asked = [];
+        const makeFonts = async (fonts) => (asked.push(fonts), { files: Object.fromEntries(fonts.map((one) => [`dgx_font_${one.name}`, Buffer.from(font).toString('base64')])) });
+        const files = { 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(home.json)\ndgx_ui_tree(other.json)\n'),
+                        'main/other.json': bytes('{"dgx-ui": 1, "name": "other", "tree": {"kind": "box"}}\n'),
+                        'main/home.json': bytes('{"dgx-ui": 1, "name": "home", "tree": {"kind": "box", "children": [{"kind": "label", "text": "Привет"}]}}\n') };
+        let { store } = await storeOf(files, 'project', true, { makeFonts });
+        check(store.project.fontNeeds.length === 0 && store.canAddFont && store.canMakeFonts && asked.length === 0, 'no need: nothing made');
+        const one = { name: 'body', postscript: 'DejaVuSans', size: 16, bits: 4, letters: '0123456789', folder: 'main' };
+        check(store.newFontPlan(one).call === 'dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS home.json other.json LETTERS "0123456789")',
+              'the plan: the pages of its component as its texts: ' + store.newFontPlan(one).call);
+        for (const [changed, what] of [[{ name: '1x' }, 'a name not of C'], [{ postscript: '' }, 'no face'], [{ size: 2 }, 'a size'], [{ letters: 'a"b' }, 'a quote']])
+            check(store.newFontPlan({ ...one, ...changed }).wrong !== null, 'a plan refused: ' + what);
+        check(await store.addFont(one), 'added');
+        const listed = new TextDecoder().decode(files['main/CMakeLists.txt']);
+        check(listed === 'idf_component_register()\ndgx_ui_tree(home.json)\ndgx_ui_tree(other.json)\n' +
+              'dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS home.json other.json LETTERS "0123456789")\ndgx_fonts_files()\n',
+              'its line and dgx_fonts_files() at the end: ' + listed);
+        check(asked.length === 1 && asked[0][0].letters === [...new Set('0123456789' + 'home' + 'box' + 'label' + 'other' + 'Привет')].sort().join('') && store.fontsNow.body?.state === 'made',
+              'made at once of every string of the page, as DGX reads a JSON, and its letters: ' + JSON.stringify(asked) + JSON.stringify(store.fontsNow));
+        check(store.newFontPlan(one).wrong !== null && store.fontNames.includes('body'), 'the same name again refused; the name offered to the styles');
+        await store.makeFonts();
+        check(asked.length === 1, 'asked again, nothing changed: not made again');
+        store.files['main/home.json'].text = store.files['main/home.json'].text.replace('Привет', 'Привет!');
+        await store.makeFonts();
+        check(asked.length === 2 && asked[1][0].letters.includes('!'), 'a letter more in the page: made again');
+        // an appearance for the page: the style "text" of the font, its call before the page's, APPEARANCE in it
+        check(store.canAddAppearance && store.newAppearancePlan('look').wrong === null, 'an appearance offered: ' + JSON.stringify(store.newAppearancePlan('look')));
+        check(await store.addAppearance('look'), 'the appearance made');
+        const after = new TextDecoder().decode(files['main/CMakeLists.txt']).split('\n');
+        const look = JSON.parse(new TextDecoder().decode(files['main/look.json']));
+        check(after[1] === 'dgx_ui_appearance(look.json)' && after[2] === 'dgx_ui_tree(home.json APPEARANCE look.json)' && same(look.styles.text.fonts, ['body']) &&
+              store.page.appearance === 'main/look.json' && store.page.from === 'main/CMakeLists.txt:3' && store.verdicts.appearance?.code === 0 &&
+              store.verdicts.page.code === 0 && store.tab === 'appearance', 'its file, its lines, the page drawn on it: ' + after.join(' | ') + JSON.stringify(store.verdicts.appearance));
+        check(!store.canAddAppearance && store.newAppearancePlan('look').wrong !== null, 'a page with one: none offered');
+        check(store.project.pages.find((page) => page.path === 'main/other.json').from === 'main/CMakeLists.txt:4', 'a page after it: its line one down');
+        ({ store } = await storeOf(files, 'project', true, { makeFonts }));
+        check(store.project.fontNeeds.length === 1 && store.page.appearance === 'main/look.json' && store.fontsNow.body?.state === 'made' && asked.length === 3,
+              'read again: the need, the appearance, the font made at the opening');
+        ({ store } = await storeOf(files, 'project', true));
+        check(store.fontsNow.body?.state === 'build' && !store.canMakeFonts, 'a host that makes no fonts: by the build');
+        // a .json the host does not give, as the server gives none it does not read (boards' selection.json): passed by, the
+        // project opened
+        ({ store } = await storeOf({ ...files, 'selection.json': null }, 'project', true));
+        check(store.project && store.project.pages.some((page) => page.path === 'main/home.json') && !store.project.pages.some((page) => page.path === 'selection.json'),
+              'a .json the host gives not: passed by, the project opened');
+        // a project of no font: an appearance of no style, the texts keep the program's; a font asked by a style goes into it
+        const bare = { 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(home.json)\n'), 'main/home.json': files['main/home.json'] };
+        ({ store } = await storeOf(bare, 'project', true, { makeFonts }));
+        check(await store.addAppearance('look') && !('styles' in JSON.parse(new TextDecoder().decode(bare['main/look.json']))) && store.verdicts.page.code === 0,
+              'no font: an appearance of no style, the page taken: ' + new TextDecoder().decode(bare['main/look.json']));
+        store.addEntry('styles', 'title', { fonts: ['none'] });
+        store.askFont('title', 0);
+        check(await store.addFont({ ...one, name: 'big', size: 30 }) && store.files['main/look.json'].text.includes('"title": {"fonts": ["big"]}'),
+              'a font asked by a style goes into it: ' + store.files['main/look.json'].text);
     }
 
     if (failures) {

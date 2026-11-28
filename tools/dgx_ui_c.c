@@ -50,8 +50,8 @@
  *     id       int <prefix>_<id>, declared by the header, written by the add function
  *
  * A name the rule cannot make C, one with '-', is refused with the name. So are the names the tool makes itself: an id
- * by the rule may not be add, style, widgets, parents, texts or buffers, and a name by the rule may not begin with
- * <prefix>_widgets, _parents, _texts or _buffers, the arrays of the file made. The file made says at its top what was
+ * by the rule may not be add, style, widgets, parents, texts, buffers or, of a tree of ticks, ticks, and a name by the rule may not begin with
+ * <prefix>_widgets, _parents, _texts, _buffers or _ticks, the arrays of the file made. The file made says at its top what was
  * not checked for want of the program's tables.
  *
  * With -A an appearance of dgx_ui_appearance.h is made C: <prefix>.c and <prefix>.h, its prefix its "name" unless -p
@@ -82,6 +82,10 @@
  */
 #define _GNU_SOURCE /* vasprintf() */
 #include <errno.h>
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#endif
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -152,7 +156,7 @@ static dgx_ui_appearance_t      appearance;      /* as the loader laid it on the
 static dgx_ui_appearance_need_t appearance_need; /* and as it told it */
 
 /* the names the tool makes, each <prefix>_<word>: the add function, the default style, the arrays of the file */
-static const char *const made_words[] = {"add", "style", "widgets", "parents", "texts", "buffers"};
+static const char *const made_words[] = {"add", "style", "widgets", "parents", "texts", "buffers", "ticks"};
 enum { MADE_WORD_COUNT = sizeof made_words / sizeof *made_words, FIRST_ARRAY_WORD = 2 };
 
 static _Noreturn void fail_out(const char *fmt, ...)
@@ -213,10 +217,11 @@ static void prefix_tables(void)
 }
 
 /* a name the tool makes, by its word, of the prefix: the add function, the style, an array */
+static bool made_ticks; /* the tree has ticks: <prefix>_ticks is made, and its name taken; else it is free */
 static int made_word_of(const char *word, size_t length)
 {
     for (int k = 0; k < MADE_WORD_COUNT; ++k)
-        if (strlen(made_words[k]) == length && strncmp(made_words[k], word, length) == 0) return k;
+        if ((k + 1 < MADE_WORD_COUNT || made_ticks) && strlen(made_words[k]) == length && strncmp(made_words[k], word, length) == 0) return k;
     return -1;
 }
 
@@ -661,6 +666,55 @@ static bool out_picture_files(out_t *o, const bool *used)
     return true;
 }
 
+/*
+ * dgx_ui_program/<files>.h: what the made files name of the program's by the rule, declared, so that a project gives no
+ * header of its own for it: an appearance's fonts by DGX's dgx_fonts.h, where DGX made one; a page's handlers and takes,
+ * of the types the widgets take, its values, styles and pictures. A folder of its own, as no name of made files has '/'.
+ * Empty with a header of the program's given (-i): it declares them, in its own way. The made .h includes it, so a program
+ * that includes that .h has its functions held to these declarations by the compiler.
+ */
+static void write_program(const char *directory, bool appearance_alone, bool headers_given)
+{
+    char *folder = printed("%s/dgx_ui_program", directory), *path = printed("%s/%s.h", folder, files_name);
+#ifdef _WIN32
+    const int made = mkdir(folder);
+#else
+    const int made = mkdir(folder, 0777);
+#endif
+    if (made && errno != EEXIST) fail_out("%s: %s", folder, strerror(errno));
+    out_t o = {.file = fopen(path, "w")};
+    if (!o.file) fail_out("%s: %s", path, strerror(errno));
+    free(folder);
+    out_head(&o, base_name(path));
+    out(&o, "#pragma once\n\n#include <stdbool.h>\n#include <stdint.h>\n\n#include \"dgx_ui.h\"\n#include \"dgx_ui_text.h\"\n");
+    const bool fonts = !headers_given && appearance_alone && !appearance_tables[A_FONT].from_file && appearance_tables[A_FONT].count;
+    if (fonts) out(&o, "#if __has_include(\"dgx_fonts.h\")\n#include \"dgx_fonts.h\" /* the fonts of the project's dgx_font_need(): dgx_font_<name> */\n#endif\n");
+    out(&o, "\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n");
+    if (!appearance_alone && !headers_given) {
+        const char *default_style = tables[T_STYLE].from_file ? NULL : printed("&%s_style", prefix);
+        for (int table = 0; table < TABLES; ++table) {
+            if (tables[table].from_file) continue;
+            const bool functions = table == T_ON_EVENT || table == T_TAKE;
+            if (!functions && table != T_VALUE && table != T_STYLE && table != T_PICTURE) continue;
+            for (int k = 0; k < tables[table].count; ++k) {
+                const entry_t *e = &tables[table].entries[k];
+                if (!e->ruled || !e->c) continue;
+                const char *c = e->c[0] == '&' ? e->c + 1 : e->c;
+                if (!c_name(c, false) || strncmp(c, "dgx_ui_", 7) == 0 || (default_style && strcmp(e->c, default_style) == 0)) continue;
+                if (table == T_ON_EVENT) out(&o, "\nvoid %s(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx);", c);
+                else if (table == T_TAKE) out(&o, "\nbool %s(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);", c);
+                else if (table == T_VALUE) out(&o, "\nextern int32_t %s;", c);
+                else if (table == T_STYLE) out(&o, "\nextern dgx_ui_text_style_t %s;", c);
+                else out(&o, "\nextern const dgx_ui_picture_t %s[];", c);
+            }
+        }
+        free((char *)default_style);
+    }
+    out(&o, "\n\n#ifdef __cplusplus\n}\n#endif\n");
+    if (fclose(o.file)) fail_out("%s: %s", path, strerror(errno));
+    free(path);
+}
+
 static void write_c(const dgx_ui_t *ui, int root, const char *directory, const char *const *headers, int header_count)
 {
     const int count  = ui->count;
@@ -672,7 +726,7 @@ static void write_c(const dgx_ui_t *ui, int root, const char *directory, const c
 
     /* the header: the add function and the ids the rule made */
     out_head(&h_file, base_name(h_path));
-    out(&h_file, "#pragma once\n\n#include \"dgx_ui.h\"\n#include \"dgx_ui_text.h\"\n\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n");
+    out(&h_file, "#pragma once\n\n#include \"dgx_ui.h\"\n#include \"dgx_ui_text.h\"\n#if __has_include(\"dgx_ui_program/%s.h\")\n#include \"dgx_ui_program/%s.h\" /* what it names of the program's by the rule */\n#endif\n\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n", files_name, files_name);
     out(&h_file, "/**\n * @brief The tree of %s added under parent (-1: as the tree's root): its widgets, constants, and its text\n"
             " * boxes as the description gives them.\n * @return The index of its top widget; -1 when the tree had no room for one, what was added removed.\n */\n",
         base_name(description_path));
@@ -801,7 +855,12 @@ static void write_c(const dgx_ui_t *ui, int root, const char *directory, const c
     }
     out(&c_file, "};\nstatic const int16_t %s_parents[%d] = {", prefix, laid);
     for (int at = 0; at < laid; ++at) out(&c_file, "%s%d", at ? ", " : "", parent[at]);
-    out(&c_file, "};\n\nint %s_add(dgx_ui_t *ui, int parent)\n{\n", prefix);
+    /* the widgets' ticks, "tick_ms": in the order of the widgets, given once all are added */
+    int tick_count = 0;
+    for (const dgx_ui_tick_t *tick = ui->ticks; tick; tick = tick->next) ++tick_count;
+    out(&c_file, "};\n");
+    if (tick_count) out(&c_file, "static dgx_ui_tick_t     %s_ticks[%d];\n", prefix, tick_count);
+    out(&c_file, "\nint %s_add(dgx_ui_t *ui, int parent)\n{\n", prefix);
     if (any_file) out(&c_file, "    pictures_start(); /* the pictures of files read, once */\n");
     for (int at = 0; at < laid; ++at) {
         const dgx_ui_textbox_t *box = dgx_ui_node(ui, order[at])->widget->text;
@@ -827,6 +886,9 @@ static void write_c(const dgx_ui_t *ui, int root, const char *directory, const c
         while (at < laid && order[at] != id_stand[k]) ++at;
         out(&c_file, "    %s = at[%d];\n", tables[T_ID].entries[k].c, at);
     }
+    for (int at = 0, k = 0; at < laid; ++at)
+        for (const dgx_ui_tick_t *tick = ui->ticks; tick; tick = tick->next)
+            if (tick->i == order[at]) out(&c_file, "    dgx_ui_tick(ui, at[%d], &%s_ticks[%d], %lu);\n", at, prefix, k++, (unsigned long)tick->period_ms);
     out(&c_file, "    return at[0];\n}\n");
     if (fclose(c_file.file) || fclose(h_file.file)) fail_out("%s: %s", c_path, strerror(errno));
     free(order), free(parent), free(text_of), free(buffer_at);
@@ -1114,7 +1176,7 @@ static void write_appearance(const char *directory, const char *const *headers, 
     out_t       c_file = {.file = open_out(directory, ".c", &c_path)}, h_file = {.file = open_out(directory, ".h", &h_path)};
 
     out_head(&h_file, base_name(h_path));
-    out(&h_file, "#pragma once\n\n#include \"dgx_ui_appearance.h\"\n\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n");
+    out(&h_file, "#pragma once\n\n#include \"dgx_ui_appearance.h\"\n#if __has_include(\"dgx_ui_program/%s.h\")\n#include \"dgx_ui_program/%s.h\" /* what it names of the program's by the rule */\n#endif\n\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n", files_name, files_name);
     out(&h_file, "/** The stamp of the names of its looks and styles in their order: a tree made on it holds it. */\nenum { %s_stamp = 0x%08x };\n\n", p,
         (unsigned)appearance_stamp);
     out(&h_file, "/** Its colours by their names: indices of the table it packs. */\nenum {\n");
@@ -1352,6 +1414,7 @@ int main(int argc, char **argv)
         refuse_others_file(directory, ".c");
         refuse_others_file(directory, ".h");
         write_appearance(directory, headers, header_count);
+        write_program(directory, true, header_count > 0);
         return 0;
     }
     if (files_name && !file_name_of_files(files_name)) fail_out("-f \"%s\" is not a name for the files: letters, digits, '_', '-' and '.', neither '-' nor '.' first", files_name);
@@ -1430,7 +1493,6 @@ int main(int argc, char **argv)
             if (entry->ruled && !c_name(entry->name, table != T_ID))
                 fail_out("%s: byte %ld: the %s \"%s\" is not a name of C: give it its expression in a names file", description_path, entry->offset, table_words[table], entry->name);
         }
-    refuse_made_names();
     prefix_tables();
     dgx_ui_node_t *nodes  = zeroed(need.nodes, sizeof *nodes);
     void          *memory = zeroed(1, need.bytes ? need.bytes : 1);
@@ -1438,6 +1500,8 @@ int main(int argc, char **argv)
     dgx_ui_init(&ui, nodes, need.nodes, 1);
     const int root = dgx_ui_load(&ui, -1, text, length, &names, memory, need.bytes, &err);
     if (root < 0) fail_out("%s: byte %d: %s, after its need was told", description_path, err.offset, error_words[err.code]);
+    made_ticks = ui.ticks != NULL;
+    refuse_made_names();
     /* the same again, each context on a stand-in of its own: a widget's ctx that is not where the first load put it is a
        context, one that is the same is a number, whatever the addresses of this computer */
     dgx_ui_context_name_t *moved = zeroed(tables[T_CTX].count, sizeof *moved);
@@ -1456,5 +1520,6 @@ int main(int argc, char **argv)
     refuse_others_file(directory, ".c");
     refuse_others_file(directory, ".h");
     write_c(&ui, root, directory, headers, header_count);
+    write_program(directory, false, header_count > 0);
     return 0;
 }

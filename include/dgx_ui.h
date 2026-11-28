@@ -216,10 +216,12 @@ enum {
     DGX_UI_EVENT_SHOWN,     ///< to a tree's root: the tree came to the screen, no page over it any more, or it opened as a popup with
                       ///< none over it; never to home at the start, nor for dgx_ui_show() of a widget
     DGX_UI_EVENT_COVERED,   ///< to a tree's root: the tree left the screen, a page came over it, or it closed while it was shown
+    DGX_UI_EVENT_TICK,      ///< its tick came, every so many ms of dgx_ui_tick(): the program's time, never the user
 };
 
 typedef struct dgx_ui_t        dgx_ui_t;
 typedef struct dgx_ui_msg_t    dgx_ui_msg_t;
+typedef struct dgx_ui_tick_t   dgx_ui_tick_t;
 typedef struct dgx_ui_look_t   dgx_ui_look_t;
 typedef struct dgx_ui_node_t   dgx_ui_node_t;
 
@@ -494,6 +496,10 @@ struct dgx_ui_t {
     bool              shown_told;  ///< a program keeps a flag of its own from DGX_UI_EVENT_SHOWN and _COVERED
     uint8_t           veiled_bits; ///< DGX_UI_FOCUSED while a modal popup lies over the tree, the bits its looks do
                                    ///< not show; read by dgx_ui_bits_shown()
+    bool              told_constant; ///< the warning of a constant text set given once
+    bool              tick_waits;  ///< a tick waits in its chain: the next at tick_at, as dgx_ui_time() last saw them
+    uint32_t          tick_at;     ///< read by dgx_ui_wake()
+    dgx_ui_tick_t    *ticks;       ///< the ticks of its widgets (dgx_ui_tick()); NULL none
 };
 /**
  * @brief The pixels of the screen a pixel of a picture takes, across and down, in a tree: 1 for scale 0, else scale
@@ -764,6 +770,27 @@ void dgx_ui_button_keys(dgx_ui_t *ui, const uint8_t *keys);
 bool dgx_ui_time(dgx_ui_t *ui, uint32_t now_ms);
 
 /**
+ * @brief A tick of a widget: the program's memory, alive while the widget is in its tree; the library's to fill.
+ */
+struct dgx_ui_tick_t {
+    dgx_ui_tick_t         *next;      ///< the tree's next tick
+    const dgx_ui_widget_t *widget;    ///< the widget it was given for: one put in its slot later is not told
+    uint32_t               period_ms; ///< told every so many ms
+    uint32_t               at_ms;     ///< the next, once begun
+    int16_t                i;         ///< the widget
+    bool                   begun;     ///< told once: the first at the dgx_ui_time() after dgx_ui_tick()
+};
+
+/**
+ * @brief Widget i told DGX_UI_EVENT_TICK every period_ms by dgx_ui_time() of its tree, or of home under it: the first at
+ * the next one, then whenever its time comes, the loop woken for it by dgx_ui_wake(); once after a stall, never a burst.
+ * A tree covered by a page ticks on. The tick ends when the widget is removed; the same tick given again moves to the
+ * widget given. The loader of descriptions, which takes "tick_ms", names this and brings its code too.
+ * @return false: no widget there, or period_ms 0 or past INT32_MAX.
+ */
+bool dgx_ui_tick(dgx_ui_t *ui, int i, dgx_ui_tick_t *tick, uint32_t period_ms);
+
+/**
  * @brief The user's idle, one for the program: nothing of the user for after_ms, no finger on the screen, no button of
  * the pad held, gone down or let go, no key and no code point, in any tree of the program; a finger on the screen and a
  * button held as the last report of each has it (dgx_ui_pointer(), dgx_ui_buttons()), so that a source that reports
@@ -800,10 +827,12 @@ typedef struct dgx_ui_idle_t {
 
 #if UINTPTR_MAX == 0xFFFFFFFFu
 #ifdef __cplusplus
-static_assert(sizeof(dgx_ui_t) == 100, "a tree is 100 bytes on a 32-bit chip");
+static_assert(sizeof(dgx_ui_t) == 108, "a tree is 108 bytes on a 32-bit chip");
+static_assert(sizeof(dgx_ui_tick_t) == 20, "a tick of a widget is 20 bytes on a 32-bit chip");
 static_assert(sizeof(dgx_ui_idle_t) == 28, "the user's idle is 28 bytes on a 32-bit chip");
 #else
-_Static_assert(sizeof(dgx_ui_t) == 100, "a tree is 100 bytes on a 32-bit chip");
+_Static_assert(sizeof(dgx_ui_t) == 108, "a tree is 108 bytes on a 32-bit chip");
+_Static_assert(sizeof(dgx_ui_tick_t) == 20, "a tick of a widget is 20 bytes on a 32-bit chip");
 _Static_assert(sizeof(dgx_ui_idle_t) == 28, "the user's idle is 28 bytes on a 32-bit chip");
 #endif
 #endif

@@ -47,6 +47,40 @@ async function dgxUiServerHost(token, prefix = '') {
             if (!response.ok) throw await refused(response);
             return true;
         },
+        // a new page, {folder, name, names, appearance, text}: its file and its line in its component's CMakeLists, the
+        // one write of a CMakeLists the server makes; {path, from, call}, or refused in its words
+        async addPage(asked) {
+            const response = await call('/project/page', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
+        // the faces of the computer by fontconfig: [{postscript, family, style}]
+        async faces() {
+            const response = await call('/project/faces');
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
+        // fonts made at once by DGX's maker of the project, [{name, size, bits, postscript, letters}]: {files:
+        // {dgx_font_<name>: base64}, said, made}; the server's pool gives again what it made of the same
+        async makeFonts(fonts) {
+            const response = await call('/project/fonts', { method: 'POST', body: JSON.stringify({ fonts }), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
+        // a font's need at the end of its component's CMakeLists, {folder, name, size, bits, postscript, texts, letters}:
+        // {from, call, files}
+        async addFont(asked) {
+            const response = await call('/project/font', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
+        // an appearance for a page, {folder, page, name, text}: its file, its call before the page's, APPEARANCE in the
+        // page's call; {path, from, page_from, call}
+        async addAppearance(asked) {
+            const response = await call('/project/appearance', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
         // a picture's PNG, its bytes as they are, beside the file of pictures' needs
         async writeBinary(path, bytes) {
             const response = await call(at('binary', path), { method: 'POST', body: bytes, headers: { 'Content-Type': 'image/png' } });

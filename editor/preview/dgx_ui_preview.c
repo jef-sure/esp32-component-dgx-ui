@@ -522,13 +522,13 @@ static const char *tree_name_of(const dgx_ui_t *ui)
 
 typedef void (*on_fn)(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx);
 
-static const char *const what_words[] = {"ACTIVATED", "CHANGED", "FOCUS", "BACK", "NO_MEMORY", "EDIT", "SHOWN", "COVERED"};
-_Static_assert(DGX_UI_EVENT_ACTIVATED == 0 && DGX_UI_EVENT_COVERED == 7, "the words of what a handler is told, in its order");
+static const char *const what_words[] = {"ACTIVATED", "CHANGED", "FOCUS", "BACK", "NO_MEMORY", "EDIT", "SHOWN", "COVERED", "TICK"};
+_Static_assert(DGX_UI_EVENT_ACTIVATED == 0 && DGX_UI_EVENT_COVERED == 7 && DGX_UI_EVENT_TICK == 8, "the words of what a handler is told, in its order");
 
 static void tell(const dgx_ui_t *ui, int i, int what)
 {
     const char *page = tree_name_of(ui);
-    say(&events, "told %d %s%s%s\n", i, what >= 0 && what <= DGX_UI_EVENT_COVERED ? what_words[what] : "?", page ? " page " : "", page ? page : "");
+    say(&events, "told %d %s%s%s\n", i, what >= 0 && what <= DGX_UI_EVENT_TICK ? what_words[what] : "?", page ? " page " : "", page ? page : "");
 }
 
 static void on_told(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
@@ -834,6 +834,7 @@ static const key_type_t key_types[KEY_COUNT] = {
     [K_TEXT_SIZE] = {.type = "int", .min = 1, .max = UINT16_MAX},
     [K_LINES] = {.type = "int", .min = 1, .max = 255},
     [K_ID] = {.type = "id"},
+    [K_TICK_MS] = {.type = "int", .min = 1, .max = TICK_MOST_MS},
     [K_CHILDREN] = {.type = "children"},
     [K_EDITOR] = {.type = "editor"},
 };

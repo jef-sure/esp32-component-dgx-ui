@@ -20,7 +20,12 @@ a write comes from the builder's own page, and the paths lie in the project. Wha
 CMakePresets.json, the files its calls name, the pages and appearances there, the fonts DGX writes, the board's entry,
 and of a build's sdkconfig, or of the project's sdkconfig.<BOARD> of its preset, the lines of the panel alone. What is written: the files the project's dgx_ui_tree(),
 dgx_ui_appearance() and dgx_ui_names() calls name, read at each write, and pages and appearances already there, of
-.json or .txt; never a file or folder of a dot, nor one the build reads by its name.
+.json or .txt; never a file or folder of a dot, nor one the build reads by its name. The writes besides: a new page,
+its file where none is and its dgx_ui_tree() at the end of its component's CMakeLists; a font's dgx_font_need(), and
+dgx_fonts_files() where none is, at the end of it; an appearance for a page, its file where none is, its
+dgx_ui_appearance() before the page's line and APPEARANCE in the page's call; and, out of the project, the pool of the
+fonts it makes, ~/.cache/dgx-ui/fonts. What it runs: the writer of pictures and the maker of fonts of the project's own
+DGX, held to its CHECKSUMS.json, apart; fontconfig's fc-list for the faces of the computer.
 """
 import argparse
 import base64
@@ -32,6 +37,7 @@ import pathlib
 import posixpath
 import re
 import secrets
+import signal
 import subprocess
 import sys
 import tempfile
@@ -39,6 +45,8 @@ import threading
 import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # the copy of dgx-ui this runs from
+UMASK = os.umask(0o022)  # the process's umask, read once at the start, when no other thread makes a file
+os.umask(UMASK)
 ADDRESS = "127.0.0.1"  # this computer only: bound to it, and the Host of every request
 SERVED = ROOT / "editor"  # the builder's files: nothing else of the component is served
 DEFAULT_PORT = 8741  # fixed, so that the page's origin, and the settings it keeps in the browser, stay from run to run
@@ -332,6 +340,36 @@ def png_size(data):
     return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
 
 
+def run_apart(command, folder, env, seconds):
+    """A maker of DGX's run in a folder: (its code, the first WRITER_SAID bytes it printed), or (None, "") when it did not
+    finish in time: it and all it started are ended. What it prints is read as it comes, the rest let go."""
+    group = {} if os.name == "nt" else {"start_new_session": True}
+    run = subprocess.Popen(command, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **group)
+    kept = bytearray()
+
+    def drain():
+        while chunk := run.stdout.read(65536):
+            kept.extend(chunk[:max(0, WRITER_SAID - len(kept))])
+    reader = threading.Thread(target=drain, daemon=True)
+    reader.start()
+    try:
+        code = run.wait(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        code = None
+    if os.name != "nt":  # what it started and left running too
+        try:
+            os.killpg(run.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    elif code is None:
+        run.kill()
+    run.wait()
+    reader.join(5)
+    if not reader.is_alive():
+        run.stdout.close()
+    return code, "" if code is None else kept.decode("utf-8", errors="replace").strip()
+
+
 def make_picture(root, asked):
     """A file of DGX of the PNG files given, by the writer of the project's DGX, run apart: the server's own Python with
     -I, a fresh folder, an environment of PATH alone, a time, what it prints bounded. Its bytes, or the words of what is
@@ -375,29 +413,11 @@ def make_picture(root, asked):
         env = {"PATH": os.environ.get("PATH", "")}
         if os.name == "nt" and "SYSTEMROOT" in os.environ:
             env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]  # Python itself does not start on Windows without it
-        run = subprocess.Popen([sys.executable, "-I", tool, "make", "made.dgxi", *words], cwd=folder, env=env, stdin=subprocess.DEVNULL,
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        kept = bytearray()
-
-        def drain():  # what it prints read as it comes, its first bytes kept, the rest let go: nothing of it on a disk
-            while True:
-                chunk = run.stdout.read(65536)
-                if not chunk:
-                    return
-                kept.extend(chunk[:max(0, WRITER_SAID - len(kept))])
-        reader = threading.Thread(target=drain, daemon=True)
-        reader.start()
-        try:
-            run.wait(timeout=WRITER_S)
-        except subprocess.TimeoutExpired:
-            run.kill()
-            run.wait()
+        code, kept = run_apart([sys.executable, "-I", tool, "make", "made.dgxi", *words], folder, env, WRITER_S)
+        if code is None:
             return None, f"DGX's writer did not finish in {WRITER_S} s: the picture is not made"
-        finally:
-            reader.join(5)
-            run.stdout.close()
-        if run.returncode != 0:
-            return None, kept.decode("utf-8", errors="replace").strip() or "DGX's writer refused the picture"
+        if code != 0:
+            return None, kept or "DGX's writer refused the picture"
         made = os.path.join(folder, "made.dgxi")
         if not os.path.isfile(made) or os.path.getsize(made) > LONGEST_PICTURE:
             return None, f"DGX's writer made no file of at most {LONGEST_PICTURE} bytes"
@@ -466,10 +486,11 @@ def reading(root, rel, real):
             "fonts DGX writes and the board of its preset"), False
 
 
-def problem_of(root, rel, writing=False, listing=False):
+def problem_of(root, rel, writing=False, listing=False, adding=False):
     """What is wrong with a path of the project a call names, or None: relative, of no empty part, no "." or "..", no
     backslash and no NUL, leading nowhere out of the project, links followed; a read by the rule of what is read, a
-    write by the rule of what is written, into a folder that is there."""
+    write by the rule of what is written, into a folder that is there. Adding, a new page that no call names yet: by the
+    same rule but the call's, and only where no file is."""
     if not isinstance(rel, str) or "\\" in rel or "\0" in rel:
         return "a path of the project, by / and of no backslash"
     if rel == "" and listing:
@@ -508,6 +529,9 @@ def problem_of(root, rel, writing=False, listing=False):
                 break
             if os.path.exists(os.path.join(above, "CMakeCache.txt")):
                 return "nothing is written in a folder of a build, one holding CMakeCache.txt"
+        if adding:
+            there = os.path.lexists(real) or os.path.lexists(os.path.join(root, rel))
+            return f"{rel}: a file there already" if there else None
         # what is written: a file a call names, read now, as the person may have changed the CMakeLists; or a page there
         named = called_files(root)
         if rel not in named and written not in named:
@@ -518,20 +542,542 @@ def problem_of(root, rel, writing=False, listing=False):
 
 
 def write_file(root, rel, data):
-    """The bytes into the file the path names, its links followed: a file beside it first, put in its place at once."""
+    """The bytes into the file the path names, its links followed: a file beside it first, put in its place at once. A file
+    there keeps its mode; a new one takes the mode a file made anew takes here, 0666 less the umask, not the 0600 of the
+    file beside."""
     target = os.path.realpath(os.path.join(root, rel))
-    mode = os.stat(target).st_mode & 0o7777 if os.path.isfile(target) else None
+    mode = os.stat(target).st_mode & 0o7777 if os.path.isfile(target) else 0o666 & ~UMASK
     handle, temporary = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".dgx_ui_serve.")
     try:
         with os.fdopen(handle, "wb") as out:
             out.write(data)
-        if mode is not None:
-            os.chmod(temporary, mode)
+        os.chmod(temporary, mode)
         os.replace(temporary, target)
     except BaseException:
         if os.path.exists(temporary):
             os.remove(temporary)
         raise
+
+
+# a new page: the folder of a component it goes into, the name of C its file and tree take, a file of a call's word
+PAGE_FOLDER = re.compile(r"main|components/[A-Za-z0-9_][A-Za-z0-9_+-]*")
+PAGE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,22}")
+CALL_WORD = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_+./-]*")
+REGISTER = re.compile(r"(?<![A-Za-z0-9_])idf_component_register[ \t]*\(", re.IGNORECASE)
+
+
+def page_call(name, names=None, appearance=None):
+    """The line of a new page in its component's CMakeLists: dgx_ui_tree() of its file, its names file and appearance
+    by the words the CMakeLists gives them."""
+    return f"dgx_ui_tree({name}.json" + (f" NAMES {names}" if names else "") + (f" APPEARANCE {appearance}" if appearance else "") + ")"
+
+
+def component_lists(root, folder):
+    """The CMakeLists of a component's folder, main or components/<name>, the builder may add a line to: (its path, its
+    text, None), or (None, None, what is wrong). The project's own file, of UTF-8, calling idf_component_register()."""
+    if not isinstance(folder, str) or not PAGE_FOLDER.fullmatch(folder):
+        return None, None, "a component's folder: main/ or components/<name>/"
+    lists = f"{folder}/CMakeLists.txt"
+    problem = problem_of(root, lists)
+    if problem:
+        return None, None, problem
+    real_lists = os.path.realpath(os.path.join(root, lists))
+    if os.path.islink(os.path.join(root, lists)) or not os.path.isfile(real_lists) or in_build(root, real_lists):
+        return None, None, f"{lists}: no such file, or not the project's own"
+    try:
+        with open(real_lists, "rb") as source:
+            before = source.read(LONGEST_BODY + 1)
+        listed = before.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None, None, f"{lists}: not read as UTF-8"
+    if len(before) > LONGEST_BODY or not REGISTER.search(without_comments(listed)):
+        return None, None, f"{lists}: not a component's, no idf_component_register()"
+    return lists, listed, None
+
+
+def with_lines(listed, lines, before=None):
+    """A CMakeLists' text with lines put at its end, or before its line of number before (from 1); its line ends kept."""
+    end = "\r\n" if "\r\n" in listed else "\n"
+    if before is None:
+        return listed + ("" if listed == "" or listed.endswith("\n") else end) + "".join(line + end for line in lines)
+    rows = listed.splitlines(keepends=True)
+    return "".join(rows[:before - 1]) + "".join(line + end for line in lines) + "".join(rows[before - 1:])
+
+
+def new_page(root, asked):
+    """A new page, as the builder's New page asks it: {"folder", "name", "names", "appearance", "text"}. The page written
+    as <folder>/<name>.json, and its dgx_ui_tree() put at the end of <folder>/CMakeLists.txt, a component's, the one
+    CMakeLists the builder writes and this the one line. A names file or appearance is one a call names already, by its
+    word from the folder. Returns ({"path", "from", "call"}, None), or (None, what is wrong), nothing written."""
+    if not isinstance(asked, dict):
+        return None, "not an object"
+    folder, name, text = asked.get("folder"), asked.get("name"), asked.get("text")
+    if not isinstance(folder, str) or not PAGE_FOLDER.fullmatch(folder):
+        return None, "a page goes into main/ or components/<name>/"
+    if not isinstance(name, str) or not PAGE_NAME.fullmatch(name) or name.lower().startswith("dgx_"):
+        return None, "a page's name is a name of C of at most 23 characters, not of dgx_"
+    lists, listed, problem = component_lists(root, folder)
+    if problem:
+        return None, problem
+    named, words = called_files(root), {}
+    for key in ("names", "appearance"):
+        word = asked.get(key)
+        if word is None:
+            continue
+        if not isinstance(word, str) or not CALL_WORD.fullmatch(word) or posixpath.normpath(posixpath.join(folder, word)) not in named:
+            return None, f"the {key} of a new page is one a call of the project names"
+        words[key] = word
+    if not isinstance(text, str) or len(text.encode()) > LONGEST_BODY:
+        return None, "a page's text"
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return None, "a page's text is JSON"
+    if not isinstance(doc, dict) or "dgx-ui" not in doc or not isinstance(doc.get("tree"), dict):
+        return None, 'a page holds "dgx-ui" and "tree"'
+    rel = f"{folder}/{name}.json"
+    problem = problem_of(root, rel, writing=True, adding=True)
+    if problem:
+        return None, problem
+    call = page_call(name, words.get("names"), words.get("appearance"))
+    after = with_lines(listed, [call])
+    write_file(root, rel, text.encode())
+    try:
+        write_file(root, lists, after.encode())
+    except OSError:
+        os.remove(os.path.join(root, rel))
+        raise
+    return {"path": rel, "from": f"{lists}:{after.count(chr(10))}", "call": call}, None
+
+
+# a font: its need's name, the face by its PostScript name, the letters a CMakeLists' quoted word carries as written
+FONT_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,39}")
+POSTSCRIPT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,62}")
+LETTERS_OUT = re.compile(r'["\\$;\x00-\x1f\x7f]')
+FONT_BITS = (1, 2, 4)
+FONT_PX = (4, 256)
+MOST_FACES = 5000
+FONTS_S = 90  # font2c built and run: some seconds; the first time the faces are found, more
+NEED_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_font_need[ \t]*\(", re.IGNORECASE)
+FILES_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_fonts_files[ \t]*\(", re.IGNORECASE)
+TREE_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_ui_tree[ \t]*\(", re.IGNORECASE)
+
+
+def project_lists(root):
+    """The texts of the project's CMakeLists the builder reads, their comments made spaces: {path: text}."""
+    lists = list(CALL_LISTS)
+    try:
+        lists += [f"components/{name}/CMakeLists.txt" for name in sorted(os.listdir(os.path.join(root, "components")))]
+    except OSError:
+        pass
+    texts = {}
+    for rel in lists:
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as source:
+                texts[rel] = without_comments(source.read(LONGEST_BODY))
+        except OSError:
+            continue
+    return texts
+
+
+def call_end(text, start):
+    """The index of the ")" that closes a call whose arguments begin at start, or -1."""
+    depth, quoted, k = 1, False, start
+    while k < len(text):
+        c = text[k]
+        if quoted:
+            if c == "\\":
+                k += 1
+            elif c == '"':
+                quoted = False
+        elif c == '"':
+            quoted = True
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if not depth:
+                return k
+        k += 1
+    return -1
+
+
+def machine_faces():
+    """The faces of outlines this computer has, by fontconfig's fc-list: [{"postscript", "family", "style"}], one a name,
+    by family; or (None, what is wrong)."""
+    env = {"PATH": os.environ.get("PATH", "")}
+    try:
+        run = subprocess.run(["fc-list", "--format", "%{postscriptname}\t%{family[0]}\t%{style[0]}\n", ":outline=True"],
+                             stdin=subprocess.DEVNULL, capture_output=True, timeout=30, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        return None, "fontconfig's fc-list did not answer: the faces of this computer are not known"
+    faces = {}
+    for line in run.stdout.decode("utf-8", errors="replace").splitlines():
+        name, _, rest = line.partition("\t")
+        family, _, style = rest.partition("\t")
+        if POSTSCRIPT_NAME.fullmatch(name) and family and name not in faces:
+            faces[name] = {"postscript": name, "family": family, "style": style}
+    listed = sorted(faces.values(), key=lambda one: (one["family"].casefold(), one["style"].casefold(), one["postscript"]))
+    return listed[:MOST_FACES], None
+
+
+def dgx_fonts_tool(root):
+    """The maker of fonts of the project's own copy of DGX, font2c/dgx_fonts.py, the registry's in managed_components,
+    every file of the copy as its CHECKSUMS.json says, for the tool builds font2c of the copy's C: (the tool, the stamp of
+    its files), else (None, what to say)."""
+    copy = os.path.realpath(os.path.join(root, *DGX_COPY.split("/")))
+    if not os.path.isdir(copy) or not inside(os.path.realpath(os.path.join(root, "managed_components")), copy):
+        return None, f"the project has no copy of DGX of the registry in {DGX_COPY}: the font is made at the build"
+    tool = os.path.join(copy, "font2c", "dgx_fonts.py")
+    if not os.path.isfile(tool):
+        return None, "the project's DGX makes no fonts as files: the font is made at the build; DGX 0.12.1 or a later one"
+    sums = os.path.join(copy, "CHECKSUMS.json")
+    try:
+        with open(sums, encoding="utf-8") as listed:
+            files = {one["path"]: one["hash"] for one in json.load(listed)["files"]}
+        held = "font2c/dgx_fonts.py" in files
+        for rel, hashed in files.items():
+            real = os.path.realpath(os.path.join(copy, *rel.split("/")))
+            if not inside(copy, real) or not os.path.isfile(real):
+                held = False
+                break
+            with open(real, "rb") as data:
+                if hashlib.sha256(data.read()).hexdigest() != hashed:
+                    held = False
+                    break
+    except (OSError, ValueError, KeyError, TypeError):
+        held = False
+    if not held:
+        return None, f"{DGX_COPY} is not as its CHECKSUMS.json says, or has none: the font is made at the build"
+    # the stamp of the maker: the checksums of its files, so that a font of the pool is of the maker that would make it now
+    stamp = hashlib.sha256("".join(f"{rel}={hashed};" for rel, hashed in sorted(files.items()) if rel.startswith("font2c/")).encode())
+    return tool, stamp.hexdigest()
+
+
+def font_problem(one):
+    """What is wrong with a font asked of the builder, or None: {"name", "size", "bits", "postscript", "letters"}."""
+    if not isinstance(one, dict):
+        return "a font is an object"
+    if not isinstance(one.get("name"), str) or not FONT_NAME.fullmatch(one["name"]):
+        return "a font's name is a name of C of at most 40 characters"
+    size, bits = one.get("size"), one.get("bits", 1)
+    if not isinstance(size, int) or isinstance(size, bool) or not FONT_PX[0] <= size <= FONT_PX[1]:
+        return f"a font's size is {FONT_PX[0]} to {FONT_PX[1]} pixels"
+    if bits not in FONT_BITS:
+        return "a font of 1, 2 or 4 bits a pixel"
+    if not isinstance(one.get("postscript"), str) or not POSTSCRIPT_NAME.fullmatch(one["postscript"]):
+        return "a face by its PostScript name"
+    letters = one.get("letters", "")
+    if not isinstance(letters, str) or len(letters) > 4096 or re.search(r"[\x00-\x1f\x7f]", letters):
+        return "a font's letters: at most 4096, no control character"
+    return None
+
+
+# the pool of fonts made, on this computer, for every project: a file a face, size and depth of the maker of one DGX,
+# with the letters it was made of; a font asked of letters the file has is given from it, the maker not run; one of
+# letters more is made of both, once. The oldest are let go past the count or the bytes
+FONTS_POOL_KEPT, FONTS_POOL_BYTES = 256, 64 * 1024 * 1024
+fonts_lock = threading.Lock()
+
+
+def fonts_pool():
+    """The folder of the pool: $XDG_CACHE_HOME/dgx-ui/fonts, else ~/.cache/dgx-ui/fonts."""
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "dgx-ui", "fonts")
+
+
+def pool_file(stamp, one):
+    """The file of the pool of a face, size and depth made by a maker of DGX, by its stamp."""
+    key = "\0".join([stamp, str(one["size"]), str(one.get("bits", 1)), one["postscript"]])
+    return os.path.join(fonts_pool(), hashlib.sha256(key.encode()).hexdigest()[:40] + ".pool")
+
+
+def pool_read(path):
+    """A file of the pool: (the letters it was made of, the bytes of the font), or (None, None)."""
+    try:
+        with open(path, "rb") as data:
+            head, _, font = data.read(LONGEST_PICTURE).partition(b"\n")
+        return set(json.loads(head)), font
+    except (OSError, ValueError, TypeError):
+        return None, None
+
+
+def pool_write(path, letters, font):
+    """A file of the pool written whole or not at all, then the oldest let go."""
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    handle, temporary = tempfile.mkstemp(dir=folder, prefix=".pool.")
+    with os.fdopen(handle, "wb") as out:
+        out.write(json.dumps("".join(sorted(letters))).encode() + b"\n" + font)
+    os.replace(temporary, path)
+    held = sorted((entry for entry in os.scandir(folder) if entry.name.endswith(".pool")), key=lambda entry: entry.stat().st_mtime)
+    while held and (len(held) > FONTS_POOL_KEPT or sum(entry.stat().st_size for entry in held) > FONTS_POOL_BYTES):
+        os.remove(held.pop(0).path)
+
+
+# the letters a font for the panel is made with besides those asked, so that the letters typed while the pages are made
+# seldom make it again: ASCII and the common marks always, and the alphabet of a script the letters asked are of; only
+# those the face has. The build makes the font of the letters asked alone
+STOCK = set(range(0x20, 0x7F)) | {0xAB, 0xBB, 0xB0, 0xB1, 0xD7, 0xF7, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x201E, 0x2026,
+                                  0x20AC, 0x2116}
+STOCK_SCRIPTS = (((0x400, 0x4FF), set(range(0x410, 0x450)) | {0x401, 0x451}),  # Cyrillic: the Russian alphabet
+                 ((0xC0, 0x24F), set(range(0xC0, 0x180))),  # Latin with marks: Latin-1 and Extended-A
+                 ((0x370, 0x3FF), set(range(0x391, 0x3AA)) | set(range(0x3B1, 0x3CA))))  # Greek
+
+
+def face_charset(postscript):
+    """The code points a face has, by fontconfig, or None when it does not say."""
+    try:
+        run = subprocess.run(["fc-list", "--format", "%{charset}\n", f":postscriptname={postscript}"], stdin=subprocess.DEVNULL,
+                             capture_output=True, timeout=30, env={"PATH": os.environ.get("PATH", "")})
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    line = run.stdout.decode("ascii", errors="replace").partition("\n")[0].split()
+    points = set()
+    try:
+        for part in line:
+            first, _, last = part.partition("-")
+            points.update(range(int(first, 16), int(last or first, 16) + 1))
+    except ValueError:
+        return None
+    return points or None
+
+
+def stock_of(letters, postscript):
+    """The letters a font for the panel is made with besides those asked: STOCK and the alphabets of their scripts, of
+    those the face has."""
+    points = set(STOCK)
+    for (low, high), alphabet in STOCK_SCRIPTS:
+        if any(low <= ord(c) <= high for c in letters):
+            points |= alphabet
+    has = face_charset(postscript)
+    return {chr(point) for point in points & has} if has else set()
+
+
+def font_of_letters(font, letters):
+    """A font file of DGX of the letters given alone, cut out of one made of more by the same maker: its ranges and its
+    glyphs those of the letters, its data kept, and the measures of its header, the lowest top, the widest, the average
+    width, the lowest bottom, the leftmost and the rightmost, taken over those glyphs as font2c takes them over a font
+    made of those letters; so it lays a text out, and DGX's loader holds every glyph within its box, as the font the build
+    makes of them. The bytes as they are when the file is not of that form, is handwritten, or has none of the letters."""
+    if len(font) < 64 or font[:4] != b"DGXF" or int.from_bytes(font[48:52], "little"):
+        return font
+    word = lambda at, size, signed=False: int.from_bytes(font[at:at + size], "little", signed=signed)
+    ranges_at, glyphs_at, data_at, data_length = word(32, 4), word(36, 4), word(40, 4), word(44, 4)
+    about_at, about_length = word(52, 4), word(56, 4)
+    numbers = {}
+    for k in range(word(22, 2)):
+        first, many, glyph = (word(ranges_at + 12 * k + 4 * n, 4) for n in range(3))
+        for n in range(many):
+            numbers[first + n] = glyph + n
+    points = sorted(point for point in {ord(c) for c in letters} if point in numbers and glyphs_at + 16 * numbers[point] + 16 <= len(font))
+    if not points or data_at + data_length > len(font) or about_at + about_length > len(font):
+        return font
+    ranges = []
+    for point in points:
+        if ranges and ranges[-1][0] + ranges[-1][1] == point:
+            ranges[-1][1] += 1
+        else:
+            ranges.append([point, 1])
+    table, glyph = bytearray(), 0
+    for first, many in ranges + [[0, 0]]:
+        table += first.to_bytes(4, "little") + many.to_bytes(4, "little") + (glyph if many else 0).to_bytes(4, "little")
+        glyph += many
+    glyphs = b"".join(font[glyphs_at + 16 * numbers[point]:glyphs_at + 16 * numbers[point] + 16] for point in points)
+    align = lambda size: (size + 3) & ~3
+    new_ranges = 64
+    new_glyphs = align(new_ranges + len(table))
+    new_data = align(new_glyphs + len(glyphs))
+    new_about = align(new_data + data_length) if about_at else 0
+    length = (new_about + about_length) if about_at else new_data + data_length
+    out = bytearray(length)
+    out[:64] = font[:64]
+    out[new_ranges:new_ranges + len(table)] = table
+    out[new_glyphs:new_glyphs + len(glyphs)] = glyphs
+    out[new_data:new_data + data_length] = font[data_at:data_at + data_length]
+    if about_at:
+        out[new_about:new_about + about_length] = font[about_at:about_at + about_length]
+    measures = [[int.from_bytes(glyphs[16 * n + 4 + 2 * m:16 * n + 6 + 2 * m], "little", signed=True) for m in range(5)] for n in range(len(points))]
+    widths = [one[0] for one in measures]
+    values = (min(one[4] for one in measures), max(widths), int(sum(widths) / len(measures)), max(one[4] + one[1] for one in measures),
+              min(one[3] for one in measures), max(one[3] + one[0] for one in measures))
+    for n, value in enumerate(values):
+        out[10 + 2 * n:12 + 2 * n] = int(value).to_bytes(2, "little", signed=True)
+    out[22:24] = len(ranges).to_bytes(2, "little")
+    for at, value in ((24, len(points)), (28, length), (32, new_ranges), (36, new_glyphs), (40, new_data), (52, new_about)):
+        out[at:at + 4] = value.to_bytes(4, "little")
+    return bytes(out)
+
+
+def write_needs(folder, wanted):
+    """DGX's file of needs of the fonts wanted, [(the font, _, its letters)], needs.txt in the folder."""
+    lines = []
+    for k, (one, _, letters) in enumerate(wanted):
+        lines += [f"need pool{k}", f"size {one['size']}px", f"postscript {one['postscript']}"]
+        lines += [f"bits {one['bits']}"] if one.get("bits", 1) != 1 else []
+        # the letters as one line, a space never last, where a reading might drop it
+        line = "".join(sorted(letters - {" "})) + (" x" if " " in letters else "")
+        lines += [f"letters {line}"] if line else []
+    with open(os.path.join(folder, "needs.txt"), "w", encoding="utf-8") as out:
+        out.write("\n".join(lines) + "\n")
+
+
+def make_fonts(root, asked):
+    """Fonts as files of DGX, for the panel, by the maker of the project's DGX, run apart as the writer of pictures is:
+    {"fonts": [{"name", "size", "bits", "postscript", "letters"}]}. A font whose face, size and depth the pool has with
+    every letter asked is given from the pool; the others are made, of their letters, the pool's and those of STOCK, and
+    kept there. Each given of its letters asked alone, cut out of the pool's (font_of_letters()).
+    ({"files": {"dgx_font_<name>": base64}, "said", "made": [the names made now]}, None), or (None, what is wrong)."""
+    fonts = asked.get("fonts") if isinstance(asked, dict) else None
+    if not isinstance(fonts, list) or not 1 <= len(fonts) <= 32:
+        return None, "the fonts, 1 to 32"
+    for one in fonts:
+        problem = font_problem(one)
+        if problem:
+            return None, problem
+    if len({one["name"].casefold() for one in fonts}) < len(fonts):
+        return None, "a font's name twice"
+    tool, stamp = dgx_fonts_tool(root)
+    if not tool:
+        return None, stamp
+    files, wanted = {}, []
+    with fonts_lock:
+        for one in fonts:
+            path = pool_file(stamp, one)
+            pooled, font = pool_read(path)
+            asked_letters = set(one.get("letters", ""))
+            if pooled is not None and asked_letters <= pooled:
+                files[f"dgx_font_{one['name']}"] = base64.b64encode(font_of_letters(font, asked_letters)).decode()
+                os.utime(path)  # the last used, kept the longest
+            else:
+                wanted.append((one, path, asked_letters | (pooled or set()) | stock_of(asked_letters, one["postscript"])))
+        if not wanted:
+            return {"files": files, "said": "", "made": []}, None
+        with tempfile.TemporaryDirectory(prefix="dgx-ui-fonts-") as folder:
+            write_needs(folder, wanted)
+            env = {"PATH": os.environ.get("PATH", "")}
+            if os.name == "nt" and "SYSTEMROOT" in os.environ:
+                env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+            command = [sys.executable, "-I", tool, "build", "needs.txt", "out", "--files"]
+            code, printed = run_apart(command, folder, env, FONTS_S)
+            if code not in (0, None):  # a letter of the stock the maker does not take is no reason to refuse those asked
+                wanted = [(one, path, set(one.get("letters", "")) | (pool_read(path)[0] or set())) for one, path, _ in wanted]
+                write_needs(folder, wanted)
+                code, printed = run_apart(command, folder, env, FONTS_S)
+            if code is None:
+                return None, f"DGX's maker of fonts did not finish in {FONTS_S} s: the fonts are made at the build"
+            if code != 0:
+                return None, printed or "DGX's maker of fonts refused the fonts"
+            for k, (one, path, letters) in enumerate(wanted):
+                made = os.path.join(folder, "out", f"dgx_font_pool{k}.dgxf")
+                if not os.path.isfile(made) or os.path.getsize(made) > LONGEST_PICTURE:
+                    return None, f"DGX's maker of fonts made no file of {one['name']}"
+                with open(made, "rb") as data:
+                    font = data.read()
+                files[f"dgx_font_{one['name']}"] = base64.b64encode(font_of_letters(font, set(one.get("letters", "")))).decode()
+                try:
+                    pool_write(path, letters, font)
+                except OSError:
+                    pass  # a pool that cannot be written: the font is given all the same, made again next time
+    return {"files": files, "said": printed, "made": [one["name"] for one, _, _ in wanted]}, None
+
+
+def font_call(one, texts=()):
+    """The need of a font in a CMakeLists: dgx_font_need() of its size in pixels, its face by its PostScript name, the
+    pages whose strings it carries and its letters."""
+    call = f"dgx_font_need({one['name']} SIZE {one['size']}px" + (f" BITS {one['bits']}" if one.get("bits", 1) != 1 else "")
+    call += f" POSTSCRIPT {one['postscript']}" + ("".join(f" {word}" for word in ["TEXTS", *texts]) if texts else "")
+    return call + (f' LETTERS "{one["letters"]}"' if one.get("letters") else "") + ")"
+
+
+def new_font(root, asked):
+    """A font for the project, as the builder's Add a font asks it: {"folder", "name", "size", "bits", "postscript",
+    "texts", "letters"}. Its dgx_font_need() put at the end of the component's CMakeLists, and dgx_fonts_files() after it
+    where no CMakeLists of the project calls it. ({"from", "call", "files"}, None), or (None, what is wrong)."""
+    problem = font_problem(asked)
+    if problem:
+        return None, problem
+    folder = asked.get("folder")
+    lists, listed, problem = component_lists(root, folder)
+    if problem:
+        return None, problem
+    letters = asked.get("letters", "")
+    if LETTERS_OUT.search(letters):
+        return None, 'a font\'s letters carry no ", \\, $ nor ;: put such a character into a file of TEXTS'
+    texts = asked.get("texts", [])
+    if not isinstance(texts, list) or len(texts) > 64:
+        return None, "the texts of a font: at most 64 files"
+    for word in texts:
+        rel = posixpath.normpath(posixpath.join(folder, word)) if isinstance(word, str) and CALL_WORD.fullmatch(word) else None
+        if not rel or rel.startswith("../") or problem_of(root, rel) or not os.path.isfile(os.path.join(root, rel)):
+            return None, f"a text of a font is a file of the project the builder reads: {word}"
+    if not letters and not texts:
+        return None, "a font of no letters: name its texts or its letters"
+    every = project_lists(root)
+    named = {match.group(1).casefold() for text in every.values()
+             for match in re.finditer(NEED_CALL.pattern + r'[\s"]*([A-Za-z_][A-Za-z0-9_]*)', text, re.IGNORECASE)}
+    if asked["name"].casefold() in named:
+        return None, f"a font {asked['name']} is needed already"
+    call = font_call(asked, texts)
+    files = not any(FILES_CALL.search(text) for text in every.values())
+    after = with_lines(listed, [call] + (["dgx_fonts_files()"] if files else []))
+    write_file(root, lists, after.encode())
+    line = after.count("\n") - (1 if files else 0)
+    return {"from": f"{lists}:{line}", "call": call, "files": files}, None
+
+
+def new_appearance(root, asked):
+    """An appearance for a page made by its call, as the builder's Make an appearance asks it: {"folder", "page", "name",
+    "text"}, the page by the word of its call. <folder>/<name>.json written; dgx_ui_appearance(<name>.json) put before the
+    line of the page's call, and APPEARANCE <name>.json at the end of the call, one call of that page, on one line,
+    naming no appearance. ({"path", "from", "page_from", "call"}, None), or (None, what is wrong)."""
+    if not isinstance(asked, dict):
+        return None, "not an object"
+    folder, page, name, text = asked.get("folder"), asked.get("page"), asked.get("name"), asked.get("text")
+    lists, listed, problem = component_lists(root, folder)
+    if problem:
+        return None, problem
+    if not isinstance(name, str) or not PAGE_NAME.fullmatch(name) or name.lower().startswith("dgx_"):
+        return None, "an appearance's name is a name of C of at most 23 characters, not of dgx_"
+    if not isinstance(page, str) or not CALL_WORD.fullmatch(page):
+        return None, "the page by the word of its call"
+    if not isinstance(text, str) or len(text.encode()) > LONGEST_BODY:
+        return None, "an appearance's text"
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return None, "an appearance's text is JSON"
+    if not isinstance(doc, dict) or "dgx-ui" not in doc or not isinstance(doc.get("colors"), dict) or "tree" in doc:
+        return None, 'an appearance holds "dgx-ui" and "colors"'
+    clean = without_comments(listed)
+    calls = []
+    for match in TREE_CALL.finditer(clean):
+        words = call_words(clean, match.end())
+        if words and words[0] == page:
+            calls.append((match, call_end(clean, match.end()), words))
+    if len(calls) != 1:
+        return None, f"{lists}: {len(calls)} calls dgx_ui_tree({page} ...): the page's line is changed by hand"
+    match, end, words = calls[0]
+    if end < 0 or "\n" in clean[match.start():end] or "$" in clean[match.start():end]:
+        return None, f"{lists}: the call dgx_ui_tree({page} ...) is not of one line of words: changed by hand"
+    if "APPEARANCE" in words:
+        return None, f"{lists}: the page has an appearance already"
+    rel = f"{folder}/{name}.json"
+    problem = problem_of(root, rel, writing=True, adding=True)
+    if problem:
+        return None, problem
+    line = clean.count("\n", 0, match.start()) + 1
+    word = f"{name}.json"
+    changed = listed[:end] + f" APPEARANCE {word}" + listed[end:]
+    after = with_lines(changed, [f"dgx_ui_appearance({word})"], before=line)
+    write_file(root, rel, text.encode())
+    try:
+        write_file(root, lists, after.encode())
+    except OSError:
+        os.remove(os.path.join(root, rel))
+        raise
+    call = after.splitlines()[line].strip()
+    return {"path": rel, "from": f"{lists}:{line}", "page_from": f"{lists}:{line + 1}", "call": call}, None
 
 
 # the types of what editor/ holds, a fixed table: a guess of the system's (mimetypes reads the registry of Windows and
@@ -640,6 +1186,9 @@ class Calls:
         root = self.root
         if path == "/project":
             return self.answer(request, 200, {"name": project_name(root)})
+        if path == "/project/faces":
+            faces, problem = machine_faces()
+            return self.answer(request, 400, {"error": problem}) if problem else self.answer(request, 200, faces)
         if path == "/project/list":
             rel, problem = self.path_asked(address, listing=True)
             if problem:
@@ -678,7 +1227,8 @@ class Calls:
             return self.answer(request, 401, {"error": "the token of the link"})
         if not self.from_own_page(request):
             return self.answer(request, 403, {"error": "a write from another page"})
-        if path not in ("/project/file", "/project/binary", "/project/image"):
+        if path not in ("/project/file", "/project/binary", "/project/image", "/project/page", "/project/fonts", "/project/font",
+                        "/project/appearance"):
             return self.answer(request, 404)
         length = request.headers.get("Content-Length", "")
         if not length.isdigit():
@@ -700,6 +1250,19 @@ class Calls:
             if problem:
                 return self.answer(request, 400, {"error": problem})
             return self.answer(request, 200, {"dgxi": base64.b64encode(made).decode(), "length": len(made)})
+        if path in ("/project/page", "/project/fonts", "/project/font", "/project/appearance"):
+            try:
+                asked = json.loads(data)
+            except ValueError:
+                return self.answer(request, 400, {"error": "not JSON"})
+            act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/appearance": new_appearance}[path]
+            try:
+                made, problem = act(root, asked)
+            except OSError as error:
+                return self.answer(request, 500, {"error": f"{error.filename or ''}: {error.strerror or error}"})
+            if problem:
+                return self.answer(request, 400, {"error": problem})
+            return self.answer(request, 200, made)
         if path == "/project/binary":
             rel = urllib.parse.parse_qs(address.query).get("path", [""])[0]
             problem = png_problem(root, rel, data)

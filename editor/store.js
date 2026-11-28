@@ -9,7 +9,8 @@
 // gives them. A call the reading cannot be sure of, a variable in it or a block such as if() around it, is listed as
 // not understood with its file and line, never guessed. The other descriptions of the project, files holding "dgx-ui"
 // and "tree", are pages too, read at run time, on a names file and an appearance chosen. The fonts are the files DGX
-// writes with dgx_fonts-files.txt, in build/dgx_fonts/ or build/<board>/dgx_fonts/.
+// writes with dgx_fonts-files.txt, in build/dgx_fonts/ or build/<board>/dgx_fonts/. New page makes a page in a
+// component's folder and puts its dgx_ui_tree() at the end of the component's CMakeLists.
 'use strict';
 
 const dgxUiBuilderStore = (() => {
@@ -78,6 +79,7 @@ const dgxUiBuilderStore = (() => {
     const WALK_ENTRIES = 4000; // the entries of directories the search looks at, at most
     const WALK_DEPTH = 8;
     const FONTS_INDEX = 'dgx_fonts-files.txt';
+    const FONTS_QUIET_MS = 2000; // the fonts made again so long after the last edit, not while a text is typed
     const WAKE_MOST = 1000; // a page with nothing asking to be drawn is still drawn each second: its events read
     const EVENTS_KEPT = 40;
     const JSON_NUMBER = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/;
@@ -122,10 +124,8 @@ const dgxUiBuilderStore = (() => {
         return words;
     }
 
-    // the calls of dgx-ui in the text of a CMakeLists: {calls: [{call, file, names, appearance, from}], notUnderstood:
-    // [{file, line, text, why, values}]}; file is the project's path of the CMakeLists
-    function cmakeCalls(file, text) {
-        // the comments made spaces, the positions kept
+    // the text of a CMakeLists, its comments made spaces, the positions kept
+    function cmakeWithoutComments(text) {
         let clean = '';
         for (let k = 0, quoted = false; k < text.length; ++k) {
             const c = text[k];
@@ -142,8 +142,37 @@ const dgxUiBuilderStore = (() => {
                 clean += c;
             }
         }
+        return clean;
+    }
+
+    // a new page: the folder of a component it goes into, the name of C its file and tree take, a component's CMakeLists
+    // by its call; as tools/dgx_ui_serve.py takes them
+    const PAGE_FOLDER = /^(main|components\/[A-Za-z0-9_][A-Za-z0-9_+-]*)$/;
+    const PAGE_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,22}$/;
+    const REGISTER = /(?<![A-Za-z0-9_])idf_component_register[ \t]*\(/i;
+    const pageCall = (name, names, look) => `dgx_ui_tree(${name}.json${names ? ` NAMES ${names}` : ''}${look ? ` APPEARANCE ${look}` : ''})`;
+
+    // a new page by a host that writes any file of the project, the folder's: its file, where none is, and its line at the
+    // end of its component's CMakeLists, the line ends of the file kept; as tools/dgx_ui_serve.py new_page() does it
+    async function addPageByFiles(host, { folder, name, names, appearance: look, text }) {
+        const lists = `${folder}/CMakeLists.txt`, path = `${folder}/${name}.json`;
+        const listed = textOf(await host.read(lists));
+        if (listed === null || !REGISTER.test(cmakeWithoutComments(listed))) throw new Error(`${lists}: not a component's, no idf_component_register()`);
+        if ((await host.read(path)) !== null) throw new Error(`${path}: a file there already`);
+        const call = pageCall(name, names, look), end = listed.includes('\r\n') ? '\r\n' : '\n';
+        const after = listed + (listed === '' || listed.endsWith('\n') ? '' : end) + call + end;
+        await host.write(path, text);
+        await host.write(lists, after);
+        return { path, from: `${lists}:${after.split('\n').length - 1}`, call };
+    }
+
+    // the calls of dgx-ui in the text of a CMakeLists: {calls: [{call, file, names, appearance, from}], notUnderstood:
+    // [{file, line, text, why, values}]}; file is the project's path of the CMakeLists
+    function cmakeCalls(file, text) {
+        const clean = cmakeWithoutComments(text);
         const directory = file.split('/').slice(0, -1).join('/');
-        const calls = [], notUnderstood = [];
+        const calls = [], notUnderstood = [], fontNeeds = [];
+        let fontsFiles = false;
         const command = /([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(/g;
         let depth = 0;
         for (let match; (match = command.exec(clean));) {
@@ -170,6 +199,12 @@ const dgxUiBuilderStore = (() => {
             if (BLOCK_ENDS.test(name)) {
                 depth = Math.max(0, depth - 1);
                 continue;
+            }
+            if (name === 'dgx_fonts_files') fontsFiles = true;
+            if (name === 'dgx_font_need' && !level && !depth) {
+                const words = cmakeWords(clean.slice(open, end - 1));
+                const from = `${file}:${clean.slice(0, match.index).split('\n').length}`;
+                if (words?.length) fontNeeds.push(fontNeedOf(words, directory, from));
             }
             if (!(name in CALLS)) continue;
             const line = clean.slice(0, match.index).split('\n').length;
@@ -209,7 +244,102 @@ const dgxUiBuilderStore = (() => {
             if (wrong) said(...wrong);
             else calls.push(found);
         }
-        return { calls, notUnderstood };
+        return { calls, notUnderstood, fontNeeds, fontsFiles };
+    }
+
+    // a need of a font, dgx_font_need() of DGX, by its words: {name, from, folder, size, unit, bits, postscript, dgx,
+    // texts, letters, except, made}; made 'now' when the builder can make it at once (a face by its PostScript name, a
+    // size in pixels), else 'build', made by a build alone
+    const NEED_WORDS = ['TEXTS', 'LETTERS', 'EXCEPT', 'SIZE', 'MONO', 'BITS', 'FAMILY', 'POSTSCRIPT', 'SOURCE', 'DGX', 'FILE', 'PATCH'];
+    function fontNeedOf(words, directory, from) {
+        const need = { name: words[0], from, folder: directory, size: null, unit: null, bits: 1, postscript: null, dgx: null, texts: [],
+                       letters: '', except: '', other: false };
+        for (let k = 1; k < words.length; ++k) {
+            const word = words[k], next = words[k + 1];
+            if (word === 'TEXTS') {
+                while (k + 1 < words.length && !NEED_WORDS.includes(words[k + 1])) need.texts.push(joinPath(directory, words[++k]));
+            } else if (word === 'LETTERS' || word === 'EXCEPT') {
+                need[word.toLowerCase()] += next ?? '', ++k;
+            } else if (word === 'SIZE') {
+                const size = /^([0-9]+(?:\.[0-9]+)?)(pt|mm|px)?$/.exec(next ?? '');
+                if (size) need.size = +size[1], need.unit = size[2] ?? 'pt';
+                ++k;
+            } else if (word === 'BITS') {
+                need.bits = +next, ++k;
+            } else if (word === 'POSTSCRIPT' || word === 'DGX') {
+                need[word.toLowerCase()] = next ?? null, ++k;
+            } else {
+                need.other = true; // MONO, FAMILY, SOURCE, FILE, PATCH: the build's rules and files
+                if (word !== 'MONO') ++k;
+            }
+        }
+        need.texts = need.texts.filter((path) => path !== null);
+        need.made = need.postscript && need.unit === 'px' && !need.other && [1, 2, 4].includes(need.bits) ? 'now' : 'build';
+        return need;
+    }
+
+    // the characters a text gives a font, as DGX reads TEXTS: every string value of a JSON, any other file whole;
+    // control and format characters none
+    function lettersOfText(path, text) {
+        const found = new Set();
+        const take = (string) => {
+            for (const c of string) if (!/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/.test(c)) found.add(c);
+        };
+        if (path.endsWith('.json')) {
+            const walkValue = (value) => {
+                if (typeof value === 'string') take(value);
+                else if (Array.isArray(value)) value.forEach(walkValue);
+                else if (value && typeof value === 'object') Object.values(value).forEach(walkValue);
+            };
+            try {
+                walkValue(JSON.parse(text));
+                return found;
+            } catch {
+                /* a JSON that does not read: its text whole */
+            }
+        }
+        take(text);
+        return found;
+    }
+
+    // a new font's need, by a host that writes any file of the project: its line at the end of the component's
+    // CMakeLists, and dgx_fonts_files() where the project calls it nowhere; as tools/dgx_ui_serve.py new_font() does it
+    const fontCall = (one, texts) => `dgx_font_need(${one.name} SIZE ${one.size}px${one.bits !== 1 ? ` BITS ${one.bits}` : ''} POSTSCRIPT ` +
+        `${one.postscript}${texts.length ? ' TEXTS ' + texts.join(' ') : ''}${one.letters ? ` LETTERS "${one.letters}"` : ''})`;
+    async function addFontByFiles(host, one, filesCalled) {
+        const lists = `${one.folder}/CMakeLists.txt`;
+        const listed = textOf(await host.read(lists));
+        if (listed === null || !REGISTER.test(cmakeWithoutComments(listed))) throw new Error(`${lists}: not a component's, no idf_component_register()`);
+        const call = fontCall(one, one.texts), end = listed.includes('\r\n') ? '\r\n' : '\n';
+        const lines = [call, ...(filesCalled ? [] : ['dgx_fonts_files()'])];
+        const after = listed + (listed === '' || listed.endsWith('\n') ? '' : end) + lines.map((line) => line + end).join('');
+        await host.write(lists, after);
+        return { from: `${lists}:${after.split('\n').length - lines.length}`, call, files: !filesCalled };
+    }
+
+    // a new appearance by a host that writes any file of the project: its file, where none is; dgx_ui_appearance() before
+    // the line of the page's call and APPEARANCE at the end of the call; as tools/dgx_ui_serve.py new_appearance() does it
+    async function addAppearanceByFiles(host, { folder, page, name, text }) {
+        const lists = `${folder}/CMakeLists.txt`, path = `${folder}/${name}.json`;
+        const listed = textOf(await host.read(lists));
+        if (listed === null || !REGISTER.test(cmakeWithoutComments(listed))) throw new Error(`${lists}: not a component's, no idf_component_register()`);
+        if ((await host.read(path)) !== null) throw new Error(`${path}: a file there already`);
+        const clean = cmakeWithoutComments(listed), tree = /(?<![A-Za-z0-9_])dgx_ui_tree[ \t]*\(/gi, found = [];
+        for (let match; (match = tree.exec(clean));) {
+            const close = clean.indexOf(')', match.index), words = close < 0 ? null : cmakeWords(clean.slice(match.index + match[0].length, close));
+            if (words?.[0] === page) found.push({ match, close, words });
+        }
+        if (found.length !== 1) throw new Error(`${lists}: ${found.length} calls dgx_ui_tree(${page} ...): the page's line is changed by hand`);
+        const { match, close, words } = found[0];
+        if (clean.slice(match.index, close).includes('\n')) throw new Error(`${lists}: the call dgx_ui_tree(${page} ...) is not of one line: changed by hand`);
+        if (words.includes('APPEARANCE')) throw new Error(`${lists}: the page has an appearance already`);
+        const line = clean.slice(0, match.index).split('\n').length, end = listed.includes('\r\n') ? '\r\n' : '\n';
+        const changed = listed.slice(0, close) + ` APPEARANCE ${name}.json` + listed.slice(close);
+        const rows = changed.split('\n');
+        rows.splice(line - 1, 0, `dgx_ui_appearance(${name}.json)${end === '\r\n' ? '\r' : ''}`);
+        await host.write(path, text);
+        await host.write(lists, rows.join('\n'));
+        return { path, from: `${lists}:${line}`, page_from: `${lists}:${line + 1}`, call: rows[line].trim() };
     }
 
     // ---- the project ----
@@ -276,15 +406,20 @@ const dgxUiBuilderStore = (() => {
     // calls not understood, the directories of fonts and the board of its preset
     async function readProject(host) {
         const project = { name: host.name, pages: [], namesFiles: [], appearances: [], notUnderstood: [], fontDirs: [], fontDir: null, board: null,
-                          boardScreen: null, notes: [], needsFiles: [], imageDirs: [], imageDir: null };
+                          boardScreen: null, notes: [], needsFiles: [], imageDirs: [], imageDir: null, components: [],
+                          fontNeeds: [], fontsFiles: false };
         const lists = ['CMakeLists.txt', 'main/CMakeLists.txt'];
         for (const entry of (await host.list('components')) ?? []) if (entry.directory) lists.push(`components/${entry.name}/CMakeLists.txt`);
         const calls = [];
         for (const file of lists) {
             const text = textOf(await host.read(file));
             if (text === null) continue;
+            // the folders a new page may go into: of a component's CMakeLists
+            const folder = file.slice(0, -'/CMakeLists.txt'.length);
+            if (PAGE_FOLDER.test(folder) && REGISTER.test(cmakeWithoutComments(text))) project.components.push(folder);
             const said = cmakeCalls(file, text);
             calls.push(...said.calls), project.notUnderstood.push(...said.notUnderstood);
+            project.fontNeeds.push(...said.fontNeeds), project.fontsFiles ||= said.fontsFiles;
         }
         for (const call of calls.filter((one) => one.call === 'dgx_ui_appearance')) {
             if (!project.appearances.some((one) => one.path === call.file))
@@ -307,7 +442,9 @@ const dgxUiBuilderStore = (() => {
             if (known.has(path)) continue;
             // one that does not read is a page still when its text holds both keys: it is there to be mended; an appearance
             // loaded at run time holds "colors" where a page holds "tree"
-            const data = await host.read(path), said = read(data), text = said.ok ? null : decoder.decode(data);
+            const data = await host.read(path);
+            if (data === null) continue; // a file the host does not give, as the server gives none it does not read: not the builder's
+            const said = read(data), text = said.ok ? null : decoder.decode(data);
             const has = (key) => (said.ok ? !!valueOf(said.doc, 'dgx-ui') && !!valueOf(said.doc, key) : new RegExp(`"dgx-ui"[^]*"${key}"`).test(text));
             const page = has('tree');
             if (!page && has('colors')) project.appearances.push({ path, names: null, from: null, prefix: null });
@@ -380,6 +517,11 @@ const dgxUiBuilderStore = (() => {
             version: 0, // a change of the document, which is held raw
             readError: null, // the page's text not read: {at, byte, why}
             verdicts: { names: null, fonts: [], pictures: [], appearance: null, page: null },
+            fontsNow: {}, // a need's name: {state: 'making' | 'made' | 'build' | 'refused', said}, the fonts the builder makes at once
+            faces: null, // the faces of the computer, [{postscript, family, style}], asked when a font is added
+            drawKinds: {}, // a draw of the library: the kinds it draws
+            fontAsk: null, // a font asked for a style: {n, appearance, style, index, insert}, given it once added
+            openError: null, // why the last opening of a project failed, shown where no project is; null: none
             // a picture being imported: {files: [{name, bytes}], colors, transparent, name, bits, reduce, dither, ink, background,
             // made: its bytes as DGX made them, or null; said: why not made; given: the preview has it}
             importing: null,
@@ -415,6 +557,18 @@ const dgxUiBuilderStore = (() => {
         getters: {
             format: (state) => state.raw.format,
             page: (state) => state.project?.pages.find((page) => page.path === state.current) ?? null,
+            // the names a style's variant may give: the fonts of the module and those the project's needs make
+            fontNames: (state) => [...new Set([...(state.project?.fontNeeds ?? []).map((need) => need.name), ...(state.raw.lookFormat?.fonts ?? [])])],
+            // whether a font can be added (a host that writes in place, or the server's), and made at once (the server's)
+            canAddFont: (state) => !!state.project?.components.length && !!state.raw.host && (!!state.raw.host.addFont || !!state.raw.host.inPlace),
+            canMakeFonts: (state) => typeof state.raw.host?.makeFonts === 'function',
+            // whether the page open may be given an appearance: made by a call, of a component, with none
+            canAddAppearance() {
+                const page = this.page;
+                return !!page?.from && !page.appearance && !!this.canAddPage && this.project.components.some((one) => page.from.startsWith(`${one}/CMakeLists.txt:`));
+            },
+            // whether New page can make a page: a host that writes in place, or the server's, and a component to put it in
+            canAddPage: (state) => !!state.project?.components.length && !!state.raw.host && (!!state.raw.host.addPage || !!state.raw.host.inPlace),
             holding: (state) => state.raw.format?.keys.find((entry) => entry.key === 'children')?.kinds ?? [],
             dirty: (state) => Object.keys(state.files).filter((path) => state.files[path].text !== (state.files[path].saved ?? '')),
             tree() {
@@ -424,6 +578,14 @@ const dgxUiBuilderStore = (() => {
                     path, key: path.join('.'), depth: path.length, kind: kindOf(widget),
                     id: stringOf(valueOf(widget, 'id')), text: stringOf(valueOf(widget, 'text')),
                 }));
+            },
+            // the flags of the box the selected widget is in: its column or row decides which way at places it
+            parentFlags() {
+                this.version;
+                if (!this.raw.doc || !this.selection.length) return [];
+                const parent = widgetAt(this.raw.doc, this.selection.slice(0, -1));
+                const flags = parent ? valueOf(parent, 'flags') : null;
+                return flags?.t === 'array' ? flags.items.filter((node) => node.t === 'string').map((node) => node.value) : [];
             },
             selected() {
                 this.version;
@@ -556,6 +718,8 @@ const dgxUiBuilderStore = (() => {
                     const preview = await window.DgxUiPreview.create({ pageText: (name) => this.pageTextOf(name), log: options.log ?? (() => {}) });
                     this.raw.preview = Vue.markRaw(preview);
                     this.raw.format = Vue.markRaw(this.raw.preview.format());
+                    // the kinds each draw of the library draws, for the looks offered a widget
+                    this.drawKinds = Object.fromEntries(this.raw.preview.appearanceFormat().draws.map((one) => [one.draw, one.kinds]));
                     this.raw.namesFormat = Vue.markRaw(this.raw.preview.namesFormat());
                     this.ready = true;
                 } catch (error) {
@@ -570,6 +734,7 @@ const dgxUiBuilderStore = (() => {
 
             async open(host) {
                 if (!this.ready) return;
+                this.openError = null;
                 this.raw.host = Vue.markRaw(host);
                 const project = await readProject(host);
                 const files = {};
@@ -587,8 +752,222 @@ const dgxUiBuilderStore = (() => {
                 this.raw.pending = {}, this.importing = null;
                 await this.giveFonts();
                 await this.givePictures();
+                this.fontsNow = {}, this.raw.fontKeys = {};
                 if (project.pages.length) this.choose(project.pages[0].path);
+                else if (this.canAddPage) this.say('no page yet: New page, under Pages, makes the first');
                 else this.say('no description of a page found: no dgx_ui_tree() in the CMakeLists, no file holding "dgx-ui" and "tree"');
+                await this.makeFonts();
+            },
+
+            // what New page would make of a name and a component's folder: {path, lists, call, names, appearance, wrong}, wrong
+            // the words of what keeps it from being made, else null. The page takes the names file and appearance of the
+            // page open when the same CMakeLists makes both
+            newPagePlan(name, folder) {
+                const lists = `${folder}/CMakeLists.txt`, path = `${folder}/${name}.json`;
+                const open = this.page?.from?.startsWith(lists + ':') ? this.page : null;
+                const wordOf = (file) => (file && file.startsWith(folder + '/') ? file.slice(folder.length + 1) : null);
+                const names = wordOf(open?.names), look = wordOf(open?.appearance);
+                let wrong = null;
+                if (!PAGE_NAME.test(name) || /^dgx_/i.test(name)) wrong = ['a name of C of at most 23 characters, not of dgx_'];
+                else if (!this.project?.components.includes(folder)) wrong = ['{0}: not a component\'s, no idf_component_register()', lists];
+                else if (this.files[path] || this.project.pages.some((page) => page.path === path)) wrong = ['{0}: a file there already', path];
+                return { path, lists, call: pageCall(name, names, look), names, appearance: look, wrong };
+            },
+
+            // a new page, a box of a column, made at once: its file and its line dgx_ui_tree() at the end of its component's
+            // CMakeLists, by the server's call or by the files of a host that writes in place; then opened, the box selected
+            async newPage(name, folder) {
+                const plan = this.newPagePlan(name, folder), host = this.raw.host;
+                if (!this.canAddPage) return false;
+                if (plan.wrong) {
+                    this.say(plan.wrong[0], plan.wrong.slice(1), true);
+                    return false;
+                }
+                const text = write(read(JSON.stringify({ 'dgx-ui': 1, name, tree: { kind: 'box', flags: ['column'] } })).doc).text;
+                const asked = { folder, name, names: plan.names, appearance: plan.appearance, text };
+                let made;
+                try {
+                    made = host.addPage ? await host.addPage(asked) : await addPageByFiles(host, asked);
+                } catch (error) {
+                    this.say('{0}: not made: {1}', [plan.path, String(error?.message ?? error)], true);
+                    return false;
+                }
+                this.project.pages.push({ path: plan.path, names: plan.names && `${folder}/${plan.names}`,
+                                          appearance: plan.appearance && `${folder}/${plan.appearance}`, from: made.from });
+                this.files[plan.path] = fileState(new TextEncoder().encode(text), 'page');
+                this.choose(plan.path);
+                this.say('{0} made, and {1} at the end of {2}', [plan.path, made.call, plan.lists]);
+                return true;
+            },
+
+            // ---- fonts: the needs the builder makes at once, through the server, by DGX's maker of the project ----
+
+            // the letters of a need: of its texts as the builder holds them now, a page edited and not saved too, and its
+            // letters, less its except
+            async needLetters(need) {
+                const letters = new Set();
+                for (const path of need.texts) {
+                    const held = this.files[path];
+                    const text = held && !held.missing ? held.text : textOf(await this.raw.host.read(path));
+                    if (text !== null) for (const c of lettersOfText(path, text)) letters.add(c);
+                }
+                for (const c of need.letters) letters.add(c);
+                for (const c of need.except) letters.delete(c);
+                return [...letters].sort().join('');
+            },
+
+            // the fonts the builder can make made and given to the panel; each only when its size, depth, face or letters
+            // changed since it was made, the server's pool giving it again of letters it has
+            async makeFonts() {
+                const needs = (this.project?.fontNeeds ?? []).filter((need) => need.made === 'now');
+                for (const need of (this.project?.fontNeeds ?? []).filter((one) => one.made !== 'now'))
+                    this.fontsNow[need.name] = { state: 'build', said: '' };
+                if (!needs.length) return;
+                if (!this.canMakeFonts) {
+                    for (const need of needs) this.fontsNow[need.name] ??= { state: 'build', said: '' };
+                    return;
+                }
+                this.raw.fontKeys ??= {};
+                const asked = [];
+                for (const need of needs) {
+                    const one = { name: need.name, size: need.size, bits: need.bits, postscript: need.postscript, letters: await this.needLetters(need) };
+                    const key = JSON.stringify(one);
+                    if (this.raw.fontKeys[need.name] === key && this.fontsNow[need.name]?.state === 'made') continue;
+                    asked.push({ one, key }), this.fontsNow[need.name] = { state: 'making', said: '' };
+                }
+                if (!asked.length) return;
+                let made;
+                try {
+                    made = await this.raw.host.makeFonts(asked.map((entry) => entry.one));
+                } catch (error) {
+                    for (const { one } of asked) this.fontsNow[one.name] = { state: 'refused', said: String(error?.message ?? error) };
+                    return;
+                }
+                const preview = this.raw.preview;
+                for (const { one, key } of asked) {
+                    const encoded = made.files?.[`dgx_font_${one.name}`];
+                    const verdict = encoded ? preview.font(`dgx_font_${one.name}`, Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))) : null;
+                    if (verdict && verdict.code === 0) this.raw.fontKeys[one.name] = key, this.fontsNow[one.name] = { state: 'made', said: '' };
+                    else this.fontsNow[one.name] = { state: 'refused', said: verdict?.said ?? 'not made' };
+                }
+                if (this.current) this.giveAll();
+            },
+
+            // makeFonts() a moment after the last edit, so that typing makes no font a letter
+            fontsSoon() {
+                if (!this.canMakeFonts || !this.project?.fontNeeds.some((need) => need.made === 'now')) return;
+                clearTimeout(this.raw.fontsTimer);
+                this.raw.fontsTimer = setTimeout(() => this.makeFonts(), FONTS_QUIET_MS);
+            },
+
+            // the faces of the computer, asked once
+            async loadFaces() {
+                if (this.faces || typeof this.raw.host?.faces !== 'function') return;
+                try {
+                    this.faces = Vue.markRaw(await this.raw.host.faces());
+                } catch (error) {
+                    this.faces = [], this.say('the faces of this computer are not known: {0}', [String(error?.message ?? error)], true);
+                }
+            },
+
+            // what Add a font would write: {call, lists, texts, wrong}; the font carries the strings of every page of its
+            // component, and the letters given besides
+            newFontPlan(one) {
+                const folder = one.folder, lists = `${folder}/CMakeLists.txt`;
+                const texts = (this.project?.pages ?? []).filter((page) => page.from?.startsWith(lists + ':') && page.path.startsWith(folder + '/'))
+                    .map((page) => page.path.slice(folder.length + 1));
+                let wrong = null;
+                if (!/^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(one.name)) wrong = ['a font\'s name is a name of C of at most 40 characters'];
+                else if (this.project?.fontNeeds.some((need) => need.name.toLowerCase() === one.name.toLowerCase())) wrong = ['a font {0} is needed already', one.name];
+                else if (!this.project?.components.includes(folder)) wrong = ['{0}: not a component\'s, no idf_component_register()', lists];
+                else if (!/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,62}$/.test(one.postscript ?? '')) wrong = ['choose a face'];
+                else if (!Number.isInteger(one.size) || one.size < 4 || one.size > 256) wrong = ['a font\'s size is 4 to 256 pixels'];
+                else if (/["\\$;\u0000-\u001f\u007f]/.test(one.letters)) wrong = ['a font\'s letters carry no ", \\, $ nor ;'];
+                else if (!texts.length && !one.letters) wrong = ['a font of no letters: a page of its component, or letters given'];
+                return { call: fontCall(one, texts), lists, texts, wrong };
+            },
+
+            // a font added: its need at the end of its component's CMakeLists, by the server or by the files of a host
+            // that writes in place; then made at once where the server makes fonts
+            async addFont(one) {
+                const plan = this.newFontPlan(one), host = this.raw.host;
+                if (!this.canAddFont) return false;
+                if (plan.wrong) {
+                    this.say(plan.wrong[0], plan.wrong.slice(1), true);
+                    return false;
+                }
+                let made;
+                try {
+                    made = host.addFont ? await host.addFont({ ...one, texts: plan.texts })
+                                        : await addFontByFiles(host, { ...one, texts: plan.texts }, this.project.fontsFiles);
+                } catch (error) {
+                    this.say('the font {0} not added: {1}', [one.name, String(error?.message ?? error)], true);
+                    return false;
+                }
+                const need = fontNeedOf(cmakeWords(made.call.slice('dgx_font_need('.length, -1)), one.folder, made.from);
+                this.project.fontNeeds.push(need), this.project.fontsFiles = true;
+                this.say('{0} at the end of {1}', [made.call, plan.lists]);
+                // the style that asked for a font takes it
+                const ask = this.fontAsk;
+                this.fontAsk = null;
+                if (ask && this.raw.look && this.page?.appearance === ask.appearance) {
+                    const path = ['styles', ask.style, 'fonts'];
+                    if (ask.insert) this.insertLookItem(path, ask.index, one.name);
+                    else this.setLook([...path, ask.index], one.name);
+                }
+                await this.makeFonts();
+                return true;
+            },
+
+            // a font asked for a variant of a style of the page's appearance: Add a font opened; the font added goes there
+            askFont(style, index, insert = false) {
+                this.fontAsk = { n: (this.fontAsk?.n ?? 0) + 1, appearance: this.page?.appearance ?? null, style, index, insert };
+            },
+
+            // what Make an appearance would write, of the page open: {path, word, lists, call, wrong}
+            newAppearancePlan(name) {
+                const page = this.page, folder = page?.from?.split('/CMakeLists.txt:')[0] ?? '';
+                const path = `${folder}/${name}.json`, lists = `${folder}/CMakeLists.txt`;
+                const word = page?.path.startsWith(folder + '/') ? page.path.slice(folder.length + 1) : null;
+                let wrong = null;
+                if (!this.canAddAppearance || !word) wrong = ['the page has a call of its own component, and no appearance'];
+                else if (!PAGE_NAME.test(name) || /^dgx_/i.test(name)) wrong = ['a name of C of at most 23 characters, not of dgx_'];
+                else if (this.files[path] || this.project.appearances.some((one) => one.path === path)) wrong = ['{0}: a file there already', path];
+                return { path, word, lists, call: `dgx_ui_appearance(${name}.json)`, wrong };
+            },
+
+            // an appearance made for the page open: four colours of the painter and a style "text" of the project's first
+            // font, if it has one; its call before the page's, and the page's call given APPEARANCE
+            async addAppearance(name) {
+                const plan = this.newAppearancePlan(name), host = this.raw.host;
+                if (plan.wrong) {
+                    this.say(plan.wrong[0], plan.wrong.slice(1), true);
+                    return false;
+                }
+                // a style of the project's first font; with none, no style: the texts keep the program's until a font is added
+                const font = this.project.fontNeeds[0]?.name;
+                const doc = { 'dgx-ui': 1, name, colors: { paper: '#12161e', ink: '#e8e8de', fill: '#2c3c56', border: '#44556a', accent: '#f0a03c' },
+                              ...(font ? { styles: { text: { fonts: [font] } } } : {}) };
+                const text = appearance.write(read(JSON.stringify(doc)).doc).text;
+                const folder = plan.lists.slice(0, -'/CMakeLists.txt'.length), asked = { folder, page: plan.word, name, text };
+                let made;
+                try {
+                    made = host.addAppearance ? await host.addAppearance(asked) : await addAppearanceByFiles(host, asked);
+                } catch (error) {
+                    this.say('{0}: not made: {1}', [plan.path, String(error?.message ?? error)], true);
+                    return false;
+                }
+                for (const page of this.project.pages) {
+                    const [file, line] = page.from?.split(':') ?? [];
+                    if (file === plan.lists && +line >= +made.from.split(':')[1]) page.from = `${file}:${+line + 1}`; // a line put before them
+                }
+                this.page.appearance = plan.path, this.page.from = made.page_from;
+                this.project.appearances.push({ path: plan.path, names: null, from: made.from, prefix: null });
+                this.files[plan.path] = fileState(new TextEncoder().encode(text), 'appearance');
+                this.choose(this.current);
+                this.setTab('appearance');
+                this.say('{0} made, and {1}', [plan.path, made.call]);
+                return true;
             },
 
             async giveFonts() {
@@ -903,6 +1282,7 @@ const dgxUiBuilderStore = (() => {
                     this.verdicts.page = preview.page(file.text);
                 }
                 this.tables = preview.tables();
+                this.fontsSoon();
                 const names = this.page?.names ? this.files[this.page.names] : null;
                 this.namesMissing = names ? preview.namesMissing(names.missing ? '' : names.text) : [];
                 this.notes = preview.notes();
@@ -1919,5 +2299,5 @@ const dgxUiBuilderStore = (() => {
             },
         },
     });
-    return Object.assign(store, { SCREENS, ZOOMS, DEPTHS, LOAD_CODES, cmakeCalls, readProject, joinPath, pictureBits, pictureKind, pictureName });
+    return Object.assign(store, { SCREENS, ZOOMS, DEPTHS, LOAD_CODES, cmakeCalls, readProject, joinPath, pictureBits, pictureKind, pictureName, pageCall });
 })();

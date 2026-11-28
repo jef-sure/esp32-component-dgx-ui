@@ -13,6 +13,7 @@
 
 #include "dgx_ui_priv.h"
 #include "dgx_ui_text.h"
+#include "esp_log.h"
 
 int dgx_ui_variant_line(const dgx_ui_t *ui, const dgx_ui_font_variant_t *v)
 {
@@ -80,6 +81,10 @@ bool dgx_ui_text_vprintf(dgx_ui_t *ui, int i, const char *format, va_list args)
 {
     dgx_ui_node_t    *w   = dgx_ui_node_rw(ui, i);
     dgx_ui_textbox_t *box = w && w->widget ? w->widget->text : NULL;
+    if (box && box->buf && box->size < 1 && !ui->told_constant) { /* a string constant: setting it is a mistake of the program's */
+        ESP_LOGW("dgx_ui", "widget %d: its text is constant, and setting it changes nothing: give it a buffer (\"text_size\" of a description)", i);
+        ui->told_constant = true;
+    }
     if (!box || !box->buf || box->size < 1) return false;
     if (box->size > COMPARED) {
         const int n = vsnprintf(box->buf, box->size, format, args);

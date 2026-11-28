@@ -45,7 +45,8 @@ for (const source of [...templates, script]) for (const call of source.matchAll(
 const long = app.match(/const LONG_TEXTS = (\{[^]*?\n    \});/);
 if (!long) console.error('  app.js: LONG_TEXTS not found'), ++failures;
 else for (const text of Object.values(vm.runInNewContext(`(${long[1]})`))) texts.add(text);
-for (const block of [/const CODE_WORDS = \{([^}]*)\}/, /const KEY_NAMES = \[([^\]]*)\]/]) {
+for (const block of [/const CODE_WORDS = \{([^}]*)\}/, /const KEY_NAMES = \[([^\]]*)\]/, /const KIND_WORDS = \{([^}]*)\}/, /const LOOK_WORDS = \{([^}]*)\}/,
+                     /const ABSENT_WORDS = \{([^}]*)\}/, /const NULL_WORDS = \{([^}]*)\}/]) {
     const found = app.match(block);
     if (!found) console.error(`  app.js: ${block} not found`), ++failures;
     else for (const value of found[1].matchAll(/:\s*'((?:[^'\\]|\\.)+)'|\[?\s*'((?:[^'\\]|\\.)+)'/g)) texts.add(unquote(value[1] ?? value[2]));

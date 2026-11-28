@@ -1,5 +1,5 @@
 /*
- * node test_page.js <font files directory> <screenshot.png>: the builder's page, editor/index.html opened from the disk
+ * node test_page.js <font files directory> <screenshot.png> <DGX>: the builder's page, editor/index.html opened from the disk
  * in a headless Chrome, driven by the DevTools protocol over Node's own WebSocket, with no other package. The page is
  * given a project in memory, as its host gives one with no File System Access; then it is worked as a person works it:
  * a click on the panel selects the widget under it and its outline lies on its box, a property typed, Ctrl+Z, Delete,
@@ -12,7 +12,10 @@
  * under the server's Content-Security-Policy, a fetch and an image of another host blocked. Then the same project beside
  * an agent, tools/dgx_ui_mcp.py driven over stdio: the link, the state, an edit and a refusal by the loader's code, the
  * person's Ctrl+Z, the panel as a PNG, the dialog both ways, nothing saved by the agent. Then the same project on the disk through tools/dgx_ui_serve.py, by the link it prints:
- * opened at once, a description saved into its file, a CMakeLists.txt refused. No error may reach the console.
+ * opened at once, a description saved into its file, a CMakeLists.txt refused; a project of no page, its first page
+ * made by New page, on the disk with its line in main/CMakeLists.txt; a font added by its form and made by the project's
+ * DGX, the one given third, at once; an appearance made of it; a number of points or percent by its switch, chosen
+ * before the number is typed, a pair given one number. No error may reach the console.
  *
  * Chrome is CHROME, else google-chrome, chromium or chromium-browser on the PATH. With none, the test fails, saying so,
  * unless BUILDER_PAGE_NO_CHROME=skip, for a machine that has none.
@@ -23,7 +26,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '../..');
-const [fontDirectory, screenshot] = process.argv.slice(2);
+const [fontDirectory, screenshot, dgxGiven] = process.argv.slice(2);
 let failures = 0, checks = 0, passMs = null;
 const check = (held, what) => {
     ++checks;
@@ -442,6 +445,18 @@ const { chrome, devtools } = require('./chrome');
         check(mountedOut.own.agent === true && mountedOut.own.dialog && mountedOut.own.selector, 'agent true by default: the dialog and the selector: ' +
               JSON.stringify(mountedOut.own));
 
+        /* a project that does not open: said in the page, where no project is, with no dialog too */
+        const failedOpen = await evaluate(`(async () => {
+            const element = document.createElement('div');
+            document.body.appendChild(element);
+            await dgxUiBuilderMount(element, { open: async () => { throw new Error('the folder is gone'); }, dialog: false, start: { language: 'en' } });
+            await new Promise((done) => setTimeout(done, 100));
+            const said = element.querySelector('.open-error')?.textContent.trim() ?? null;
+            element.remove();
+            return said;
+        })()`);
+        check(failedOpen === 'The project did not open: the folder is gone', 'a project that did not open, said: ' + failedOpen);
+
         /* the same project on the disk, through tools/dgx_ui_serve.py: the page by the link it prints opens the project at
            once, with nothing to choose; a description saved goes to the file, and a file the build reads is refused,
            saying why */
@@ -516,6 +531,130 @@ const { chrome, devtools } = require('./chrome');
         errors.push(...refused);
         check(/build's own/.test(refusal) && fs.readFileSync(path.join(project, 'main', 'CMakeLists.txt'), 'utf8') === files['main/CMakeLists.txt'],
               'a CMakeLists.txt refused, saying why: ' + refusal);
+        server.kill('SIGKILL');
+        server = null;
+
+        /* a project of no page, served: the page says so with the form of New page open; a name typed and the page made
+           on the disk, its line at the end of main/CMakeLists.txt; the page open, its box selected, Add at hand */
+        const empty = path.join(folder, 'empty');
+        fs.mkdirSync(path.join(empty, 'main'), { recursive: true });
+        fs.writeFileSync(path.join(empty, 'CMakeLists.txt'), 'cmake_minimum_required(VERSION 3.16)\nproject(empty)\n');
+        fs.writeFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'idf_component_register(SRCS "main.c")\n');
+        fs.writeFileSync(path.join(empty, 'main', 'main.c'), 'void app_main(void) {}\n');
+        // the DGX given as the project's copy of the registry, its CHECKSUMS.json written as the component manager writes it
+        const dgxCopy = path.join(empty, 'managed_components', 'jef-sure__dgx');
+        fs.cpSync(dgxGiven, dgxCopy, { recursive: true, filter: (from) => !/(^|\/)(\.git|build|__pycache__|CHECKSUMS\.json)$/.test(from.slice(dgxGiven.length)) });
+        const sums = [];
+        const sum = (at) => {
+            for (const entry of fs.readdirSync(at, { withFileTypes: true })) {
+                const full = path.join(at, entry.name);
+                if (entry.isDirectory()) sum(full);
+                else sums.push({ path: path.relative(dgxCopy, full).split(path.sep).join('/'), size: fs.statSync(full).size,
+                                 hash: require('crypto').createHash('sha256').update(fs.readFileSync(full)).digest('hex') });
+            }
+        };
+        sum(dgxCopy);
+        fs.writeFileSync(path.join(dgxCopy, 'CHECKSUMS.json'), JSON.stringify({ version: '1.0', algorithm: 'sha256', files: sums }));
+        server = spawn('python3', [path.join(ROOT, 'tools', 'dgx_ui_serve.py'), '--project', empty, '--port', '0'],
+                       { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, XDG_CACHE_HOME: path.join(folder, 'cache') } });
+        const emptyLink = await new Promise((done, fail) => {
+            let out = '';
+            server.stdout.on('data', (data) => {
+                out += data;
+                const found = out.match(/^(http:\/\/127\.0\.0\.1:\d+\/editor\/#project=[\w-]+)$/m);
+                if (found) done(found[1]);
+            });
+            server.once('exit', () => fail(new Error('the server stopped: ' + out)));
+            setTimeout(() => fail(new Error('no link from the server in 20 s: ' + out)), 20000);
+        });
+        await send('Page.navigate', { url: emptyLink });
+        await until(`typeof dgxUiBuilderStore === 'function' && ${store}.ready && ${store}.project?.name === 'empty' && !!document.querySelector('.dgx-ui-builder .new-page input')`,
+                    'a project of no page: the form of New page open', 20000);
+        check(await evaluate(`document.querySelector('.dgx-ui-builder .pages').textContent.includes('No page yet')`), 'no page yet, said');
+        await evaluate(`(() => { const input = document.querySelector('.dgx-ui-builder .new-page input');
+                                 input.value = 'menu', input.dispatchEvent(new Event('input')); })()`);
+        await until(`document.querySelector('.dgx-ui-builder .new-page .note').textContent.includes('dgx_ui_tree(menu.json)')`, 'what it makes, said before');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-page button')].find((one) => one.textContent.trim() === 'Make the page').click()`);
+        await until(`${store}.current === 'main/menu.json' && ${store}.verdicts.page.code === 0 && !!document.querySelector('.dgx-ui-builder .operations')`,
+                    'the page made and open, its box selected, Add at hand');
+        check(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8') === 'idf_component_register(SRCS "main.c")\ndgx_ui_tree(menu.json)\n' &&
+              JSON.parse(fs.readFileSync(path.join(empty, 'main', 'menu.json'), 'utf8')).name === 'menu', 'the page and its line on the disk');
+        /* a font added by its form, the face of the computer DejaVuSans, made by the project's DGX and drawn at once; an
+           appearance made for the page, its style of the font: the label drawn in it */
+        await evaluate(`${store}.addChild('label')`);
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .fonts button')].find((one) => one.textContent.trim() === 'Add a font').click()`);
+        await until(`${store}.faces?.length > 0 && document.querySelector('.dgx-ui-builder .new-font select[size]').value === 'DejaVuSans'`,
+                    'the form of a font, the faces of the computer listed, DejaVuSans chosen', 20000);
+        await until(`document.querySelector('.dgx-ui-builder .new-font .note').textContent.includes('dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS menu.json')`,
+                    'its line said before');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-font button')].find((one) => one.textContent.trim() === 'Add the font').click()`);
+        await until(`${store}.fontsNow.body?.state === 'made'`, 'the font made by the project\'s DGX, on the panel', 60000);
+        check(/dgx_font_need\(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS menu.json LETTERS "0123456789"\)\ndgx_fonts_files\(\)\n$/
+              .test(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8')), 'its need and dgx_fonts_files() on the disk');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .files button')].find((one) => one.textContent.trim() === 'Make an appearance').click()`);
+        await until(`${store}.page.appearance === 'main/look.json' && ${store}.verdicts.appearance?.code === 0 && ${store}.verdicts.page.code === 0`,
+                    'the appearance made, the page drawn on it');
+        check(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8').startsWith('idf_component_register(SRCS "main.c")\n' +
+              'dgx_ui_appearance(look.json)\ndgx_ui_tree(menu.json APPEARANCE look.json)\n') &&
+              JSON.parse(fs.readFileSync(path.join(empty, 'main', 'look.json'), 'utf8')).styles.text.fonts[0] === 'body', 'the appearance and its lines on the disk');
+        /* a style's font: a list of the project's fonts; Add a font… from it opens the form under Fonts, and the font added
+           goes into the style */
+        await evaluate(`(${store}.setTab('appearance'), ${store}.choosePick(['styles', 'text']))`);
+        const fontSelect = `document.querySelector('.dgx-ui-builder .appearance .variant select')`;
+        await until(`!!${fontSelect} && ${fontSelect}.value === 'body'`, 'the style\'s font: body, of a list');
+        check(await evaluate(`[...${fontSelect}.options].map((one) => one.textContent.trim()).join('|')`) === 'body — DejaVuSans 16px|Add a font…',
+              'the list: the project\'s fonts by face and size, and Add a font…');
+        await evaluate(`(() => { const select = ${fontSelect}; select.value = '\\u0000font'; select.dispatchEvent(new Event('change')); })()`);
+        await until(`!!document.querySelector('.dgx-ui-builder .new-font input') && ${fontSelect}.value === 'body'`, 'Add a font… opens the form, the style keeps its font');
+        await evaluate(`(() => { const inputs = document.querySelectorAll('.dgx-ui-builder .new-font input');
+                                 inputs[0].value = 'title', inputs[0].dispatchEvent(new Event('input'));
+                                 const size = document.querySelector('.dgx-ui-builder .new-font input[type=number]'); size.value = '24', size.dispatchEvent(new Event('input')); })()`);
+        await until(`(document.querySelector('.dgx-ui-builder .new-font .note')?.textContent ?? '').includes('dgx_font_need(title SIZE 24px')`, 'the new font\'s line said');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-font button')].find((one) => one.textContent.trim() === 'Add the font').click()`);
+        await until(`${store}.fontsNow.title?.state === 'made' && ${store}.files['main/look.json'].text.includes('"fonts": ["title"]') && ${fontSelect}.value === 'title'`,
+                    'the font added and made goes into the style that asked', 60000);
+        await evaluate(`${store}.setTab('properties')`);
+
+        /* points or percent: the switch chosen before a number is typed; one number of a pair, the other 0; a percent typed
+           back to points by the switch */
+        await evaluate(`(${store}.setTab('properties'), ${store}.select([0]))`);
+        const row = (key) => `[...document.querySelectorAll('.dgx-ui-builder .properties .field')].find((one) => one.querySelector('.key')?.textContent.trim() === '${key}')`;
+        await until(`!!(${row('at')})`, 'the label selected, its at shown');
+        check(await evaluate(`${row('at')}.querySelector('input').placeholder === 'not set'`), 'an empty number: not set');
+        await evaluate(`${row('at')}.querySelectorAll('.one')[1].querySelectorAll('.units button')[1].click()`);
+        await evaluate(`(() => { const input = ${row('at')}.querySelectorAll('.one')[1].querySelector('input'); input.value = '50'; input.dispatchEvent(new Event('input')); })()`);
+        await until(`JSON.stringify(${store}.selected && ${store}.fields.find((one) => one.key === 'at')?.value) === '[0,"50%"]'`,
+                    '% chosen before, 50 typed: at [0, "50%"], the other 0');
+        check(await evaluate(`${row('at')}.querySelectorAll('.one')[1].querySelector('input').value === '50' &&
+                              ${row('at')}.querySelectorAll('.one')[1].querySelector('.units .here').textContent.trim() === '%'`), 'the number alone shown, % lit');
+        await evaluate(`${row('at')}.querySelectorAll('.one')[1].querySelectorAll('.units button')[0].click()`);
+        await until(`JSON.stringify(${store}.fields.find((one) => one.key === 'at')?.value) === '[0,50]'`, 'the switch back to points: at [0, 50]');
+        check(await evaluate(`(${row('at')}.querySelector('.at-note')?.textContent ?? '').includes('only the first number is used')`),
+              'in a column: said that at places it across alone');
+        await evaluate(`(${store}.setKey('text', 'Привет'), ${store}.setKey('text_size', 8))`);
+        await until(`(${row('text_size')}?.querySelector('.text-size-note')?.textContent ?? '').includes('takes 13 bytes') &&
+                     !!${row('text_size')}.querySelector('.text-size-note .wrong')`, 'text_size: in bytes, the text now 13 of them, 8 marked too few');
+        await until(`(${row('id')}?.querySelector('.id-note')?.textContent ?? '').includes('nothing writes it')`, 'a buffer and nothing to reach it: said under id');
+        await evaluate(`(${store}.setKey('id', 'greeting'), ${store}.removeKey('text_size'))`);
+        await until(`(${row('id')}?.querySelector('.id-note')?.textContent ?? '').includes('constant')`, 'an id and no buffer: said the text is constant');
+        await evaluate(`${store}.setKey('text_size', 16)`);
+        await until(`!${row('id')}?.querySelector('.id-note')`, 'both: nothing said');
+        await evaluate(`(${store}.removeKey('text_size'), ${store}.setKey('tick_ms', 1000))`);
+        await until(`(${row('tick_ms')}?.querySelector('.tick-note.wrong')?.textContent ?? '').includes('Nobody hears its tick')`, 'a tick and no handler: said');
+        await evaluate(`${store}.setKey('on_event', 'clock_tick')`);
+        await until(`(${row('tick_ms')}?.querySelector('.tick-note.wrong')?.textContent ?? '').includes('Its text is constant')`, 'a tick and a constant text: said');
+        await evaluate(`${store}.setKey('text_size', 16)`);
+        await until(`!${row('tick_ms')}?.querySelector('.tick-note.wrong')`, 'a tick, a handler, a buffer: nothing wrong');
+        await evaluate(`(${store}.removeKey('on_event'), ${store}.setKey('ctx', 5))`);
+        await until(`${row('ctx')}?.classList.contains('unused') && (${row('ctx')}.querySelector('.unused-note')?.textContent ?? '').includes('no on_event')`,
+                    'a ctx with no on_event: struck out, said it does nothing');
+        await evaluate(`${store}.setKey('on_event', 'clock_tick')`);
+        await until(`!${row('ctx')}?.classList.contains('unused') && !${row('ctx')}.querySelector('.unused-note')`, 'a ctx with an on_event: in use');
+        await evaluate(`${store}.addChild('button')`);
+        await until(`${store}.selected && ${store}.fields.some((one) => one.key === 'look') && !!(${row('look')})`, 'a button added, its look shown');
+        const looks = await evaluate(`JSON.stringify([...${row('look')}.querySelectorAll('select > option')].map((one) => one.textContent.trim()))`);
+        check(looks.startsWith('["— by default: Button","Button","Button with a picture","none: not drawn"'),
+              'a button\'s looks: its default, those of a button by name, none, the others apart: ' + looks);
         server.kill('SIGKILL');
         server = null;
 

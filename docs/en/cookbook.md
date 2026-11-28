@@ -668,7 +668,7 @@ static int fan_add(dgx_ui_t *ui, int parent)
   program is not given that key while the list is open.
 - **A finger moved along the list** takes the bar with it and, let go, chooses nothing: the list stays open, and a
   tap chooses.
-- **`dgx_ui_dropdown_t`** is the popup of the list, 288 bytes<!-- sizeof dgx_ui_dropdown_t --> of the program's RAM on a 32-bit chip, zeroed before
+- **`dgx_ui_dropdown_t`** is the popup of the list, 296 bytes<!-- sizeof dgx_ui_dropdown_t --> of the program's RAM on a 32-bit chip, zeroed before
   its first use as a `static` is. One list is open at a time, so one serves every dropdown.
 - **The looks** of the popup are the last two arguments, its frame and its list; `NULL` is the library's.
 - **The tree knows its screen before the first list opens**: the list is placed on the screen the tree was laid
@@ -1027,10 +1027,10 @@ static int weather_show(dgx_ui_t *ui, int parent)
   draws them as fast. A program that names no picture of a file carries none of it.
 - **Refused when the program is built**, in words with the line of the names file: an asset DGX made not, a palette
   that keeps the opacity of its PNG, a picture that the widget's look does not draw. The list is on the tool's page,
-  [A picture of a file](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.12/tools/README.md#a-picture-of-a-file).
+  [A picture of a file](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.13/tools/README.md#a-picture-of-a-file).
 - **The builder of pages** imports a PNG by itself: it counts its colours, offers the depth, and writes the PNG beside
   `images.txt`, the need and the line of the names file
-  ([editor/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.12/editor/README.md#a-picture-from-a-png-file)).
+  ([editor/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.13/editor/README.md#a-picture-from-a-png-file)).
 
 ## An icon with soft edges
 
@@ -1100,7 +1100,7 @@ static void icons_show(dgx_ui_t *ui, int parent)
   9.4 ms as a mask and 9.1 ms as a picture of 16 bits; on the 10" P4 2.1 and 1.8 ms.
 - **The builder of pages** sees soft edges in a PNG and offers a mask of 4 bits for one colour, a picture of 16 bits
   for several, and sets the look of the widgets that show it
-  ([editor/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.12/editor/README.md#a-picture-from-a-png-file)).
+  ([editor/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.13/editor/README.md#a-picture-from-a-png-file)).
 
 ## A frame of nine pictures
 
@@ -1953,7 +1953,7 @@ static void air_message(const dgx_ui_msg_t *msg)
 - **Look at `what`.** A root's `on_event()` that took every call for `DGX_UI_EVENT_BACK` now saves or closes at
   `DGX_UI_EVENT_SHOWN`.
 - **It is not `dgx_ui_show()`**: hiding and showing a widget tells nobody.
-- **What it costs**: about 0.65 KB in a program that opens popups, nothing in one that opens none; a tree is 100
+- **What it costs**: about 0.65 KB in a program that opens popups, nothing in one that opens none; a tree is 108
   bytes<!-- sizeof dgx_ui_t -->.
 
 ## Pages that slide
@@ -2870,7 +2870,7 @@ What to know of it:
   `back` and `page` go in the file with no expression. An expression is C written with no spaces.
 - **With no `NAMES`** the names are taken for C by a rule, `"settings.volume"` for `&settings.volume`, and the
   compiler finds what the program has not. The rule and the tool's own page:
-  [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.12/tools/README.md).
+  [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.13/tools/README.md).
 - **`HEADERS`** are the program's headers the made file includes, the ones that declare what the expressions name.
 - **What it costs**: nothing but the tree. On an ESP32 the program with this page made C is 7.5 KB smaller than the
   one that loads it. The widgets are constants in flash, 60 bytes<!-- sizeof dgx_ui_widget_t --> each; in RAM are the nodes, as for any widget,
