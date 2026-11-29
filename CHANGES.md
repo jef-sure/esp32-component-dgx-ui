@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.14 - 2026-11-29
 
 - docs: the beginner's guide, a clock on a board step by step, with an agent and without.
 - dgx_ui_texts(<variable> <font>) in CMake: the texts of the pages drawn in a font, for TEXTS of dgx_font_need(). A page
