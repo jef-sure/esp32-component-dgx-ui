@@ -30,6 +30,7 @@ dgx_ui_names(vocab.txt HEADERS program.h)                   # vocab.c, vocab.h: 
 dgx_ui_appearance(day.json NAMES vocab.txt HEADERS program.h)   # day.c, day.h: const dgx_ui_appearance_t day_appearance
 ```
 
+A fourth, `dgx_ui_texts()`, runs `dgx_ui_texts.py`: the texts of the pages drawn in one font, for a need of DGX.
 The calls are in the API reference, [project_include.cmake](../docs/en/api.md#project_includecmake), and the
 cookbook has [a recipe](../docs/en/cookbook.md#a-description-made-c-when-the-program-is-built). The rest of this
 page is the tool as the calls run it, and as it is run by hand.

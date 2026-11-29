@@ -12,6 +12,8 @@ dgx_ui_names(vocab.txt PREFIX themed APPEARANCE ../components/second/look.json H
 # of 1 bit, which needs no virtual screens of DGX
 dgx_image_needs_file(images.txt)
 dgx_ui_tree(pictured.json NAMES pictures.txt APPEARANCE ../components/second/look.json)                          # pictured.c, pictured.h
+# the texts of the pages drawn in a font, a file DGX's need may take; the pages of every component are in it
+dgx_ui_texts(note_texts note)
 
 # the cases test_hook.py configures, each refused
 if(HOOK_CASE STREQUAL "files_twice")
@@ -30,6 +32,8 @@ elseif(HOOK_CASE STREQUAL "word")
     dgx_ui_tree(b.json PREFX other2)
 elseif(HOOK_CASE STREQUAL "appearance_unmade")
     dgx_ui_tree(framed.json PREFIX framed2 NAMES vocab.txt APPEARANCE ../components/third/d.json)
+elseif(HOOK_CASE STREQUAL "texts_font")
+    dgx_ui_texts(note_texts 1note)
 elseif(HOOK_CASE STREQUAL "refused")
     dgx_ui_tree(bad.json PREFIX bad NAMES vocab.txt)
 endif()

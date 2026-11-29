@@ -65,12 +65,13 @@ bits, or sharp of 1) and letters besides, those the program writes at run time. 
 component's `CMakeLists.txt`
 
 ```cmake
-dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS home.json LETTERS "0123456789")
+dgx_ui_texts(body_texts body)
+dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS ${body_texts} LETTERS "0123456789")
 dgx_fonts_files()
 ```
 
-the face by its PostScript name, the pages of the component as its texts, so the font carries every string of them
-as DGX reads a JSON, and `dgx_fonts_files()` where no CMakeLists of the project calls it yet. The build makes the same
+the face by its PostScript name, the texts of the pages drawn in the font
+([project_include.cmake](../docs/en/api.md#project_includecmake)), and `dgx_fonts_files()` where no CMakeLists of the project calls it yet. The build makes the same
 font; on another computer without the face it stops and names it.
 
 [From a terminal](#from-a-terminal), the builder makes such a font at once, by the maker of fonts of the project's

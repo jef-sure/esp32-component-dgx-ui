@@ -476,9 +476,10 @@ const dgxUiBuilderMount = (() => {
             // the choice of a name field: absent, null, a name of its table, or one typed
             const choice = computed(() => {
                 const value = props.field.value;
-                if (!props.field.present) return typingNew.value ? NEW_NAME : ABSENT;
+                if (typingNew.value) return NEW_NAME;
+                if (!props.field.present) return ABSENT;
                 if (value === null) return NULL_NAME;
-                return typeof value === 'string' && names.value.includes(value) && !typingNew.value ? value : NEW_NAME;
+                return typeof value === 'string' && names.value.includes(value) ? value : NEW_NAME;
             });
             const choose = (value) => {
                 typingNew.value = value === NEW_NAME;

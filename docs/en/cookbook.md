@@ -2757,7 +2757,8 @@ What to know of it:
   others. `DGX_UI_ACTION_NAME(page)` opens the page that is the button's `"ctx"`, a tree named in the contexts'
   table.
 - **The letters of the fonts**: a font made at build time for the texts of a file takes the strings of a JSON file
-  as well, so the description itself can be named in the need's `TEXTS`.
+  as well, so the description itself can be named in the need's `TEXTS`; its names give their letters too. For a page
+  made C, `dgx_ui_texts()` gives its texts alone ([project_include.cmake](api.md#project_includecmake)).
 - **What it costs**: about 8 KB of code in a program that loads a description, and in RAM what
   `dgx_ui_load_need()` says: here 60 bytes<!-- sizeof dgx_ui_widget_t --> a widget, its node as for any widget, a text box and the text for each
   that has one. A constant tree lies in flash; a described one in RAM.

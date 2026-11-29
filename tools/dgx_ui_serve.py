@@ -984,7 +984,7 @@ def make_fonts(root, asked):
 
 def font_call(one, texts=()):
     """The need of a font in a CMakeLists: dgx_font_need() of its size in pixels, its face by its PostScript name, the
-    pages whose strings it carries and its letters."""
+    texts it carries, files of the component or the variable of a dgx_ui_texts(), and its letters."""
     call = f"dgx_font_need({one['name']} SIZE {one['size']}px" + (f" BITS {one['bits']}" if one.get("bits", 1) != 1 else "")
     call += f" POSTSCRIPT {one['postscript']}" + ("".join(f" {word}" for word in ["TEXTS", *texts]) if texts else "")
     return call + (f' LETTERS "{one["letters"]}"' if one.get("letters") else "") + ")"
@@ -992,8 +992,9 @@ def font_call(one, texts=()):
 
 def new_font(root, asked):
     """A font for the project, as the builder's Add a font asks it: {"folder", "name", "size", "bits", "postscript",
-    "texts", "letters"}. Its dgx_font_need() put at the end of the component's CMakeLists, and dgx_fonts_files() after it
-    where no CMakeLists of the project calls it. ({"from", "call", "files"}, None), or (None, what is wrong)."""
+    "pages", "texts", "letters"}. Its dgx_font_need() put at the end of the component's CMakeLists, and dgx_fonts_files()
+    after it where no CMakeLists of the project calls it; with "pages" a dgx_ui_texts() before it, whose texts of the pages
+    it takes. ({"from", "call", "files"}, None), or (None, what is wrong)."""
     problem = font_problem(asked)
     if problem:
         return None, problem
@@ -1004,23 +1005,27 @@ def new_font(root, asked):
     letters = asked.get("letters", "")
     if LETTERS_OUT.search(letters):
         return None, 'a font\'s letters carry no ", \\, $ nor ;: put such a character into a file of TEXTS'
-    texts = asked.get("texts", [])
+    texts, pages = asked.get("texts", []), asked.get("pages", False)
+    if not isinstance(pages, bool):
+        return None, "pages: true or false"
     if not isinstance(texts, list) or len(texts) > 64:
         return None, "the texts of a font: at most 64 files"
     for word in texts:
         rel = posixpath.normpath(posixpath.join(folder, word)) if isinstance(word, str) and CALL_WORD.fullmatch(word) else None
         if not rel or rel.startswith("../") or problem_of(root, rel) or not os.path.isfile(os.path.join(root, rel)):
             return None, f"a text of a font is a file of the project the builder reads: {word}"
-    if not letters and not texts:
+    if not letters and not texts and not pages:
         return None, "a font of no letters: name its texts or its letters"
     every = project_lists(root)
     named = {match.group(1).casefold() for text in every.values()
              for match in re.finditer(NEED_CALL.pattern + r'[\s"]*([A-Za-z_][A-Za-z0-9_]*)', text, re.IGNORECASE)}
     if asked["name"].casefold() in named:
         return None, f"a font {asked['name']} is needed already"
-    call = font_call(asked, texts)
+    variable = f"{asked['name']}_texts"
+    call = font_call(asked, [*(["${" + variable + "}"] if pages else []), *texts])
+    needed = [f"dgx_ui_texts({variable} {asked['name']})"] * pages + [call]
     files = not any(FILES_CALL.search(text) for text in every.values())
-    after = with_lines(listed, [call] + (["dgx_fonts_files()"] if files else []))
+    after = with_lines(listed, needed + (["dgx_fonts_files()"] if files else []))
     write_file(root, lists, after.encode())
     line = after.count("\n") - (1 if files else 0)
     return {"from": f"{lists}:{line}", "call": call, "files": files}, None

@@ -10,6 +10,8 @@
 #     dgx_ui_appearance(day.json NAMES vocab.txt)                       # day.c, day.h: <name>_appearance of the one named inside
 #     dgx_ui_tree(settings.json APPEARANCE day.json NAMES vocab.txt)   # its looks and styles the appearance's first
 #     dgx_ui_names(vocab.txt APPEARANCE day.json)                      # vocab_names with the appearance's first
+#     dgx_ui_texts(body_texts body)                                    # the texts of the pages drawn in the font body, for DGX:
+#     dgx_font_need(body SIZE 16px POSTSCRIPT DejaVuSans TEXTS ${body_texts})
 #
 # An appearance is made before the trees and tables made on it, in their component or in one it requires: they name
 # its arrays and are compiled against its header, whose stamp of its names holds them to the very appearance.
@@ -258,6 +260,40 @@ function(dgx_ui_tree description)
     if(DEFINED T_APPEARANCE)
         _dgx_ui_on_appearance("${appearance_dir}" "${appearance_target}")
     endif()
+    # known to dgx_ui_texts(): the page, and the appearance its texts are drawn by
+    set(page -p "${source}")
+    set(page_depends "${source}")
+    if(DEFINED T_APPEARANCE)
+        _dgx_ui_absolute(look "${T_APPEARANCE}")
+        get_property(look_names GLOBAL PROPERTY "DGX_UI_APPEARANCE_NAMES:${look}")
+        list(APPEND page -a "${look}")
+        list(APPEND page_depends "${look}")
+        if(look_names)
+            list(APPEND page -an "${look_names}")
+            list(APPEND page_depends "${look_names}")
+        endif()
+    endif()
+    set_property(GLOBAL APPEND PROPERTY DGX_UI_TEXTS_PAGES ${page})
+    set_property(GLOBAL APPEND PROPERTY DGX_UI_TEXTS_DEPENDS ${page_depends})
+endfunction()
+
+# The texts the project's pages draw in one font: dgx_ui_texts(<variable> <font>), the variable set to a file of them,
+# which a need of DGX takes: dgx_font_need(<font> ... TEXTS ${<variable>}). The font is the name of that need. The file is
+# made when the program is built, of every page given to dgx_ui_tree(), before this call or after it, by
+# tools/dgx_ui_texts.py; a page edited makes it again with no new configure, and the fonts only when the texts changed.
+function(dgx_ui_texts variable)
+    set(call "dgx_ui_texts(${variable} ${ARGN})")
+    if(NOT ARGC EQUAL 2 OR NOT variable MATCHES "^[A-Za-z_][A-Za-z0-9_]*$" OR NOT ARGV1 MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+        message(FATAL_ERROR "${call}: a variable and the name of a font, of the dgx_font_need() that takes the texts")
+    endif()
+    set(out "${CMAKE_BINARY_DIR}/dgx_ui_texts")
+    set(texts "${out}/${ARGV1}.txt")
+    file(MAKE_DIRECTORY "${out}")
+    if(NOT EXISTS "${texts}") # DGX asks that a file of TEXTS is there
+        file(WRITE "${texts}" "")
+    endif()
+    set_property(GLOBAL APPEND PROPERTY DGX_UI_TEXTS_FONTS "${ARGV1}")
+    set(${variable} "${texts}" PARENT_SCOPE)
 endfunction()
 
 # The loader's tables of a names file: dgx_ui_names(<names file> [PREFIX <prefix>] [APPEARANCE <appearance>]
@@ -312,7 +348,51 @@ function(_dgx_ui_pictures_finish)
     endforeach()
     set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${names})
 endfunction()
-function(_dgx_ui_pictures_after_all)
-    cmake_language(DEFER CALL _dgx_ui_pictures_finish)
+
+# The files of texts, when every page is known; DGX's rule of the fonts waits for them, and, as above, is created in a
+# call deferred. A file of texts is written only when it changes, so it is no output of its rule but a byproduct: make
+# would run the rule at every build, and ninja make the fonts again at every edit of a page.
+function(_dgx_ui_texts_finish)
+    get_property(fonts GLOBAL PROPERTY DGX_UI_TEXTS_FONTS)
+    if(NOT fonts)
+        return()
+    endif()
+    list(REMOVE_DUPLICATES fonts)
+    get_property(pages GLOBAL PROPERTY DGX_UI_TEXTS_PAGES)
+    get_property(depends GLOBAL PROPERTY DGX_UI_TEXTS_DEPENDS)
+    list(REMOVE_DUPLICATES depends)
+    idf_build_get_property(python PYTHON)
+    set(out "${CMAKE_BINARY_DIR}/dgx_ui_texts")
+    set(tool "${DGX_UI_COMPONENT_DIR}/tools/dgx_ui_texts.py")
+    # a page or an appearance more or less, by a configure, makes the files again: their list is a file they depend on
+    set(list_file "${out}/pages.list")
+    set(old "")
+    if(EXISTS "${list_file}")
+        file(READ "${list_file}" old)
+    endif()
+    if(NOT old STREQUAL "${pages}")
+        file(WRITE "${list_file}" "${pages}")
+    endif()
+    set(stamps "")
+    foreach(font IN LISTS fonts)
+        add_custom_command(OUTPUT "${out}/${font}.stamp"
+            BYPRODUCTS "${out}/${font}.txt"
+            COMMAND ${python} "${tool}" "${font}" "${out}/${font}.txt" "${out}/${font}.stamp" ${pages}
+            DEPENDS "${tool}" "${list_file}" ${depends}
+            COMMENT "dgx-ui: the texts drawn in the font ${font}"
+            VERBATIM)
+        list(APPEND stamps "${out}/${font}.stamp")
+    endforeach()
+    add_custom_target(dgx_ui_texts_made DEPENDS ${stamps})
+    foreach(rule dgx_fonts_made dgx_assets_made) # the second makes the fonts too, where they are embedded as files
+        if(TARGET ${rule})
+            add_dependencies(${rule} dgx_ui_texts_made)
+        endif()
+    endforeach()
 endfunction()
-cmake_language(DEFER CALL _dgx_ui_pictures_after_all)
+
+function(_dgx_ui_after_all)
+    cmake_language(DEFER CALL _dgx_ui_pictures_finish)
+    cmake_language(DEFER CALL _dgx_ui_texts_finish)
+endfunction()
+cmake_language(DEFER CALL _dgx_ui_after_all)

@@ -20,15 +20,19 @@ steps may touch it. On the linux target of ESP-IDF:
    accent made DGX's orange, written in look.c by DGX's name; a picture of a file (pictured.json names @logo, a PNG DGX
    makes a file of by images.txt): its PNG touched, its file made again; its file deleted, made again before the tree
    that reads it, which is made again; the program reads the picture, of the size of its PNG;
+   Then dgx_ui_texts(): the texts of the pages of every component and no other string; a widget moved, its file kept; a
+   text edited, its file made, no configure;
 6. the configure refusals, each by its words: one file name twice in a component, one prefix in two components, a
    prefix not of C, one of dgx_, a names file whose name is not of C, a description's file name no file may have, one
-   that begins with '-', a word not understood, an appearance no dgx_ui_appearance() made;
+   that begins with '-', a word not understood, an appearance no dgx_ui_appearance() made, the texts of a font whose name
+   is not of C;
 7. a description the loader refuses: the build stops with the tool's words, the loader's code, byte and name;
 8. no compiler of the computer: the build stops with the words of dgx_ui_c.py;
 9. a clean build by make, not by ninja, where the rules of a component that does not depend on the one whose rule
    builds the tool wait for the tool by its target;
 10. the program built for the chip as well, so that the made files are compiled by its compiler.
 """
+import json
 import os
 import re
 import shutil
@@ -47,6 +51,7 @@ MADE = {"a": "dgx-ui: pages/a.json made C, a.c and a.h", "b": "dgx-ui: b.json ma
         "vocab": "dgx-ui: vocab.txt made the loader's tables, vocab.c and vocab.h", "look": "dgx-ui: look.json made C, look.c and look.h",
         "framed": "dgx-ui: framed.json made C, framed.c and framed.h", "themed": "dgx-ui: vocab.txt made the loader's tables, themed.c and themed.h",
         "pictured": "dgx-ui: pictured.json made C, pictured.c and pictured.h"}
+TEXTS_MADE = "dgx-ui: the texts drawn in the font note"
 PICTURES_MADE = "DGX: the pictures of the program by its needs"
 
 
@@ -152,6 +157,34 @@ check("5b: the file deleted, made again before the tree", output.count(PICTURES_
 ran, said = program()
 check("5b: the program reads the picture", "hook: the picture logo, 12 x 8 of 1 bit" in said, said)
 
+# 5c. the texts drawn in a font: the pages of every component and their texts alone; a widget moved, the file kept; a text
+# edited, the file made, no configure
+texts = os.path.join(project, "build", "dgx_ui_texts", "note.txt")
+
+
+def note():
+    return open(texts, encoding="utf-8").read() if os.path.exists(texts) else ""
+
+
+def shown(node):
+    return ([node["text"]] if "text" in node else []) + [text for child in node.get("children", []) for text in shown(child)]
+
+
+pages = ["main/pages/a.json", "main/b.json", "main/framed.json", "main/pictured.json", "components/second/c.json", "components/third/d.json"]
+held = sorted(text + "\n" for page in pages for text in shown(json.load(open(os.path.join(project, page)))["tree"]))
+check("5c: the texts of the pages", held and sorted(note().splitlines(True)) == held, note() + str(held))
+before = os.stat(texts).st_mtime_ns if note() else 0
+edit("main/pages/a.json", '"pad": 6', '"pad": 7')
+status, output = idf("build")
+built_and_ran("5c moved", output, status, {"a"}, 0, "noise")
+check("5c: a widget moved, the file kept", note() and os.stat(texts).st_mtime_ns == before and output.count(TEXTS_MADE) == 1, output)
+text = shown(json.load(open(os.path.join(project, "main", "framed.json")))["tree"])[0]
+edit("main/framed.json", f'"{text}"', '"a text of 5c"')
+status, output = idf("build")
+check("5c: a text edited", status == 0 and "a text of 5c\n" in note() and "Configuring done" not in output, output + note())
+edit("main/framed.json", '"a text of 5c"', f'"{text}"')
+idf("build")
+
 # 6. the configure refusals
 for case, words in [("files_twice", "dgx_ui_tree(more/a.json): a.c and a.h are made of pages/a.json already in this component: give one of them a PREFIX"),
                     # in the order ESP-IDF takes the components: the second's first
@@ -163,7 +196,8 @@ for case, words in [("files_twice", "dgx_ui_tree(more/a.json): a.c and a.h are m
                     ("file_dash", 'dgx_ui_tree(-page.json): "-page" is no name for the files made: give the tree a PREFIX'),
                     ("word", 'dgx_ui_tree(b.json): "PREFX other2" not understood: PREFIX <prefix>, NAMES <names file>, APPEARANCE <appearance>, HEADERS <header>...'),
                     ("appearance_unmade", "dgx_ui_tree(framed.json): ../components/third/d.json is not made by dgx_ui_appearance() before: call it in this "
-                                          "component or in one it requires")]:
+                                          "component or in one it requires"),
+                    ("texts_font", "dgx_ui_texts(note_texts 1note): a variable and the name of a font, of the dgx_font_need() that takes the texts")]:
     status, output = idf(f"-DHOOK_CASE={case}", "reconfigure")
     check(f"6: {case}", status != 0 and words in re.sub(r"\s+", " ", output), output)
 
@@ -193,5 +227,5 @@ check(f"10: the build for {chip}", status == 0 and output.count(TOOL_BUILT) == 1
 
 for failure in failures:
     print("  " + failure, file=sys.stderr)
-print(f"test_hook.py: 11 steps held, dgx-ui of {dgx_ui}" if not failures else f"test_hook.py: {len(failures)} failed")
+print(f"test_hook.py: 12 steps held, dgx-ui of {dgx_ui}" if not failures else f"test_hook.py: {len(failures)} failed")
 sys.exit(1 if failures else 0)

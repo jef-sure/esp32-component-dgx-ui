@@ -108,7 +108,9 @@ letter takes 2 bytes, so fewer letters fit than bytes. `{"kind": "label", "text"
 "text_size": 16}`. With no names file the made header declares `int home_time` for a page whose tree is named `home`;
 tell the person the C: `dgx_ui_text_set(&ui, home_time, "12:45")` in the task that runs the loop. The letters the
 program writes that no page holds, the digits and the colon of a clock, must be among the `LETTERS` of the font's
-`dgx_font_need()`: tell the person, as the font is made of the pages' strings and those letters alone. A text that
+`dgx_font_need()`: tell the person, as the font is made of the texts of the pages drawn in it and those letters alone.
+Those texts come by `dgx_ui_texts(body_texts body)` and `TEXTS ${body_texts}`, as Add a font writes them; a page itself
+in `TEXTS` gives the letters of its names too. A text that
 changes with time, a clock, needs no ticker of the program: give the label `"tick_ms"`, `1000` for a second, and an
 `"on_event"`, the program's function told `DGX_UI_EVENT_TICK` every so many ms, where it writes the text: then
 `"id"` is not needed, as the function gets its widget's index. Name the function so that it is no function of C's

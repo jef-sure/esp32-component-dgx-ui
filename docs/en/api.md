@@ -2125,9 +2125,10 @@ log.
 
 ## project_include.cmake
 
-Three calls for the `CMakeLists.txt` of a component, the program's `main` among them, after `idf_component_register()`;
-written before it, a call is `Unknown CMake command` to ESP-IDF. They make a description, a names file or an appearance
-C when the program is built, by `dgx_ui_c`, the component's tool that runs on the computer.
+Four calls for the `CMakeLists.txt` of a component, the program's `main` among them, after `idf_component_register()`;
+written before it, a call is `Unknown CMake command` to ESP-IDF. Three make a description, a names file or an appearance
+C when the program is built, by `dgx_ui_c`, the component's tool that runs on the computer; the fourth gives DGX's fonts
+the texts of the pages.
 A recipe: [A description made C when the program is built](cookbook.md#a-description-made-c-when-the-program-is-built);
 the tool's own page: [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.13/tools/README.md).
 
@@ -2135,6 +2136,7 @@ the tool's own page: [tools/README.md](https://github.com/jef-sure/esp32-compone
 dgx_ui_tree(<description> [PREFIX <prefix>] [NAMES <names file>] [APPEARANCE <appearance>] [HEADERS <header>...])
 dgx_ui_names(<names file> [PREFIX <prefix>] [APPEARANCE <appearance>] [HEADERS <header>...])
 dgx_ui_appearance(<appearance> [PREFIX <prefix>] [NAMES <names file>] [HEADERS <header>...])
+dgx_ui_texts(<variable> <font>)
 ```
 
 | Call | What it makes |
@@ -2143,6 +2145,25 @@ dgx_ui_appearance(<appearance> [PREFIX <prefix>] [NAMES <names file>] [HEADERS <
 | `dgx_ui_names()` | The tables of `dgx_ui_load.h` of a names file, `const dgx_ui_load_names_t <prefix>_names`, declared by `<prefix>.h`. The prefix, and the files' name, is `PREFIX`, else the names file's own name: `vocab.txt` gives `vocab_names`. |
 | `dgx_ui_appearance()` | An appearance of `dgx_ui_appearance.h` as constants: `const dgx_ui_appearance_t <prefix>_appearance`, its looks `<prefix>_look[]` and styles `<prefix>_style[]`, all constants in flash, and a constant `<prefix>_color_<name>` for each colour whose name is a name of C. The files are named by `PREFIX`, else by the appearance's file; the C by `PREFIX`, else by its `"name"`. With `NAMES` its draws, fonts and hands are the file's `draw`, `font` and `hand` lines, and the file's looks and styles stand after its own. |
 | `APPEARANCE` | For `dgx_ui_tree()`: the tree made on the appearance, its looks and styles standing before those of the names file, so a widget that names no look takes the appearance's of its kind's word. For `dgx_ui_names()`: the loader's tables with the appearance's looks and styles first, and `const dgx_ui_appearance_names_t <prefix>_appearance_names` when the file has `draw`, `font` or `hand` lines. The appearance is given to `dgx_ui_appearance()` first, in the same component or in one it requires. A file made on an appearance holds its stamp and does not compile against another. |
+
+**The texts of a font.** A font of DGX has the letters its need asks for. A description given to a need as it is, in
+`TEXTS`, gives the letters of every string of it, its names and its words too, as DGX knows no format of dgx-ui; a large
+font then weighs twice as much, and its lines are higher. `dgx_ui_texts()` sets the variable to a file of the texts drawn
+in the font alone:
+
+```cmake
+dgx_ui_texts(timer_texts timer)
+dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSans TEXTS ${timer_texts} LETTERS "0123456789")
+```
+
+The font is the name of the need. The file is made when the program is built, of the pages of the whole project that are
+given to `dgx_ui_tree()`, before the call or after it. A page edited makes it again with no new configure, and the fonts
+only when the texts changed. A text is the `"text"` of a widget; it goes to the fonts of its style, the one it names or
+the first of its page's appearance. A font of an appearance is the need of its name, or of the C its names file gives it,
+`dgx_font_<need>`. Where the fonts are not known here the text goes to every font: a page with no appearance, a style of
+the program's. A font that no style has takes every text. What the program writes, what a person types into a field, and a
+text whose style the program changes are not in the pages: their letters are the need's `LETTERS`. A page loaded while the
+program runs is given to no `dgx_ui_tree()`: its texts are the need's own `TEXTS`.
 
 **Where the files go.** Into `dgx_ui_made` of the build directory of the component that calls. The `.c` is compiled
 into that component, and the directory is on the component's own include path, with the directory of each header

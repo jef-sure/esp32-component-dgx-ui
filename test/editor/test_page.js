@@ -15,7 +15,7 @@
  * opened at once, a description saved into its file, a CMakeLists.txt refused; a project of no page, its first page
  * made by New page, on the disk with its line in main/CMakeLists.txt; a font added by its form and made by the project's
  * DGX, the one given third, at once; an appearance made of it; a number of points or percent by its switch, chosen
- * before the number is typed, a pair given one number. No error may reach the console.
+ * before the number is typed, a pair given one number; a look of null given a new name. No error may reach the console.
  *
  * Chrome is CHROME, else google-chrome, chromium or chromium-browser on the PATH. With none, the test fails, saying so,
  * unless BUILDER_PAGE_NO_CHROME=skip, for a machine that has none.
@@ -585,11 +585,11 @@ const { chrome, devtools } = require('./chrome');
         await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .fonts button')].find((one) => one.textContent.trim() === 'Add a font').click()`);
         await until(`${store}.faces?.length > 0 && document.querySelector('.dgx-ui-builder .new-font select[size]').value === 'DejaVuSans'`,
                     'the form of a font, the faces of the computer listed, DejaVuSans chosen', 20000);
-        await until(`document.querySelector('.dgx-ui-builder .new-font .note').textContent.includes('dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS menu.json')`,
+        await until(`document.querySelector('.dgx-ui-builder .new-font .note').textContent.includes('dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS \${body_texts}')`,
                     'its line said before');
         await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-font button')].find((one) => one.textContent.trim() === 'Add the font').click()`);
         await until(`${store}.fontsNow.body?.state === 'made'`, 'the font made by the project\'s DGX, on the panel', 60000);
-        check(/dgx_font_need\(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS menu.json LETTERS "0123456789"\)\ndgx_fonts_files\(\)\n$/
+        check(/dgx_ui_texts\(body_texts body\)\ndgx_font_need\(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS \$\{body_texts\} LETTERS "0123456789"\)\ndgx_fonts_files\(\)\n$/
               .test(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8')), 'its need and dgx_fonts_files() on the disk');
         await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .files button')].find((one) => one.textContent.trim() === 'Make an appearance').click()`);
         await until(`${store}.page.appearance === 'main/look.json' && ${store}.verdicts.appearance?.code === 0 && ${store}.verdicts.page.code === 0`,
@@ -655,6 +655,21 @@ const { chrome, devtools } = require('./chrome');
         const looks = await evaluate(`JSON.stringify([...${row('look')}.querySelectorAll('select > option')].map((one) => one.textContent.trim()))`);
         check(looks.startsWith('["— by default: Button","Button","Button with a picture","none: not drawn"'),
               'a button\'s looks: its default, those of a button by name, none, the others apart: ' + looks);
+        await evaluate(`${store}.addChild('own')`);
+        await until(`${store}.fields.find((one) => one.key === 'look')?.value === null && ${row('look')}?.querySelector('select').value === '\\u0000null'`,
+                    'a widget of the program\'s own added, its look null');
+        await evaluate(`(() => {
+            const select = ${row('look')}.querySelector('select');
+            select.value = '\\u0000new', select.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        await until(`!!${row('look')}?.querySelector('input')`, 'a new name in place of null: its input open');
+        check(await evaluate(`${store}.fields.find((one) => one.key === 'look').value === null`), 'the look null until a name is typed');
+        await evaluate(`(() => {
+            const input = ${row('look')}.querySelector('input');
+            input.value = 'sign', input.dispatchEvent(new Event('input', { bubbles: true }));
+        })()`);
+        await until(`${store}.fields.find((one) => one.key === 'look').value === 'sign' && ${row('look')}.querySelector('input').value === 'sign'`,
+                    'the name typed is the look');
         server.kill('SIGKILL');
         server = null;
 

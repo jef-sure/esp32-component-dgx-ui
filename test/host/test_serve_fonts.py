@@ -150,6 +150,11 @@ try:
     # a font's need in the CMakeLists
     lists = project / "main" / "CMakeLists.txt"
     before = lists.read_text()
+    made, said = serve.new_font(root, dict(body, folder="main", pages=True, letters="0123456789"))
+    check(made and made["files"] and lists.read_text() == before + "dgx_ui_texts(body_texts body)\n" +
+          'dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS ${body_texts} LETTERS "0123456789")\ndgx_fonts_files()\n' and
+          lists.read_text().splitlines()[int(made["from"].split(":")[1]) - 1].startswith("dgx_font_need("), f"the texts of the pages, a need of them: {made} {said}")
+    lists.write_text(before)
     need = dict(body, folder="main", texts=["home.json"], letters="0123456789")
     made, said = serve.new_font(root, need)
     check(made and made["files"] and lists.read_text() == before +
@@ -161,7 +166,7 @@ try:
     written = lists.read_text()
     for asked, words in ((dict(need, name="Body"), "needed already"), (dict(need, name="x", letters='a"b'), "no \""),
                          (dict(need, name="x", texts=["none.json"]), "a text of a font"), (dict(need, name="x", texts=["../../etc/passwd"]), "a text of a font"),
-                         (dict(need, name="x", folder="pages"), "a component's folder"), (dict(need, name="x", texts=[], letters=""), "no letters")):
+                         (dict(need, name="x", folder="pages"), "a component's folder"), (dict(need, name="x", texts=[], letters=""), "no letters"), (dict(need, name="x", pages="yes"), "pages")):
         made, said = serve.new_font(root, asked)
         check(made is None and words in said, f"a need refused with \"{words}\": {said}")
     check(lists.read_text() == written, "nothing written of a need refused")

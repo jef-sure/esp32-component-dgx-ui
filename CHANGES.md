@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- dgx_ui_texts(<variable> <font>) in CMake: the texts of the pages drawn in a font, for TEXTS of dgx_font_need(). A page
+  named there itself gives the letters of its names too. The builder's Add a font writes it; lines already written stay.
+- The builder: a new name typed for a key that is null, as the look of a widget of the program's own just added.
+
 ## 0.1.13 - 2026-11-28
 
 - Ticks of widgets: "tick_ms" of a description and dgx_ui_tick() tell the widget's on_event DGX_UI_EVENT_TICK every

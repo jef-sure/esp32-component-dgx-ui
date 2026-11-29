@@ -161,9 +161,9 @@ const boxOf = (store, widgetPath) => {
             ['main/bad.json', null, null, null], ['main/more/a.json', null, null, null], ['main/odd page.json', null, null, null],
         ]), 'the pages of the hook project: ' + JSON.stringify(pages));
         const lines = store.project.notUnderstood.map((said) => `${said.file}:${said.line}`);
-        check(same(lines, ['main/CMakeLists.txt:18', 'main/CMakeLists.txt:20', 'main/CMakeLists.txt:22', 'main/CMakeLists.txt:24',
-                           'main/CMakeLists.txt:26', 'main/CMakeLists.txt:28', 'main/CMakeLists.txt:30', 'main/CMakeLists.txt:32',
-                           'main/CMakeLists.txt:34', 'components/second/CMakeLists.txt:6']), 'the calls within if(): ' + JSON.stringify(lines));
+        check(same(lines, ['main/CMakeLists.txt:20', 'main/CMakeLists.txt:22', 'main/CMakeLists.txt:24', 'main/CMakeLists.txt:26',
+                           'main/CMakeLists.txt:28', 'main/CMakeLists.txt:30', 'main/CMakeLists.txt:32', 'main/CMakeLists.txt:34',
+                           'main/CMakeLists.txt:38', 'components/second/CMakeLists.txt:6']), 'the calls within if(): ' + JSON.stringify(lines));
         check(same(store.project.needsFiles, ['main/images.txt']), 'the file of pictures\' needs: ' + JSON.stringify(store.project.needsFiles));
         check(store.current === 'main/pages/a.json' && store.verdicts.page.code === 0 && store.verdicts.names.code === 0,
               'the first page open and taken');
@@ -867,6 +867,65 @@ const boxOf = (store, widgetPath) => {
               'the names file and appearance of the page open: ' + store.newPagePlan('b', 'main').call);
     }
 
+    /* ---- the texts that go to a font: the builder's reading held to tools/dgx_ui_texts.py, which the build runs, on pages and
+       appearances made at random; a need of a variable dgx_ui_texts() set read, one of another variable passed by; the fonts
+       of two styles made each of its own texts, and again when a style's fonts change ---- */
+    {
+        const { store, run } = await storeOf({});
+        let seed = 20251129;
+        const random = (n) => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0, (seed >>> 16) % n);
+        const any = (list) => list[random(list.length)];
+        const work = fs.mkdtempSync(path.join(require('os').tmpdir(), 'dgx-ui-texts-'));
+        let equal = 0;
+        const CASES = 300;
+        try {
+            for (let k = 0; k < CASES; ++k) {
+                const words = [], pages = [];
+                for (let n = random(3); n >= 0; --n) {
+                    const node = (depth) => ({ kind: 'box', ...(random(2) ? { text: any(['a', 'Привет', '12:34', 'b\nc', '']) } : {}),
+                                               ...(random(2) ? { style: any(['one', 'two', 'three', 'own', 5]) } : {}), look: 'named',
+                                               ...(depth < 3 && random(3) ? { children: Array.from({ length: random(4) }, () => node(depth + 1)) } : {}) });
+                    const tree = node(0), fonts = () => Array.from({ length: random(3) }, () => any(['f', 'g', 'h', { font: 'f' }, { font: 'x' }, 3, null]));
+                    const styles = Object.fromEntries(['two', 'one', 'three'].slice(random(3)).map((name) => [name, { fonts: fonts() }]));
+                    const look = random(5) ? { colors: {}, ...(random(6) ? { styles } : {}) } : null;
+                    const names = look && random(2) ? `font f ${any(['', '&dgx_font_g', 'dgx_font_f', 'mine'])} # a comment\nfont g\nlook h\n` : null;
+                    const files = { p: JSON.stringify({ tree }), a: look && JSON.stringify(look), an: names };
+                    for (const [key, text] of Object.entries(files)) {
+                        if (text === null) continue;
+                        const where = path.join(work, `${k}-${n}.${key}`);
+                        fs.writeFileSync(where, text), words.push('-' + key, where);
+                    }
+                    pages.push({ tree, look, names });
+                }
+                const font = any(['f', 'g', 'h', 'x', 'none']), out = path.join(work, 'out');
+                require('child_process').execFileSync('python3', ['-I', path.join(ROOT, 'tools', 'dgx_ui_texts.py'), font, out, path.join(work, 'stamp'), ...words]);
+                const mine = run(`(() => { const S = dgxUiBuilderStore; return S.textsInFont(${JSON.stringify(font)},
+                    ${JSON.stringify(pages)}.map(({ tree, look, names }) => ({ tree, styles: S.stylesFonts(look, S.fontsNamed(names)) }))); })()`);
+                equal += Array.from(mine, (text) => text + '\n').join('') === fs.readFileSync(out, 'utf8');
+            }
+        } finally {
+            fs.rmSync(work, { recursive: true, force: true });
+        }
+        check(equal === CASES, `the texts of a font as the build takes them: ${equal} of ${CASES} cases`);
+        const read = run(`dgxUiBuilderStore.cmakeCalls('main/CMakeLists.txt', ${JSON.stringify(['dgx_ui_texts(big_texts big)',
+            'dgx_font_need(big SIZE 40px POSTSCRIPT DejaVuSans TEXTS ${big_texts} more.txt LETTERS "0")', 'dgx_font_need(other SIZE 9px TEXTS ${unknown})'].join('\n'))})`);
+        check(read.fontNeeds.length === 1 && same(read.fontNeeds[0].pageTexts, ['big']) && same(read.fontNeeds[0].texts, ['main/more.txt']) &&
+              read.fontNeeds[0].made === 'now' && read.fontNeeds[0].from === 'main/CMakeLists.txt:2', 'the variable of dgx_ui_texts() read: ' + JSON.stringify(read.fontNeeds));
+        const font = fs.readFileSync(path.join(fontDirectory, 'DejaVuSansBook32.dgxf')).toString('base64');
+        const asked = [], makeFonts = async (fonts) => (asked.push(fonts), { files: Object.fromEntries(fonts.map((one) => [`dgx_font_${one.name}`, font])) });
+        const colors = '"colors": {"paper": "#000000", "ink": "#ffffff", "fill": "#111111", "border": "#222222"}';
+        const files = { 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_appearance(look.json)\ndgx_ui_tree(home.json APPEARANCE look.json)\n' +
+                            'dgx_ui_texts(big_texts big)\ndgx_font_need(big SIZE 40px POSTSCRIPT DejaVuSans TEXTS ${big_texts} LETTERS "0")\n' +
+                            'dgx_ui_texts(small_texts small)\ndgx_font_need(small SIZE 9px POSTSCRIPT DejaVuSans TEXTS ${small_texts})\n'),
+                        'main/look.json': bytes(`{"dgx-ui": 1, "name": "look", ${colors}, "styles": {"time": {"fonts": ["big"]}, "body": {"fonts": ["small"]}}}\n`),
+                        'main/home.json': bytes('{"dgx-ui": 1, "name": "home", "tree": {"kind": "box", "children": [{"kind": "label", "text": "1:2"}, {"kind": "label", "text": "ab", "style": "body"}]}}\n') };
+        const { store: two } = await storeOf(files, 'project', true, { makeFonts });
+        check(asked.length === 1 && same(asked[0].map((one) => [one.name, one.letters]), [['big', '012:'], ['small', 'ab']]), 'each font of its own texts: ' + JSON.stringify(asked));
+        two.files['main/look.json'].text = two.files['main/look.json'].text.replace('["small"]', '["big", "small"]');
+        await two.makeFonts();
+        check(asked.length === 2 && same(asked[1].map((one) => [one.name, one.letters]), [['big', '012:ab']]), 'a style given a font: that font made again, no other: ' + JSON.stringify(asked[1]));
+    }
+
     /* ---- fonts: the needs read; a font added by the files, made at once by the host and given to the panel, made again only
        when its letters change; an appearance made for the page, its style of the font; a host that makes none ---- */
     {
@@ -890,17 +949,18 @@ const boxOf = (store, widgetPath) => {
         let { store } = await storeOf(files, 'project', true, { makeFonts });
         check(store.project.fontNeeds.length === 0 && store.canAddFont && store.canMakeFonts && asked.length === 0, 'no need: nothing made');
         const one = { name: 'body', postscript: 'DejaVuSans', size: 16, bits: 4, letters: '0123456789', folder: 'main' };
-        check(store.newFontPlan(one).call === 'dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS home.json other.json LETTERS "0123456789")',
-              'the plan: the pages of its component as its texts: ' + store.newFontPlan(one).call);
+        const needLine = 'dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS ${body_texts} LETTERS "0123456789")';
+        check(store.newFontPlan(one).call === 'dgx_ui_texts(body_texts body) ' + needLine,
+              'the plan: the texts of the pages drawn in it: ' + store.newFontPlan(one).call);
         for (const [changed, what] of [[{ name: '1x' }, 'a name not of C'], [{ postscript: '' }, 'no face'], [{ size: 2 }, 'a size'], [{ letters: 'a"b' }, 'a quote']])
             check(store.newFontPlan({ ...one, ...changed }).wrong !== null, 'a plan refused: ' + what);
         check(await store.addFont(one), 'added');
         const listed = new TextDecoder().decode(files['main/CMakeLists.txt']);
         check(listed === 'idf_component_register()\ndgx_ui_tree(home.json)\ndgx_ui_tree(other.json)\n' +
-              'dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS home.json other.json LETTERS "0123456789")\ndgx_fonts_files()\n',
-              'its line and dgx_fonts_files() at the end: ' + listed);
-        check(asked.length === 1 && asked[0][0].letters === [...new Set('0123456789' + 'home' + 'box' + 'label' + 'other' + 'Привет')].sort().join('') && store.fontsNow.body?.state === 'made',
-              'made at once of every string of the page, as DGX reads a JSON, and its letters: ' + JSON.stringify(asked) + JSON.stringify(store.fontsNow));
+              'dgx_ui_texts(body_texts body)\n' + needLine + '\ndgx_fonts_files()\n', 'its lines and dgx_fonts_files() at the end: ' + listed);
+        check(store.project.fontNeeds[0].from === 'main/CMakeLists.txt:5', 'the need at its own line: ' + store.project.fontNeeds[0].from);
+        check(asked.length === 1 && asked[0][0].letters === [...new Set('0123456789' + 'Привет')].sort().join('') && store.fontsNow.body?.state === 'made',
+              'made at once of the texts of the pages and its letters, of no name and no word of a description: ' + JSON.stringify(asked) + JSON.stringify(store.fontsNow));
         check(store.newFontPlan(one).wrong !== null && store.fontNames.includes('body'), 'the same name again refused; the name offered to the styles');
         await store.makeFonts();
         check(asked.length === 1, 'asked again, nothing changed: not made again');
