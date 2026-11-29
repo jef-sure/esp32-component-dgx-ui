@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- docs: the beginner's guide, a clock on a board step by step, with an agent and without.
 - dgx_ui_texts(<variable> <font>) in CMake: the texts of the pages drawn in a font, for TEXTS of dgx_font_need(). A page
   named there itself gives the letters of its names too. The builder's Add a font writes it; lines already written stay.
 - The builder: a new name typed for a key that is null, as the look of a widget of the program's own just added.

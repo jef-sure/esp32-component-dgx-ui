@@ -1,0 +1,910 @@
+# Часы на плате: руководство для начинающих
+
+*[In English](../en/beginners-guide.md)*
+
+В этом руководстве мы с нуля сделаем часы на плате с экраном:
+
+1. создадим проект `my_ui_project` и выберем плату;
+2. нарисуем страницу с временем в построителе страниц;
+3. напишем программу и запустим её в окне на компьютере, потом на плате;
+4. подключим Wi-Fi, чтобы часы брали время из сети;
+5. добавим значок Wi-Fi, по касанию которого открываются настройки;
+6. сделаем страницу настроек с выбором часового пояса.
+
+В конце на экране будет вот это:
+
+![Часы: время крупными цифрами на высоте одной трети экрана, в левом верхнем углу знак Wi-Fi](../images/beginners-window.png)
+
+Начиная с шага 5 большинство шагов описано в двух вариантах. **С агентом** вы говорите словами, что нужно, а страницу и код
+готовит модель, например Claude Code. **Без агента** вы делаете то же самое мышью и правкой файлов. Результат один и тот
+же, поэтому варианты можно чередовать: страницу собрать с агентом, а программу взять отсюда.
+
+## Что нужно
+
+- ESP-IDF 6.1 и Linux с SDL2 и libbsd для окна на компьютере. В Debian и Ubuntu:
+
+  ```sh
+  sudo apt install build-essential libsdl2-dev libbsd-dev libfreetype-dev pkg-config fontconfig fonts-dejavu python3-pil
+  ```
+
+- VS Code с расширениями ESP-IDF и CMake Tools.
+- Плата. Здесь это Guition JC3248W535: ESP32-S3, экран 320 на 480, тачскрин. Для другой платы вместо `jc3248w535`
+  подставьте её имя из [таблицы boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.ru.md).
+  Для Wi-Fi нужен чип, у которого есть и Wi-Fi, и Bluetooth LE: ESP32-S2 и ESP32-P4 не подойдут. Шаги до девятого
+  проходятся и без платы, в окне на компьютере.
+- Для шагов с Wi-Fi — телефон с приложением ESP BLE Provisioning (Google Play, App Store).
+- Для варианта с агентом — Claude Code или другой агент, который работает с MCP.
+
+Из компонентов понадобятся три, все из реестра ESP:
+
+| Компонент | Что делает |
+| --- | --- |
+| `jef-sure/boards` | знает железо: запускает экран и тачскрин выбранной платы |
+| `jef-sure/dgx-ui` | рисует страницы с виджетами; вместе с ним приходит графическая библиотека `jef-sure/dgx` |
+| `jef-sure/board-setup` | Wi-Fi с телефона, время из сети и страница настроек |
+
+## 1. Создайте проект
+
+Начинать лучше с boards: компонент ведёт железо проекта, и при смене платы программа остаётся прежней.
+
+В терминале активируйте ESP-IDF и создайте проект из примера:
+
+```sh
+source ~/.espressif/tools/activate_idf_v6.1.sh      # если ESP-IDF поставлен через install.sh: . ~/esp/esp-idf/export.sh
+compote project create-from-example -p my_ui_project jef-sure/boards:hello
+cd my_ui_project
+```
+
+Пример называется `hello`. Дайте проекту своё имя сразу, пока плата не выбрана: в `CMakeLists.txt` замените последнюю
+строку `project(hello)` на `project(my_ui_project)`.
+
+## 2. Добавьте dgx-ui
+
+```sh
+idf.py add-dependency "jef-sure/dgx-ui^0.1.14"
+idf.py reconfigure
+```
+
+Первая команда записывает компонент в `main/idf_component.yml`, вторая скачивает всё нужное в `managed_components/`.
+DGX приходит сама. Ещё `reconfigure` записывает в `.vscode/` окружение ESP-IDF для VS Code.
+
+## 3. Выберите плату
+
+```sh
+python3 managed_components/jef-sure__boards/tools/board_select.py host --as jc3248w535 .
+```
+
+В проекте теперь две цели: плата `jc3248w535` и компьютер `host_jc3248w535`, который показывает её экран в окне. Текущей
+стала вторая, с неё и начнём.
+
+Если плату вы ещё не выбрали, её можно подобрать в редакторе boards, он открывается на шаге 5:
+[Начало работы с boards](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/getting-started.md#2-плата).
+
+## 4. Откройте проект в VS Code
+
+1. Откройте папку: `code .`
+2. Ctrl+Shift+P → «Developer: Reload Window».
+3. Когда CMake Tools спросит пресет, выберите «the computer as Guition JC3248W535».
+4. Если внизу справа появится «compile_commands.json is missing», нажмите «Generate compile_commands.json».
+5. Откройте новый терминал ESP-IDF: Ctrl+Shift+P → «ESP-IDF: Open ESP-IDF Terminal». Старые терминалы закройте: в них
+   осталась прежняя цель.
+
+Пункты 2, 3 и 5 повторяются каждый раз, когда меняется плата.
+
+Проверьте, что всё собирается:
+
+```sh
+idf.py build
+build/host_jc3248w535/my_ui_project.elf
+```
+
+Откроется окно 320 на 480: белый экран и синяя полоса сверху. Это программа примера.
+
+## 5. Откройте построитель страниц
+
+Построитель — это вкладка «страницы» в редакторе boards. Он читает и пишет файлы проекта и рисует страницу так, как её
+нарисует плата.
+
+### С агентом
+
+Один раз на машину подключите редактор к агенту:
+
+```sh
+python3 managed_components/jef-sure__boards/tools/boards_mcp.py --install
+```
+
+Команду надо выполнять после `idf.py reconfigure` из шага 2. Вместе с сервером она ставит агенту инструкции, а
+инструкция для страниц, `boards-dgx-ui`, записывается, только если dgx-ui уже лежит в проекте. Если вы подключали
+редактор раньше, повторите команду.
+
+Затем:
+
+1. Перезапустите агента в папке проекта: новый чат Claude Code или «Developer: Reload Window». Команда `/mcp` должна
+   показывать сервер `boards`.
+2. Попросите агента: «Дай ссылку на страницы».
+3. Откройте ссылку: щелчок по ней открывает страницу во встроенном браузере VS Code.
+4. Перейдите на вкладку «страницы».
+
+Ссылка живёт, пока работает сервер агента. После перезапуска агента или переподключения MCP она меняется: если страница
+не отвечает, попросите новую ссылку. Перед этим сохраните правки в построителе (Ctrl+S).
+
+Что делает агент, а что вы:
+
+- Страницу, шрифт и внешний вид **создаёте вы**, кнопками построителя. Виджеты на странице ставит и меняет **агент**.
+- Правки агента появляются в построителе несохранёнными. Сохраняете их **вы**, Ctrl+S.
+- Код агент пишет в чате или в отдельной папке. В проект он кладёт его по вашему слову, например «копируй».
+- Сборку и прошивку запускаете **вы**. Агент подскажет команду.
+
+### Без агента
+
+Запустите сервер редактора из папки проекта и оставьте терминал открытым:
+
+```sh
+python3 managed_components/jef-sure__boards/tools/boards_mcp.py --serve --port 8765
+```
+
+Он напечатает ссылку. Откройте её в VS Code (Ctrl+Shift+P → «Browser: Open Integrated Browser») или в обычном браузере и
+перейдите на вкладку «страницы». Язык выбирается в правом верхнем углу.
+
+## 6. Сделайте страницу
+
+Сначала создайте три файла-заготовки кнопками построителя. Это одинаково с агентом и без него.
+
+**Страница.** В разделе «Страницы» оставьте имя `home` и нажмите «Создать страницу». Построитель запишет
+`main/home.json` и строку `dgx_ui_tree(home.json)` в `main/CMakeLists.txt`.
+
+![Построитель с пустой страницей home: слева страницы, шрифты и виджеты, справа свойства](../images/beginners-new-page.png)
+
+**Шрифт.** В разделе «Шрифты» нажмите «Добавить шрифт»:
+
+- имя `timer`;
+- в поле «Начертание» наберите `Condensed` и выберите «DejaVu Sans · Condensed Bold»;
+- размер 100;
+- в «Ещё знаки» уже стоят цифры: их будет писать программа. Оставьте как есть.
+
+Нажмите «Добавить шрифт» под формой.
+
+![Форма шрифта: имя timer, начертание, размер 100, края, ещё знаки](../images/beginners-font.png)
+
+**Внешний вид.** Справа, под словами «Внешнего вида нет», введите имя `main_time` и нажмите «Сделать внешний вид».
+Построитель запишет `main/main_time.json` с цветами и со стилем `text`, который пишет шрифтом `timer`.
+
+В `main/CMakeLists.txt` теперь написано:
+
+```cmake
+idf_component_register(SRCS "main.c")
+dgx_ui_appearance(main_time.json)
+dgx_ui_tree(home.json APPEARANCE main_time.json)
+dgx_ui_texts(timer_texts timer)
+dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")
+dgx_fonts_files()
+```
+
+Править здесь ничего не надо. В шрифт попадают знаки из двух мест:
+
+- `TEXTS ${timer_texts}` — то, что написано на странице этим шрифтом. Надпись `12:34`, которую мы сделаем дальше, даст
+  двоеточие.
+- `LETTERS "0123456789"` — то, что программа напишет во время работы. Отсюда все цифры: и 5, и 9, хотя на странице их нет.
+
+Если программа пишет знак, которого нет ни там, ни там, например `--:--`, на его месте будет пустота: добавьте его в
+`LETTERS`.
+
+### С агентом
+
+Скажите:
+
+> Покажи на странице home время цифрами вида 12:34: по горизонтали посередине, середина цифр на высоте 1/3 экрана. Нижняя
+> треть пока пустая. Метку назови time, её текст меняет программа в функции timer, которую вызывает сообщение.
+
+Агент поставит виджеты, посмотрит картинку страницы и проверит, где оказались цифры. Если что-то не так, говорите дальше
+обычными словами: «крупнее», «другой цвет». Когда страница устраивает, сохраните её: Ctrl+S.
+
+Если агент просит что-то поменять в `CMakeLists.txt`, например начертание шрифта, меняете вы: файл он сам не правит.
+
+### Без агента
+
+Сначала стиль. Откройте вкладку «Внешний вид», в «Стилях» щёлкните `text`, поставьте `align` — `center` и в `flags`
+отметьте `middle`: текст встанет по центру своего прямоугольника.
+
+Теперь виджеты, вкладка «Свойства». Кнопка «Добавить» кладёт новый виджет **внутрь выбранного контейнера**, поэтому
+перед каждым добавлением щёлкайте в дереве тот контейнер, который назван:
+
+1. Выберите корень `box`, вид «Контейнер», «Добавить». Это верхняя часть экрана: отметьте у неё `column`, в `want`
+   у второго числа нажмите «%» и введите 66.67.
+2. Выберите этот верхний контейнер, «Добавить» ещё контейнер и отметьте у него `rest`.
+3. Снова верхний контейнер, вид «Надпись», «Добавить»: `id` — `time`, `style` — `text`, `text` — `12:34`, `text_size` —
+   10, `take` — «новое имя…» и `timer`.
+4. Снова верхний контейнер, «Добавить» контейнер с флагом `rest`.
+5. Корень, «Добавить» контейнер с флагом `rest`. Это нижняя треть, пока пустая.
+
+Сохраните: Ctrl+S. После правки текста шрифт переделывается около двух секунд, и вместо времени может мелькнуть «12 …» —
+это не ошибка.
+
+### Что получилось
+
+![Страница в построителе: дерево виджетов слева, цифры 12:34 на экране, свойства надписи справа](../images/beginners-page.png)
+
+`main/home.json` (порядок ключей может отличаться):
+
+```json
+{
+  "dgx-ui": 1,
+  "name": "home",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "children": [
+      {
+        "kind": "box",
+        "flags": ["column"],
+        "want": [0, "66.67%"],
+        "children": [
+          {"kind": "box", "flags": ["rest"]},
+          {"kind": "label", "id": "time", "style": "text", "text": "12:34", "text_size": 10, "take": "timer"},
+          {"kind": "box", "flags": ["rest"]}
+        ]
+      },
+      {"kind": "box", "flags": ["rest"]}
+    ]
+  }
+}
+```
+
+Как это работает:
+
+- Верхняя часть занимает две трети высоты, а надпись стоит в её середине. Середина двух третей — это как раз одна треть
+  экрана.
+- `rest` значит «всё, что осталось». Два таких контейнера, над надписью и под ней, делят остаток поровну и держат её
+  посередине.
+- `text_size` — размер буфера в байтах. Без него текст постоянный, и программа его не поменяет.
+- `take` — функция программы, которой виджет отдаёт сообщения. Её мы напишем на следующем шаге.
+
+## 7. Напишите программу
+
+Раз в секунду программа посылает сообщение `MSG_CLOCK`. Надпись ловит его функцией `timer()` и пишет в себя время.
+
+### С агентом
+
+> Напиши main.c: запусти экран и тачскрин платы, покажи страницу home и раз в секунду обновляй в ней время.
+> Функция timer ловит сообщение MSG_CLOCK, номера сообщений — в messages.h. Часовой пояс — Берлин.
+
+Посмотрите на код и скажите «копируй». Сравните его с файлами ниже: они должны делать то же самое.
+
+### Без агента
+
+Создайте `main/messages.h`:
+
+```c
+#pragma once
+
+enum {
+    MSG_CLOCK = 1, /* the ticker of the loop, once a second */
+};
+```
+
+Замените `main/main.c`:
+
+```c
+#include <stdlib.h>
+#include <time.h>
+
+#include "boards.h"
+#include "boards_dgx.h"
+#include "boards_dgx_di.h"
+#include "dgx_ui_run.h"
+#include "home.h"      /* made from home.json: home_add(), and timer() declared */
+#include "main_time.h" /* made from main_time.json: main_time_appearance */
+#include "messages.h"
+
+/* the label's take: a message came; the clock's is claimed, and the time written into the label */
+bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
+{
+    if (msg->what != MSG_CLOCK) return false;
+    const time_t now = time(NULL);
+    struct tm    tm;
+    localtime_r(&now, &tm);
+    dgx_ui_text_printf(ui, i, "%02d:%02d", tm.tm_hour, tm.tm_min);
+    return true;
+}
+
+void app_main(void)
+{
+    setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1); /* Berlin */
+    tzset();
+    /* the display, then its touch, before the first picture */
+    board_display_t display = {0};
+    if (!board_display_init(&display)) return;
+    board_touch_t touch;
+    const bool    touched = board_touch_start(&display, &touch);
+    dgx_ui_run(&(dgx_ui_run_t){.scr          = board_dgx_screen(&display),
+                               .appearance   = &main_time_appearance,
+                               .page         = home_add,
+                               .pointer      = touched ? board_dgx_di_pointer(&touch) : NULL,
+                               .mm_w         = display.mm_w,
+                               .mm_h         = display.mm_h,
+                               .tickers      = (const dgx_ui_run_ticker_t[]){{MSG_CLOCK, 1000}},
+                               .ticker_count = 1});
+}
+```
+
+`home.h` и `main_time.h` в проекте искать не надо: сборка делает их из `home.json` и `main_time.json`. Функция
+`dgx_ui_run()` — готовый цикл: рисует, слушает касания и рассылает сообщения.
+
+## 8. Запустите на компьютере
+
+```sh
+idf.py build
+build/host_jc3248w535/my_ui_project.elf
+```
+
+Откроется окно, в нём идёт время компьютера. Мышь — это тачскрин.
+
+Из VS Code то же самое: F7 собирает, Ctrl+Shift+F5 запускает.
+
+## 9. Запустите на плате
+
+Подключите плату по USB:
+
+```sh
+idf.py --preset jc3248w535 -p /dev/ttyACM0 build flash monitor
+```
+
+Порт у вас может быть другим. Монитор закрывается по Ctrl+]. Пока он открыт, порт занят, и следующая прошивка не
+пройдёт. Порт может держать и агент, если он смотрит журнал платы: попросите его остановиться.
+
+На экране появятся часы, но время неверное: отсчёт идёт от полуночи 1 января 1970 года по UTC, то есть в Берлине с 01:00.
+Время плата возьмёт из сети.
+
+## 10. Подключите Wi-Fi
+
+Добавьте компонент:
+
+```sh
+idf.py add-dependency "jef-sure/board-setup^0.0.2"
+```
+
+Создайте в корне проекта `sdkconfig.defaults`:
+
+```
+# the program with Wi-Fi and Bluetooth is larger than the 1 MB of the default table
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+# the smaller Bluetooth stack: board-setup takes the network over BLE
+CONFIG_BT_NIMBLE_ENABLED=y
+```
+
+### С агентом
+
+> Подключи board-setup: Wi-Fi с телефона и время из сети. README компонента лежит в
+> managed_components/jef-sure__board-setup. Устройство назови CLOCK.
+
+Компонент попадает в `managed_components/` при сборке, поэтому сначала выполните `idf.py reconfigure`.
+
+### Без агента
+
+В `main/main.c` добавьте заголовок:
+
+```c
+#include "board_setup.h"
+```
+
+и вызов перед `dgx_ui_run()`:
+
+```c
+    board_setup_start(&(board_setup_t){.name = "CLOCK", .pop = "morphing", .screen = board_dgx_screen(&display)});
+```
+
+`pop` — слово, которым телефон подтверждает, что это ваше устройство. QR-код несёт его в себе.
+
+### Что получилось
+
+Соберите и прошейте плату, как на шаге 9. Вместо часов плата покажет QR-код. Прочитайте его приложением ESP BLE
+Provisioning, выберите сеть и введите пароль. Плата перезапустится, покажет часы и через несколько секунд поставит верное
+время. Сеть она запоминает, при следующем включении QR-кода не будет.
+
+На компьютере настраивать нечего: сеть у него своя.
+
+## 11. Добавьте значок Wi-Fi
+
+QR-код вместо часов мешает, если сети нет. Сделаем иначе: часы идут всегда, а в левом верхнем углу стоит значок:
+
+| Значок | Что значит |
+| --- | --- |
+| шестерёнка | Wi-Fi не настроен |
+| бегущие дуги | подключается |
+| знак Wi-Fi | подключено |
+
+Касание значка посылает программе сообщение `MSG_WIFI_SETUP`, и она перезапускается в настройку.
+
+Такого виджета в dgx-ui нет, поэтому это виджет вида `own`: страница отводит ему место, а рисует его программа.
+
+### С агентом
+
+> Добавь значок Wi-Fi в левый верхний угол. Когда Wi-Fi не настроен, там шестерёнка, когда подключается — анимация, когда
+> подключён — знак Wi-Fi. Без сети должны идти часы, а настройка board-setup открывается касанием значка.
+
+Агент добавит виджет на страницу и подготовит код и картинки. Делайте по порядку: сохраните страницу (Ctrl+S), скажите
+«копируй», внесите в `CMakeLists.txt` строки, которые он назовёт, соберите. Если собрать между первым и вторым, сборка
+остановится: страница уже называет функции, которых в программе ещё нет.
+
+### Без агента
+
+**Виджет на странице.** В построителе выберите первый контейнер `rest`, тот, что над надписью, вид «Свой, программы»,
+«Добавить». Задайте ему:
+
+| Свойство | Значение |
+| --- | --- |
+| `id` | `wifi` |
+| `look` | «новое имя…» и `wifi_sign` |
+| `value` | «новое имя…» и `wifi_shown` |
+| `at` | 4 и 4 |
+| `want` | 48 и 48 |
+| `on_event` | «новое имя…» и `wifi_event` |
+| `tick_ms` | 100 |
+
+Сохраните: Ctrl+S. Построитель рисует вместо значка рамку с его именем: рисунок есть только у программы.
+
+![Страница со значком: рамка с именем wifi_sign в левом верхнем углу, под ней время](../images/beginners-sign.png)
+
+**Картинки.** Их рисует небольшая программа на Python. Создайте `main/art/make_art.py`:
+
+```python
+#!/usr/bin/env python3
+"""Draws the pictures of the Wi-Fi sign, masks for dgx_image_need(): gear.png, wifi.png and connecting.gif.
+
+The sign of Wi-Fi is a dot and three quarter arcs over it. The animation has no arc, one, two and three, 300 ms each,
+the last one twice as long. Needs Pillow. Run it after a change: python3 make_art.py
+"""
+import math
+import os
+
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SIZE, K = 32, 16  # the side of a picture, and how many times larger it is drawn to have soft edges
+ARCS = 3
+
+
+def canvas():
+    image = Image.new("L", (SIZE * K, SIZE * K), 0)
+    return image, ImageDraw.Draw(image)
+
+
+def disc(draw, x, y, r, ink=255):
+    draw.ellipse([(x - r) * K, (y - r) * K, (x + r) * K, (y + r) * K], fill=ink)
+
+
+def small(image):
+    return image.resize((SIZE, SIZE), Image.LANCZOS)
+
+
+def wifi(arcs):
+    image, draw = canvas()
+    cx, cy, pen = SIZE / 2, SIZE - 6.5, 3.2
+    disc(draw, cx, cy, 2.5)
+    for k in range(1, arcs + 1):
+        r = (cy - 4) * k / ARCS
+        box = [(cx - r - pen / 2) * K, (cy - r - pen / 2) * K, (cx + r + pen / 2) * K, (cy + r + pen / 2) * K]
+        draw.arc(box, 225, 315, fill=255, width=round(pen * K))
+        for angle in (225, 315):
+            a = math.radians(angle)
+            disc(draw, cx + r * math.cos(a), cy + r * math.sin(a), pen / 2)
+    return small(image)
+
+
+def gear():
+    image, draw = canvas()
+    c, teeth, body, tip = SIZE / 2, 8, 10.0, 14.0
+    for k in range(teeth):
+        a = 2 * math.pi * k / teeth
+        at = lambda r, w: ((c + r * math.cos(a) - w * math.sin(a)) * K, (c + r * math.sin(a) + w * math.cos(a)) * K)
+        draw.polygon([at(body - 2, -3.2), at(tip, -2.2), at(tip, 2.2), at(body - 2, 3.2)], fill=255)
+    disc(draw, c, c, body)
+    disc(draw, c, c, 4.4, 0)
+    return small(image)
+
+
+def masked(mask):
+    image = Image.new("RGBA", mask.size, (255, 255, 255, 0))
+    image.putalpha(mask)
+    return image
+
+
+masked(gear()).save(os.path.join(HERE, "gear.png"), optimize=True)
+masked(wifi(ARCS)).save(os.path.join(HERE, "wifi.png"), optimize=True)
+# a GIF has no soft opacity: light on black, the brightness is the mask
+palette = [v for k in range(256) for v in (k, k, k)]
+frames = []
+for n in range(ARCS + 1):
+    frame = Image.frombytes("P", (SIZE, SIZE), wifi(n).tobytes())
+    frame.putpalette(palette)
+    frames.append(frame)
+frames[0].save(os.path.join(HERE, "connecting.gif"), save_all=True, append_images=frames[1:],
+               duration=[300] * ARCS + [600], loop=0, optimize=False, disposal=1)
+```
+
+Запустите её: рядом появятся `gear.png`, `wifi.png` и `connecting.gif`.
+
+```sh
+python3 main/art/make_art.py
+```
+
+**Код виджета.** Создайте `main/wifi_sign.h`:
+
+```c
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "dgx_ui.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+
+extern const dgx_ui_look_t wifi_sign;  /* "look": draws the picture of the value */
+extern int32_t             wifi_shown; /* "value": which picture */
+
+/* "on_event": at a tick the picture of the moment, at a tap the message */
+void wifi_event(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx);
+
+/* before the page is added: the pictures read; started: Wi-Fi is started, so it is connecting or connected */
+void wifi_sign_begin(bool started);
+
+/* the queue of the loop MSG_WIFI_SETUP goes to; NULL: the loop has ended */
+void wifi_sign_queue(QueueHandle_t queue);
+```
+
+и `main/wifi_sign.c`:
+
+```c
+#include "wifi_sign.h"
+
+#include "board_setup.h"
+#include "dgx_assets.h"
+#include "dgx_image.h"
+#include "dgx_image_file.h"
+#include "dgx_ui_msg.h"
+#include "dgx_ui_paint.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "main_time.h"
+#include "messages.h"
+
+static const char *TAG = "wifi_sign";
+
+/* the values: the gear, the sign, and from CONNECTING on the frames of the animation */
+enum { GEAR, CONNECTED, CONNECTING };
+
+int32_t wifi_shown;
+
+static dgx_image_file_t gear, connected, connecting; /* count 0: the file did not read, and its place is paper */
+static bool             wifi_started;
+static int64_t          connecting_since; /* us; 0: not connecting */
+static QueueHandle_t    loop_queue;
+
+static void read(dgx_image_file_t *file, const uint8_t *bytes, uint32_t size, const char *name)
+{
+    if (dgx_image_file_open(bytes, size, file) == ESP_OK && file->kind == DGX_IMAGE_FILE_MASK) return;
+    ESP_LOGE(TAG, "%s: not a file of masks", name);
+    *file = (dgx_image_file_t){0};
+}
+
+/* the picture of now: the animation begins anew each time the connection is lost */
+static int32_t picture_now(void)
+{
+    if (!wifi_started) return GEAR;
+    if (board_setup_connected()) {
+        connecting_since = 0;
+        return CONNECTED;
+    }
+    const int64_t now = esp_timer_get_time();
+    if (!connecting_since) connecting_since = now;
+    return CONNECTING + (int32_t)dgx_image_file_frame(&connecting, (uint64_t)(now - connecting_since) / 1000);
+}
+
+void wifi_sign_begin(bool started)
+{
+    read(&gear, dgx_asset_wifi_gear, dgx_asset_wifi_gear_size, "wifi_gear");
+    read(&connected, dgx_asset_wifi_on, dgx_asset_wifi_on_size, "wifi_on");
+    read(&connecting, dgx_asset_wifi_connecting, dgx_asset_wifi_connecting_size, "wifi_connecting");
+    wifi_started     = started;
+    connecting_since = 0;
+    wifi_shown       = picture_now();
+}
+
+void wifi_sign_queue(QueueHandle_t queue)
+{
+    loop_queue = queue;
+}
+
+void wifi_event(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    (void)node, (void)ctx;
+    if (what == DGX_UI_EVENT_TICK) {
+        dgx_ui_set_value(ui, i, picture_now());
+    } else if (what == DGX_UI_EVENT_ACTIVATED && loop_queue) {
+        const dgx_ui_msg_t msg = {.what = MSG_WIFI_SETUP};
+        xQueueSend(loop_queue, &msg, 0);
+    }
+}
+
+static bool draw(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
+{
+    (void)look, (void)now_ms;
+    const dgx_ui_node_t    *n     = dgx_ui_node(ui, i);
+    const int               value = dgx_ui_value_of(n);
+    const dgx_image_file_t *file  = value == GEAR ? &gear : value == CONNECTED ? &connected : &connecting;
+    const unsigned          index = value > CONNECTING ? (unsigned)(value - CONNECTING) : 0;
+    dgx_image_t             image;
+    if (index >= file->count || dgx_image_file_image(file, index, &image) != ESP_OK) {
+        dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, n->y, n->w, n->h);
+        return false;
+    }
+    const int x = n->x + (n->w - image.width) / 2, y = n->y + (n->h - image.height) / 2;
+    if (paint->on_background) {
+        dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, n->y, n->w, n->h);
+    } else {
+        /* the paper in four pieces round the picture, so that every pixel is written once */
+        const int right = x + image.width, below = y + image.height;
+        if (y > n->y) dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, n->y, n->w, y - n->y);
+        if (below < n->y + n->h) dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, below, n->w, n->y + n->h - below);
+        if (x > n->x) dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, y, x - n->x, image.height);
+        if (right < n->x + n->w) dgx_ui_lay_paper(paint, DGX_UI_PAPER, right, y, n->x + n->w - right, image.height);
+    }
+    const int              ink = value == GEAR ? main_time_color_accent : main_time_color_ink;
+    const dgx_image_blit_t how = {.flags = DGX_IMAGE_SOFT | DGX_IMAGE_SILHOUETTE | (paint->on_background ? 0u : DGX_IMAGE_OPAQUE),
+                                  .color = dgx_ui_color(paint, ink),
+                                  .bg    = dgx_ui_color(paint, paint->paper),
+                                  .scale = 1};
+    dgx_image_blit(paint->scr, x - paint->ox, y - paint->oy, &image, &how);
+    return false;
+}
+
+/* the finger alone: pressed and clicked, the focus left where it is */
+static const dgx_ui_behavior_t tapped    = {0};
+const dgx_ui_look_t            wifi_sign = {.draw = draw, .fill = DGX_UI_PAPER, .behavior = &tapped};
+```
+
+Создайте `main/home_names.h`. В нём то, что страница называет в программе; облик `wifi_sign` сборка сама объявить не
+может, поэтому даём ей заголовок, а `timer()` тогда объявляем там же:
+
+```c
+#pragma once
+
+#include "dgx_ui_msg.h"
+#include "wifi_sign.h"
+
+/* the take of the label of the time */
+bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);
+```
+
+В `main/messages.h` добавьте второе сообщение:
+
+```c
+#pragma once
+
+enum {
+    MSG_CLOCK      = 1, /* the ticker of the loop, once a second */
+    MSG_WIFI_SETUP = 2, /* a tap on the Wi-Fi sign */
+};
+```
+
+В `main/CMakeLists.txt` добавьте `wifi_sign.c`, картинки и `HEADERS home_names.h`:
+
+```cmake
+idf_component_register(SRCS "main.c" "wifi_sign.c")
+dgx_image_need(wifi_gear PNG art/gear.png MASK BITS 4)
+dgx_image_need(wifi_on PNG art/wifi.png MASK BITS 4)
+dgx_image_need(wifi_connecting GIF art/connecting.gif MASK BITS 4)
+dgx_ui_appearance(main_time.json)
+dgx_ui_tree(home.json APPEARANCE main_time.json HEADERS home_names.h)
+dgx_ui_texts(timer_texts timer)
+dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")
+dgx_fonts_files()
+```
+
+Замените `main/main.c`:
+
+```c
+#include <stdlib.h>
+#include <time.h>
+
+#include "board_setup.h"
+#include "boards.h"
+#include "boards_dgx.h"
+#include "boards_dgx_di.h"
+#include "dgx_ui_run.h"
+#include "home.h"      /* made from home.json: home_add(); timer() declared too */
+#include "main_time.h" /* made from main_time.json: main_time_appearance */
+#include "messages.h"  /* MSG_CLOCK, MSG_WIFI_SETUP */
+#include "wifi_sign.h"
+
+/* the label's take: the clock's tick, the time written into the label */
+bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
+{
+    if (msg->what != MSG_CLOCK) return false;
+    const time_t now = time(NULL);
+    struct tm    tm;
+    localtime_r(&now, &tm);
+    dgx_ui_text_printf(ui, i, "%02d:%02d", tm.tm_hour, tm.tm_min);
+    return true;
+}
+
+static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
+{
+    (void)ui, (void)ctx;
+    wifi_sign_queue(queue);
+}
+
+static bool message(dgx_ui_t *ui, const dgx_ui_msg_t *msg, void *ctx)
+{
+    (void)ui, (void)ctx;
+    if (msg->what == MSG_WIFI_SETUP) board_setup_settings();
+    return true;
+}
+
+void app_main(void)
+{
+    setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1); /* Berlin */
+    tzset();
+    board_display_t display = {0};
+    if (!board_display_init(&display)) return;
+    board_touch_t touch;
+    const bool    touched = board_touch_start(&display, &touch);
+    /* a board with no touch has no sign to tap, and waits for the phone here */
+    const bool wifi = board_setup_start(&(board_setup_t){.name            = "CLOCK",
+                                                         .pop             = "morphing",
+                                                         .screen          = board_dgx_screen(&display),
+                                                         .without_network = touched});
+    wifi_sign_begin(wifi);
+    dgx_ui_run(&(dgx_ui_run_t){.scr          = board_dgx_screen(&display),
+                               .appearance   = &main_time_appearance,
+                               .page         = home_add,
+                               .pointer      = touched ? board_dgx_di_pointer(&touch) : NULL,
+                               .mm_w         = display.mm_w,
+                               .mm_h         = display.mm_h,
+                               .tickers      = (const dgx_ui_run_ticker_t[]){{MSG_CLOCK, 1000}},
+                               .ticker_count = 1,
+                               .started      = started,
+                               .message      = message});
+}
+```
+
+`without_network` говорит board-setup не ждать телефон, если сети нет, а отдать управление программе. Настройку тогда
+открывает `board_setup_settings()`.
+
+### Что получилось
+
+Соберите и запустите на компьютере (шаг 8). В углу сразу знак Wi-Fi: сеть у компьютера есть.
+
+На плате с несохранённой сетью — шестерёнка и часы. Коснитесь её: плата перезапустится и покажет QR-код. После настройки
+пойдёт анимация, а когда плата подключится, появится знак Wi-Fi. Если плата уже знает сеть с шага 10, шестерёнки не будет.
+
+## 12. Сделайте страницу настроек
+
+Часовой пояс пока записан в программе. Вынесем его в настройки: устройство само покажет веб-страницу, а сохранённое
+прочитает программа. Страница настроек — обычный HTML-файл проекта с формой. Поля формы сборка превращает в структуру
+`settings_t`.
+
+### С агентом
+
+> Сделай страницу настроек board-setup: settings.html с выбором часового пояса и именем в сети, часовой пояс берётся из
+> настроек. Касание значка Wi-Fi открывает настройки.
+
+Дальше как раньше: посмотрите код, «копируй», строка в `CMakeLists.txt`, сборка.
+
+### Без агента
+
+Создайте `main/settings.html`. Здесь несколько поясов, добавьте свои: `value` — строка в формате переменной `TZ`.
+
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Настройки часов</title>
+    <style>
+        body { font: 1rem/1.4 system-ui, sans-serif; max-width: 32rem; margin: 0 auto; padding: 1rem; color-scheme: light dark; }
+        label { display: block; margin-top: 1rem; }
+        input[type=text], select { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; }
+        button { font: inherit; padding: .5rem 1.5rem; margin: 1.5rem .5rem 0 0; }
+    </style>
+</head>
+<body>
+    <h1>Настройки часов</h1>
+    <form method="post">
+        <label for="timezone">Часовой пояс</label>
+        <select name="timezone" id="timezone">
+            <option value="UTC0">UTC</option>
+            <option value="GMT0BST,M3.5.0/1,M10.5.0">Лондон</option>
+            <option value="CET-1CEST,M3.5.0,M10.5.0/3" selected>Берлин, Париж, Рим, Мадрид</option>
+            <option value="EET-2EEST,M3.5.0/3,M10.5.0/4">Киев, Афины, Хельсинки</option>
+            <option value="MSK-3">Москва</option>
+            <option value="&lt;+04&gt;-4">Тбилиси, Самара</option>
+            <option value="&lt;+05&gt;-5">Алматы, Ташкент, Екатеринбург</option>
+            <option value="EST5EDT,M3.2.0,M11.1.0">Нью-Йорк, Торонто</option>
+        </select>
+
+        <label for="host_name">Имя в сети</label>
+        <input type="text" name="host_name" id="host_name" maxlength="31" value="" pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?">
+
+        <label><input type="checkbox" name="clear_wifi"> Забыть сеть Wi-Fi</label>
+        <label><input type="checkbox" name="clear_all"> Сбросить всё</label>
+
+        <button type="submit">Сохранить</button>
+        <button type="submit" name="cancel" value="1" formnovalidate>Отмена</button>
+    </form>
+</body>
+</html>
+```
+
+В `main/CMakeLists.txt` после `idf_component_register(...)` добавьте:
+
+```cmake
+board_setup_form(settings.html)
+```
+
+В `main/main.c` добавьте заголовок:
+
+```c
+#include "settings.h" /* made from settings.html: settings_t, settings_get() */
+```
+
+Часовой пояс возьмите из настроек: замените первые две строки `app_main()` на эти:
+
+```c
+    settings_t settings;
+    settings_get(&settings);
+    setenv("TZ", settings.timezone, 1);
+    tzset();
+```
+
+и отдайте форму board-setup, добавив строку в вызов `board_setup_start()`:
+
+```c
+                                                         .form            = &settings_form,
+```
+
+### Что получилось
+
+Касание значка на плате, которая знает сеть, перезапускает её в настройки: на экране появятся адрес страницы и QR-код с
+ним. Откройте адрес с телефона или компьютера в той же сети, поменяйте пояс и нажмите «Сохранить». Страница ждёт
+5 минут, потом плата сама возвращается к часам. Пароля у страницы нет: пока она открыта, её видит любой в этой сети.
+
+Если сети плата не знает, то же касание открывает настройку Wi-Fi с телефона.
+
+## Файлы проекта
+
+| Файл | Кто его пишет | Что в нём |
+| --- | --- | --- |
+| `main/home.json` | построитель | страница: виджеты и их места |
+| `main/main_time.json` | построитель | цвета, стили и облики |
+| `main/CMakeLists.txt` | построитель и вы | что собирается: страница, шрифт, картинки, настройки |
+| `main/main.c`, `main/messages.h` | вы или агент | программа |
+| `main/wifi_sign.*`, `main/home_names.h`, `main/art/` | вы или агент | значок Wi-Fi |
+| `main/settings.html` | вы или агент | страница настроек |
+| `sdkconfig.defaults` | вы | настройки сборки, общие для всех плат |
+| `sdkconfig.defaults.<плата>`, `CMakePresets.json` | `board_select.py` | выбранные платы |
+
+## Если что-то не так
+
+| Что видно | Почему и что делать |
+| --- | --- |
+| `idf.py: command not found` | ESP-IDF не активирован: команда из шага 1 или терминал «ESP-IDF: Open ESP-IDF Terminal» |
+| `IDF_TARGET` не совпадает с целью | терминал остался от прежней платы: откройте новый или выполните `unset IDF_TARGET` |
+| агент не видит страниц и инструментов `ui_` | `boards_mcp.py --install` выполнен до dgx-ui: повторите его и перезапустите агента |
+| страница построителя не отвечает | сервер перезапустился: попросите у агента новую ссылку или запустите `--serve` снова |
+| `'wifi_sign' undeclared` или `'timer' undeclared` | нет `home_names.h` или `HEADERS home_names.h` в `dgx_ui_tree()` |
+| `undefined reference to 'wifi_event'` | `wifi_sign.c` не вписан в `SRCS` |
+| `look wifi_sign: the program's own, a frame with its name` | это не ошибка: построитель не может нарисовать облик программы |
+| цифры не по центру, программа большая | в строке шрифта стоит `TEXTS home.json`, как писал прежний построитель: замените на `TEXTS ${timer_texts}` и добавьте `dgx_ui_texts()` (шаг 6) |
+| `app partition is too small` | нет `sdkconfig.defaults` из шага 10. На ESP-IDF 5 после его создания ещё удалите `sdkconfig.<плата>` |
+| прошивка не подключается к порту | порт держит монитор или агент: закройте монитор, остановите запись журнала |
+| часы показывают не то время | пока нет сети, это нормально; при знаке Wi-Fi проверьте часовой пояс |
+
+## Что дальше
+
+- [Начало работы](getting-started.md): программа с датчиком, написанная без построителя.
+- [Как это устроено](how-it-works.md): раскладка, сообщения, рисование.
+- [Рецепты](cookbook.md): кнопки, списки, ползунки, страницы и переходы.
+- [Справочник](api.md): все вызовы и ключи описаний.
