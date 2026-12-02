@@ -8,6 +8,8 @@
 - A spinner, `dgx_ui_look_spinner`: an arc of a ring that turns by itself while the widget is shown, with no code; in an
   appearance the draw `"spinner"`, so the builder adds it. It shares the ring scale's code: 0.9 KB beside a ring scale,
   3.4 KB alone.
+- The builder: "On the panel" under a widget's value, a number the panel shows it at, as if the program wrote it; nothing
+  is written into the page.
 
 ## 0.1.14 - 2026-11-29
 

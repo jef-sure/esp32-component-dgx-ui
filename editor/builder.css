@@ -107,6 +107,8 @@
 .dgx-ui-builder .field > .key { grid-column: 1; font-family: ui-monospace, monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .dgx-ui-builder .field > .remove { grid-column: 3; justify-self: end; }
 .dgx-ui-builder .field > p.note { grid-column: 1 / -1; margin: 0 0 4px; font-size: 12px; }
+.dgx-ui-builder .field > p.shown-value input { width: 8em; margin-left: 6px; }
+.dgx-ui-builder .field > p.shown-value input.wrong { border-color: var(--wrong); }
 /* a variant of a style's fonts: its number, its font, and its buttons, in one row */
 .dgx-ui-builder .variant > .field { display: flex; flex-wrap: wrap; gap: 4px; }
 .dgx-ui-builder .variant > .field > .key { width: 1.5em; flex: none; }

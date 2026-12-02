@@ -68,6 +68,8 @@ const dgxUiBuilderMount = (() => {
         sizeNoIdShort: 'A buffer, and nothing writes it: give it an id, or an on_event.',
         idNoSizeShort: 'Its text is constant: set text_size for the program to change it.',
         tickMsShort: 'Every so many ms its on_event is told DGX_UI_EVENT_TICK.',
+        shownValue: 'A value for the panel alone, as if the program wrote it into this name: a bar, a ring or an icon shown as it ' +
+                    'will look. Nothing is written into the page; on the board the program writes the variable. Empty: 0.',
         tickConstantShort: 'Its text is constant: set text_size, so that its handler can change it.',
         tickNoHandlerShort: 'Nobody hears its tick: give it an on_event.',
         atColumnShort: 'In a column only the first number is used: uncheck "column" of the box to place it freely.',
@@ -528,6 +530,7 @@ const dgxUiBuilderMount = (() => {
                 return ABSENT_WORDS[props.field.key] ? '— ' + words.t(ABSENT_WORDS[props.field.key]) : '—';
             });
             const typingNew = ref(false);
+            const shownWrong = ref(false); // the value typed for the panel is no whole number
             // the choice of a name field: absent, null, a name of its table, or one typed
             const choice = computed(() => {
                 const value = props.field.value;
@@ -555,7 +558,7 @@ const dgxUiBuilderMount = (() => {
                                                                          (Array.isArray(field.value) && field.value.includes(word)));
             const wordHint = (word) => (word === 'scroll' ? words.t('scrolling: the children of a column taller than the box, a scroll bar at its right') : '');
             return { ...words, entry, rawText, pairText, fold, unitOf, numberText, typeNumber, typePair, setUnit, names, choice, choose, typeName, one, hint, offered, wordHint,
-                     NEW_NAME, NULL_NAME, ABSENT, NULL_WORDS, looks, absentText, textBytes, idNote, tickNote, unused };
+                     NEW_NAME, NULL_NAME, ABSENT, NULL_WORDS, looks, absentText, textBytes, idNote, tickNote, unused, shownWrong };
         },
         template: `
             <div class="field" :class="{ foreign: !entry, absent: !field.present, unused: !!unused }">
@@ -624,6 +627,12 @@ const dgxUiBuilderMount = (() => {
                 <p v-if="field.key === 'id' && idNote" class="note wrong id-note" :title="t(LONG_TEXTS[idNote])">{{ t(LONG_TEXTS[idNote + 'Short']) }}</p>
                 <p v-if="field.key === 'tick_ms'" class="note tick-note" :class="{ wrong: tickNote !== 'tickMs' }" :title="t(LONG_TEXTS[tickNote])">
                     {{ t(LONG_TEXTS[tickNote + 'Short']) }}</p>
+                <p v-if="field.key === 'value' && field.present && typeof field.value === 'string' && field.value" class="note shown-value"
+                   :title="t(LONG_TEXTS.shownValue)">
+                    <label>{{ t('On the panel:') }}
+                        <input type="text" inputmode="numeric" :value="store.shownValues[field.value] ?? ''" placeholder="0"
+                               :class="{ wrong: shownWrong }"
+                               @input="shownWrong = !store.setShownValue(field.value, $event.target.value) && $event.target.value.trim() !== ''"></label></p>
                 <p v-if="field.key === 'text_size'" class="note text-size-note" :title="t(LONG_TEXTS.textSize)">{{ t(LONG_TEXTS.textSizeShort) }}
                     <span v-if="textBytes !== null" :class="{ wrong: field.present && typeof field.value === 'number' && textBytes > field.value }">
                         {{ t('The text now takes {0} bytes with its 0.', textBytes) }}</span></p>

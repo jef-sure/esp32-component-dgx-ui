@@ -124,6 +124,9 @@ DGX_UI_LANGUAGES.ru = {
         'A buffer, and nothing writes it: give it an id, or an on_event.': 'Буфер есть, но его никто не пишет: задайте id или on_event.',
         'Its text is constant: set text_size for the program to change it.': 'Текст постоянный: задайте text_size, чтобы программа могла его менять.',
         'Every so many ms its on_event is told DGX_UI_EVENT_TICK.': 'Раз в столько-то мс on_event виджета получает DGX_UI_EVENT_TICK.',
+        'On the panel:': 'На панели:',
+        'A value for the panel alone, as if the program wrote it into this name: a bar, a ring or an icon shown as it will look. Nothing is written into the page; on the board the program writes the variable. Empty: 0.':
+            'Значение только для панели, как будто программа записала его в это имя: полоса, кольцо или значок видны такими, какими будут. В страницу ничего не пишется; на плате переменную пишет программа. Пусто — 0.',
         'Its text is constant: set text_size, so that its handler can change it.': 'Текст постоянный: задайте text_size, чтобы обработчик мог его менять.',
         'Nobody hears its tick: give it an on_event.': 'Тик никто не слышит: задайте on_event.',
         'In a column only the first number is used: uncheck "column" of the box to place it freely.':

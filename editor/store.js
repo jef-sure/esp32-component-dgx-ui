@@ -676,6 +676,7 @@ const dgxUiBuilderStore = (() => {
             trying: false, // the finger works the page, not the selection
             wakeAt: 0,
             drawn: 0,
+            shownValues: {}, // a value of the names for the panel alone, as if the program wrote it: {name: number}; never saved
             tables: {}, // the names of the tables the page is read on, as the module gives them
             tab: 'properties', // the pane beside the panel: the properties of the widget selected, or the appearance's forms
             pick: [], // the entry of the appearance in its form: [section, name]
@@ -1497,7 +1498,31 @@ const dgxUiBuilderStore = (() => {
                 this.notes = preview.notes();
                 this.shown = preview.shown();
                 this.refusedPath = this.verdicts.page.code > 0 && !file.illFormed ? this.locate(this.verdicts.page) : null;
+                this.giveShownValues();
                 this.wakeAt = 0, this.box = null;
+            },
+
+            // the values for the panel written into the trees loaded, as the program writes its variables: a page given
+            // again, or one an action opened, starts them at 0
+            giveShownValues() {
+                for (const [name, value] of Object.entries(this.shownValues)) this.raw.preview.value(name, value);
+            },
+
+            // a value of a name for the panel alone: a whole number within int32, or empty, 0 again; nothing is written
+            // into the page
+            setShownValue(name, text) {
+                const preview = this.raw.preview, typed = String(text).trim();
+                if (!preview || typeof name !== 'string' || !name) return false;
+                if (typed === '') {
+                    delete this.shownValues[name];
+                    preview.value(name, 0);
+                } else {
+                    if (!/^-?[0-9]+$/.test(typed) || Number(typed) > 2147483647 || Number(typed) < -2147483648) return false;
+                    this.shownValues[name] = Number(typed);
+                    preview.value(name, this.shownValues[name]);
+                }
+                this.wakeAt = 0;
+                return true;
             },
 
             // the widget a refusal stops in: by the spans of the text as the builder writes it, the text given again
@@ -1598,7 +1623,7 @@ const dgxUiBuilderStore = (() => {
                     if (this.events.length > EVENTS_KEPT) this.events.splice(0, this.events.length - EVENTS_KEPT);
                 }
                 const shownNow = preview.shown();
-                if (shownNow !== this.shown) this.shown = shownNow, this.notes = preview.notes();
+                if (shownNow !== this.shown) this.shown = shownNow, this.notes = preview.notes(), this.giveShownValues();
                 this.place();
                 if (drew) ++this.drawn;
                 return drew;

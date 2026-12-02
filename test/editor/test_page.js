@@ -15,7 +15,8 @@
  * opened at once, a description saved into its file, a CMakeLists.txt refused; a project of no page, its first page
  * made by New page, on the disk with its line in main/CMakeLists.txt; a font added by its form and made by the project's
  * DGX, the one given third, at once; an appearance made of it; a number of points or percent by its switch, chosen
- * before the number is typed, a pair given one number; a look of null given a new name; the size of a font of a percent
+ * before the number is typed, a pair given one number; a value of the names given for the panel alone, a level bar
+ * filled by it and no page written; a look of null given a new name; the size of a font of a percent
  * of the screen, counted anew for another. No error may reach the console.
  *
  * Chrome is CHROME, else google-chrome, chromium or chromium-browser on the PATH. With none, the test fails, saying so,
@@ -679,6 +680,41 @@ const { chrome, devtools } = require('./chrome');
         const looks = await evaluate(`JSON.stringify([...${row('look')}.querySelectorAll('select > option')].map((one) => one.textContent.trim()))`);
         check(looks.startsWith('["— by default: Button","Button","Button with a picture","none: not drawn"'),
               'a button\'s looks: its default, those of a button by name, none, the others apart: ' + looks);
+        /* a value for the panel alone: a level bar of a value of the names, empty at 0; 42 typed under its value fills
+           its left part and writes nothing into the page; emptied, 0 again */
+        const buttonPath = await evaluate(`JSON.stringify(${store}.selection)`);
+        await evaluate(`(${store}.select([]), ${store}.addChild('own'), ${store}.setKey('look', 'level'), ${store}.setKey('value', 'progress'),
+                         ${store}.setKey('max', 100), ${store}.setPair('want', '100', '8'))`);
+        await until(`!!${row('value')}?.querySelector('.shown-value input') && !!${store}.box`, 'a level bar of a value of the names: the field of its value on the panel');
+        const barAt = await evaluate(`(() => { const box = ${store}.box; const y = Math.round(box.y + box.h / 2);
+                                              return [[Math.round(box.x + box.w * 0.2), y], [Math.round(box.x + box.w * 0.8), y]]; })()`);
+        const barPixels = async () => JSON.stringify([await pixelAt(...barAt[0]), await pixelAt(...barAt[1])]);
+        const pageBefore = await evaluate(`${store}.files[${store}.current].text`);
+        await sleep(200);
+        const barEmpty = await barPixels();
+        const typeShown = (text) => evaluate(`(() => { const input = ${row('value')}.querySelector('.shown-value input');
+                                                      input.value = '${text}', input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+        await typeShown('42');
+        let filled = barEmpty;
+        for (let k = 0; k < 40 && filled === barEmpty; ++k) await sleep(50), filled = await barPixels();
+        const [left, right] = JSON.parse(filled);
+        check(filled !== barEmpty && JSON.stringify(left) !== JSON.stringify(right) && JSON.stringify(right) === JSON.stringify(JSON.parse(barEmpty)[1]),
+              '42 on the panel: the left part filled, the right as it was: ' + barEmpty + ' then ' + filled);
+        check((await evaluate(`${store}.files[${store}.current].text`)) === pageBefore, 'the value for the panel written into no page');
+        await evaluate(`${store}.setKey('max', 200)`); /* the page given again: the value given with it, 21 of 200 */
+        let halved = filled;
+        for (let k = 0; k < 40 && JSON.parse(halved)[0].join() !== left.join(); ++k) await sleep(50), halved = await barPixels();
+        await sleep(200), halved = await barPixels();
+        check(JSON.parse(halved)[0].join() === left.join() && halved === filled, 'the page given again keeps it: 21 of 200 still fills the left part: ' + halved);
+        await evaluate(`${store}.setKey('max', 100)`);
+        await typeShown('4.5');
+        check(await evaluate(`${row('value')}.querySelector('.shown-value input').classList.contains('wrong') && ${store}.shownValues.progress === 42`),
+              'a value that is no whole number: marked, the last kept');
+        await typeShown('');
+        let again = filled;
+        for (let k = 0; k < 40 && again !== barEmpty; ++k) await sleep(50), again = await barPixels();
+        check(again === barEmpty && !(await evaluate(`'progress' in ${store}.shownValues`)), 'emptied: 0 again, the bar empty');
+        await evaluate(`${store}.select(${buttonPath})`);
         await evaluate(`${store}.addChild('own')`);
         await until(`${store}.fields.find((one) => one.key === 'look')?.value === null && ${row('look')}?.querySelector('select').value === '\\u0000null'`,
                     'a widget of the program\'s own added, its look null');
