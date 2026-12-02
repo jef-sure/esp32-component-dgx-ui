@@ -114,7 +114,32 @@ const dgxUiBuilderMount = (() => {
 
     // ---- the pages of the project and the widgets of the one open ----
 
+    // the size of a font: pixels, or a percent of the screen's width or height, the pixels it is there beside it; a change
+    // of the unit keeps the size
+    const FontSize = {
+        props: { modelValue: { type: Object, required: true } },
+        emits: ['update:modelValue'],
+        setup(props, { emit }) {
+            const words = useWords(), store = words.store;
+            const plan = computed(() => store.sizePlan(props.modelValue));
+            const typed = (value) => emit('update:modelValue', { ...props.modelValue, value });
+            const choose = (unit) => {
+                const { size } = plan.value;
+                emit('update:modelValue', { unit, value: unit === 'px' ? size : Math.round((size / store.screen[unit]) * 10000) / 100 });
+            };
+            return { ...words, plan, typed, choose };
+        },
+        template: `
+            <label class="font-size">{{ t('Size') }} <input type="number" :value="modelValue.value" @input="typed($event.target.value)" min="0" step="any">
+                <select :value="modelValue.unit" @change="choose($event.target.value)" :aria-label="t('Size')">
+                    <option value="px">{{ t('pixels') }}</option><option value="width">{{ t('% of the width') }}</option>
+                    <option value="height">{{ t('% of the height') }}</option></select></label>
+            <p v-if="plan.percent && !plan.wrong" class="note size-said">{{ t('{0} px on this screen, {1}x{2}', plan.size, store.screen.width, store.screen.height) }}</p>
+        `,
+    };
+
     const TreePane = {
+        components: { FontSize },
         setup() {
             const words = useWords(), store = words.store;
             const kind = ref('label');
@@ -141,9 +166,28 @@ const dgxUiBuilderMount = (() => {
             const make = async () => {
                 if (!plan.value.wrong && (await store.newPage(pageName.value.trim(), folder.value))) adding.value = false;
             };
-            // Add a font: its name, its face found by a filter of the computer's, its size in pixels, its edges, letters besides
-            const fontAdding = ref(false), font = ref({ name: 'body', postscript: '', size: 16, bits: 4, letters: '0123456789' }), faceFilter = ref('');
-            const fontPlan = computed(() => store.newFontPlan({ ...font.value, size: +font.value.size, bits: +font.value.bits, folder: folder.value }));
+            // Add a font: its name, its face found by a filter of the computer's, its size in pixels or of a percent of the
+            // screen, its edges, letters besides
+            const fontAdding = ref(false), faceFilter = ref('');
+            const font = ref({ name: 'body', postscript: '', size: { value: 16, unit: 'px' }, bits: 4, letters: '0123456789' });
+            const newFont = computed(() => {
+                const { size, percent } = store.sizePlan(font.value.size);
+                return { ...font.value, size, percent, bits: +font.value.bits, folder: folder.value };
+            });
+            const fontPlan = computed(() => store.newFontPlan(newFont.value));
+            // the size of a need changed: the one open, its size as typed
+            const sizing = ref(null), sizeTyped = ref({ value: 16, unit: 'px' });
+            const sizePlan = computed(() => store.sizePlan(sizeTyped.value));
+            const startSizing = (need) => {
+                sizing.value = need.name;
+                sizeTyped.value = need.percent ? { value: need.percent.value, unit: need.percent.of } : { value: need.size, unit: 'px' };
+            };
+            const applySize = async (need) => {
+                if (!sizePlan.value.wrong && (await store.setFontSize(need, sizePlan.value))) sizing.value = null;
+            };
+            const sizeSaid = (need) => (need.percent.of === 'width' ? t('{0}% of the width', need.percent.value) : t('{0}% of the height', need.percent.value));
+            const stale = computed(() => store.project.fontNeeds.filter((need) => store.sizeHere(need) !== null));
+            const { t } = words;
             const shownFaces = computed(() => {
                 const words = faceFilter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
                 return (store.faces ?? []).filter((one) => words.every((word) => `${one.family} ${one.style} ${one.postscript}`.toLowerCase().includes(word)))
@@ -158,8 +202,7 @@ const dgxUiBuilderMount = (() => {
                 if (!font.value.postscript) font.value.postscript = (store.faces ?? []).find((one) => one.postscript === 'DejaVuSans')?.postscript ?? '';
             };
             const makeFont = async () => {
-                const one = { ...font.value, size: +font.value.size, bits: +font.value.bits, folder: folder.value };
-                if (!fontPlan.value.wrong && (await store.addFont(one))) fontAdding.value = false;
+                if (!fontPlan.value.wrong && (await store.addFont(newFont.value))) fontAdding.value = false;
             };
             const fontState = (need) => store.fontsNow[need.name] ?? { state: need.made === 'now' ? 'making' : 'build', said: '' };
             // a style asked for a font: the form opened and shown
@@ -171,7 +214,8 @@ const dgxUiBuilderMount = (() => {
                 document.querySelector('.dgx-ui-builder .new-font input')?.focus();
             });
             return { ...words, kind, label, onKey, isSelected, isRefused, adding, pageName, pageFolder, folders, plan, startAdding, make,
-                     fontAdding, font, faceFilter, fontPlan, shownFaces, startFont, makeFont, fontState };
+                     fontAdding, font, faceFilter, fontPlan, shownFaces, startFont, makeFont, fontState, sizing, sizeTyped, sizePlan, startSizing,
+                     applySize, sizeSaid, stale };
         },
         template: `
             <nav class="pane tree">
@@ -199,11 +243,22 @@ const dgxUiBuilderMount = (() => {
                     <p v-if="!store.project.fontNeeds.length" class="note">{{ t(LONG_TEXTS.noFontsYet) }}</p>
                     <div v-for="need in store.project.fontNeeds" :key="need.name" class="font-need" :title="t('made by {0}', need.from)">
                         <span class="font-name">{{ need.name }}</span>
-                        <span class="note">{{ need.postscript ?? need.dgx ?? '' }}{{ need.size ? ' ' + need.size + (need.unit ?? '') : '' }}{{ need.bits > 1 ? ', ' + need.bits + ' ' + t('bits') : '' }}</span>
+                        <span class="note">{{ need.postscript ?? need.dgx ?? '' }}{{ need.size ? ' ' + need.size + (need.unit ?? '') : '' }}{{ need.percent ? ' (' + sizeSaid(need) + ')' : '' }}{{ need.bits > 1 ? ', ' + need.bits + ' ' + t('bits') : '' }}</span>
                         <span :class="fontState(need).state === 'refused' ? 'wrong' : 'note'">{{ fontState(need).state === 'made' ? t('on the panel')
                             : fontState(need).state === 'making' ? t('being made…') : fontState(need).state === 'build' ? t('made by a build') : t('not made') }}</span>
+                        <button v-if="store.canSizeFont && need.made === 'now' && sizing !== need.name" class="size-button" @click="startSizing(need)">{{ t('Size…') }}</button>
                         <div v-if="fontState(need).said" class="wrong said-font">{{ fontState(need).said }}</div>
+                        <div v-if="store.sizeHere(need) !== null && sizing !== need.name" class="wrong said-font size-here">
+                            {{ t('{0} px on this screen, {1}x{2}', store.sizeHere(need), store.screen.width, store.screen.height) }}
+                            <button v-if="store.canSizeFont" @click="store.setFontSize(need, { size: store.sizeHere(need), percent: need.percent })">{{ t('Recount') }}</button></div>
+                        <div v-if="sizing === need.name" class="new-page new-font sizing">
+                            <font-size v-model="sizeTyped"></font-size>
+                            <p v-if="sizePlan.wrong" class="wrong">{{ t(sizePlan.wrong[0], ...sizePlan.wrong.slice(1)) }}</p>
+                            <button @click="applySize(need)" :disabled="!!sizePlan.wrong">{{ t('Apply') }}</button>
+                            <button @click="sizing = null">{{ t('Cancel') }}</button>
+                        </div>
                     </div>
+                    <button v-if="store.canSizeFont && stale.length > 1" class="new-page-button recount" @click="store.recountFonts()">{{ t('Recount all for {0}x{1}', store.screen.width, store.screen.height) }}</button>
                     <p v-if="store.project.fontNeeds.some((need) => fontState(need).state === 'build')" class="note">{{ t(LONG_TEXTS.fontsByBuild) }}</p>
                     <p v-if="store.project.fontNeeds.length" class="note">{{ t(LONG_TEXTS.styleFonts) }}</p>
                     <div v-if="fontAdding" class="new-page new-font">
@@ -212,7 +267,7 @@ const dgxUiBuilderMount = (() => {
                         <select v-model="font.postscript" size="6" :aria-label="t('Face')">
                             <option v-for="one in shownFaces" :key="one.postscript" :value="one.postscript">{{ one.family }} · {{ one.style }}</option></select>
                         <p v-if="store.faces && !store.faces.length" class="note">{{ t('the faces of this computer are not known') }}</p>
-                        <label>{{ t('Size, px') }} <input type="number" v-model="font.size" min="4" max="256"></label>
+                        <font-size v-model="font.size"></font-size>
                         <label>{{ t('Edges') }} <select v-model="font.bits">
                             <option :value="4">{{ t('soft, 4 bits') }}</option><option :value="2">{{ t('soft, 2 bits') }}</option>
                             <option :value="1">{{ t('sharp, 1 bit') }}</option></select></label>

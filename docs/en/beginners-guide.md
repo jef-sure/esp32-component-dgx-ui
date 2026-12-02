@@ -163,12 +163,12 @@ line `dgx_ui_tree(home.json)` in `main/CMakeLists.txt`.
 
 - the name `timer`;
 - in "Face" type `Condensed` and choose "DejaVu Sans · Condensed Bold";
-- the size 100;
+- the size 31.25 and its unit "% of the width": on a display of 320 x 480 it is 100 pixels, and the builder says so;
 - "Letters besides" holds the digits already: they are what the program will write. Leave them.
 
 Press "Add the font" under the form.
 
-![The form of a font: the name timer, the face, the size 100, the edges, the letters besides](../images/beginners-en-font.png)
+![The form of a font: the name timer, the face, the size in percent of the width, the edges, the letters besides](../images/beginners-en-font.png)
 
 **The appearance.** At the right, under the note that the page has no appearance, type the name `main_time` and press
 "Make an appearance". The builder writes `main/main_time.json` with colours and with a style `text`, which writes in the
@@ -181,7 +181,7 @@ idf_component_register(SRCS "main.c")
 dgx_ui_appearance(main_time.json)
 dgx_ui_tree(home.json APPEARANCE main_time.json)
 dgx_ui_texts(timer_texts timer)
-dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")
+dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")  # size: 31.25% of the width
 dgx_fonts_files()
 ```
 
@@ -192,6 +192,10 @@ Nothing is to be edited in it. The characters of the font come from two places:
   which the page does not have.
 
 A character the program writes that is in neither, as in `--:--`, leaves a gap in its place: add it to `LETTERS`.
+
+The size in the line is always in pixels; the percent it was counted of, the builder keeps in the comment at the end of
+the line. When you change the board later, the pixels its display needs appear under the font, with a button "Recount".
+"Size…" changes the size at any time.
 
 ### With an agent
 
@@ -708,7 +712,7 @@ dgx_image_need(wifi_connecting GIF art/connecting.gif MASK BITS 4)
 dgx_ui_appearance(main_time.json)
 dgx_ui_tree(home.json APPEARANCE main_time.json HEADERS home_names.h)
 dgx_ui_texts(timer_texts timer)
-dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")
+dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")  # size: 31.25% of the width
 dgx_fonts_files()
 ```
 
@@ -909,6 +913,7 @@ If the board knows no network, the same tap opens the setup of Wi-Fi from a phon
 | `'wifi_sign' undeclared` or `'timer' undeclared` | no `home_names.h`, or no `HEADERS home_names.h` in `dgx_ui_tree()` |
 | `undefined reference to 'wifi_event'` | `wifi_sign.c` is not in `SRCS` |
 | `look wifi_sign: the program's own, a frame with its name` | no error: the builder cannot draw a look of the program |
+| on another board the time is small or does not fit | the font was counted for the previous display: press "Recount" under the font in the builder |
 | the digits are not in the middle, the program is large | the line of the font has `TEXTS home.json`, as older builders wrote it: replace it with `TEXTS ${timer_texts}` and add `dgx_ui_texts()` (step 6) |
 | `app partition is too small` | no `sdkconfig.defaults` of step 10. On ESP-IDF 5, also delete `sdkconfig.<board>` after making it |
 | the flash does not connect to the port | a monitor or an agent holds the port: close the monitor, stop the reading of the log |

@@ -92,6 +92,10 @@ try:
     check(names == [], "the letters before, after: from the pool, made of all")
     names, _, _ = made_of(size=20)
     check(names == ["body"] and len(list((work / "cache" / "dgx-ui" / "fonts").glob("*.pool"))) == 2, "another size: made, a file of its own")
+    sizes = [(made_of(size=px)[0], made_of(size=px, letters="Hxyz")[0]) for px in (128, 129)]
+    check(sizes == [(["body"], []), (["body"], ["body"])], f"a font of 128 pixels made with the stock, one of 129 of its letters alone: {sizes}")
+    names, large, said = made_of(size=1000, letters="0")
+    check(names == ["body"] and large[:4] == b"DGXF", f"a font of 1000 pixels: {said}")
     made, said = serve.make_fonts(root, {"fonts": [body, dict(body, name="title", size=24)]})
     check(made and made["made"] == ["title"] and set(made["files"]) == {"dgx_font_body", "dgx_font_title"}, f"two asked, one made: {made and made['made']}")
     # the measures of a font of the stock as those of the font the build makes of the letters alone, by the same maker
@@ -131,7 +135,7 @@ try:
     made, said = serve.make_fonts(root, {"fonts": [dict(body, postscript="NoSuchFaceAtAll")]})
     check(made is None and "NoSuchFaceAtAll" in said, f"a face the computer has not: the maker's words: {said}")
     for asked, words in (({"fonts": []}, "1 to 32"), ({"fonts": [dict(body, name="1x")]}, "a name of C"),
-                         ({"fonts": [dict(body, size=300)]}, "4 to 256 pixels"), ({"fonts": [dict(body, bits=3)]}, "1, 2 or 4 bits"),
+                         ({"fonts": [dict(body, size=1001)]}, "4 to 1000 pixels"), ({"fonts": [dict(body, bits=3)]}, "1, 2 or 4 bits"),
                          ({"fonts": [dict(body, letters="a\nb")]}, "no control character"), ({"fonts": [dict(body, postscript="a b")]}, "PostScript"),
                          ({"fonts": [body, dict(body, name="BODY")]}, "twice")):
         made, said = serve.make_fonts(root, asked)
@@ -170,6 +174,48 @@ try:
         made, said = serve.new_font(root, asked)
         check(made is None and words in said, f"a need refused with \"{words}\": {said}")
     check(lists.read_text() == written, "nothing written of a need refused")
+
+    # the size of a need: its number and what the comment at its line's end says of it, every other byte kept
+    for before_size, percent, after_size in (
+            ("dgx_font_need(f SIZE 10px TEXTS a.txt)\n", None, "dgx_font_need(f SIZE 24px TEXTS a.txt)\n"),
+            ("dgx_font_need(f SIZE 10px)", {"of": "width", "value": 7.5}, "dgx_font_need(f SIZE 24px)  # size: 7.5% of the width"),
+            ("dgx_font_need(f SIZE 10px)\r\nx()\r\n", {"of": "height", "value": 10}, "dgx_font_need(f SIZE 24px)  # size: 10% of the height\r\nx()\r\n"),
+            ("dgx_font_need(f SIZE 10px)  # size: 3% of the width\n", {"of": "height", "value": 0.25}, "dgx_font_need(f SIZE 24px)  # size: 0.25% of the height\n"),
+            ("dgx_font_need(f SIZE 10px)  # size: 3% of the width\n", None, "dgx_font_need(f SIZE 24px)\n"),
+            ("dgx_font_need(f SIZE 10px) # the clock\n", {"of": "width", "value": 5}, "dgx_font_need(f SIZE 24px) # the clock; size: 5% of the width\n"),
+            ("dgx_font_need(f SIZE 10px) # the clock; size: 5% of the width\n", None, "dgx_font_need(f SIZE 24px) # the clock\n"),
+            ("# dgx_font_need(f SIZE 9px)\ndgx_font_need(g SIZE 9px)\ndgx_font_need(f\n    LETTERS \"SIZE 8px)\" # why\n    SIZE 10px)\n", None,
+             "# dgx_font_need(f SIZE 9px)\ndgx_font_need(g SIZE 9px)\ndgx_font_need(f\n    LETTERS \"SIZE 8px)\" # why\n    SIZE 24px)\n"),
+            ("dgx_font_need(f LETTERS SIZE SIZE 10px)\n", None, "dgx_font_need(f LETTERS SIZE SIZE 24px)\n"),
+            ("dgx_font_need(f SIZE 10px LETTERS SIZE 9px)\n", None, "dgx_font_need(f SIZE 24px LETTERS SIZE 9px)\n"),
+            ("dgx_font_need(f SIZE 10px) x()\n", None, "dgx_font_need(f SIZE 24px) x()\n")):
+        changed, said = serve.sized_need(before_size, "f", 24, percent)
+        check(changed == after_size, f"the size of a need: {changed!r} {said}")
+    for text, percent, words in (("dgx_font_need(f SIZE 10pt)", None, "no SIZE in pixels"), ("dgx_font_need(f SIZE 10)", None, "no SIZE in pixels"),
+                                 ("dgx_font_need(g SIZE 9px)", None, "0 needs"), ("dgx_font_need(f SIZE 9px)\ndgx_font_need(f SIZE 9px)", None, "2 needs"),
+                                 ("dgx_font_need(f SIZE 10px", None, "0 needs"), ("dgx_font_need(f SIZE 9px) x()", {"of": "width", "value": 5}, "goes on")):
+        changed, said = serve.sized_need(text, "f", 24, percent)
+        check(changed is None and words in said, f"the size refused with \"{words}\": {changed!r} {said}")
+    written = lists.read_text()
+    size = {"lists": "main/CMakeLists.txt", "name": "title", "size": 320, "percent": {"of": "width", "value": 31.25}}
+    made, said = serve.set_font_size(root, size)
+    check(made == {"size": 320} and lists.read_text() == written.replace("title SIZE 24px POSTSCRIPT DejaVuSans TEXTS home.json)",
+          "title SIZE 320px POSTSCRIPT DejaVuSans TEXTS home.json)  # size: 31.25% of the width"), f"a size set in the project: {said} {lists.read_text()}")
+    written = lists.read_text()
+    for change, words in (({"lists": "CMakeLists.txt"}, "of a component"), ({"lists": "../main/CMakeLists.txt"}, "folder"), ({"lists": "main/home.json"}, "of a component"),
+                          ({"lists": None}, "of a component"), ({"name": "t)"}, "name of C"), ({"name": "none"}, "0 needs"), ({"size": 3}, "pixels"), ({"size": True}, "pixels"),
+                          ({"size": 10.5}, "pixels"), ({"percent": {"of": "depth", "value": 5}}, "width or of the height"), ({"percent": 5}, "width or of the height"),
+                          ({"percent": {"of": "width", "value": 0}}, "0.01 to 100"), ({"percent": {"of": "width", "value": 101}}, "0.01 to 100"),
+                          ({"percent": {"of": "width", "value": "5"}}, "0.01 to 100")):
+        made, said = serve.set_font_size(root, dict(size, **change))
+        check(made is None and words in said, f"a size refused with \"{words}\": {made} {said}")
+    check(serve.set_font_size(root, [])[0] is None and lists.read_text() == written, "nothing written of a size refused")
+    made, said = serve.new_font(root, dict(body, name="part", folder="main", pages=True, size=100, percent={"of": "height", "value": 20.5}))
+    check(made and lists.read_text().endswith("TEXTS ${part_texts} LETTERS \"" + body["letters"] + "\")  # size: 20.5% of the height\n"),
+          f"a font added of a percent: {said} {lists.read_text()[-200:]}")
+    made, said = serve.new_font(root, dict(body, name="part2", folder="main", size=100, percent={"of": "height", "value": 200}))
+    check(made is None and "0.01 to 100" in said, f"a font added of a percent past 100: refused: {said}")
+    lists.write_text(written)
 
     # an appearance for a page
     look = '{"dgx-ui": 1, "name": "look", "colors": {"paper": "#000000", "ink": "#ffffff", "fill": "#111111", "border": "#222222"}}\n'

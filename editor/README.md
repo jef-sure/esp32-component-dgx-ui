@@ -60,9 +60,9 @@ style `<name>_style`, which the program defines ([project_include.cmake](../docs
 
 "Fonts", under the pages, lists the fonts the project's CMakeLists need by `dgx_font_need()` of DGX, and how each
 stands: on the panel, being made, made by a build, or not made with the words of why. "Add a font" asks a name of
-C, a face of this computer found by a filter of its family and style, a size in pixels, the edges (soft of 4 or 2
-bits, or sharp of 1) and letters besides, those the program writes at run time. The builder puts at the end of the
-component's `CMakeLists.txt`
+C, a face of this computer found by a filter of its family and style, [a size](#the-size-of-a-font), the edges (soft
+of 4 or 2 bits, or sharp of 1) and letters besides, those the program writes at run time. The builder puts at the end of
+the component's `CMakeLists.txt`
 
 ```cmake
 dgx_ui_texts(body_texts body)
@@ -95,6 +95,26 @@ has a font, a style `text` of its first; with none, no style, and the texts keep
 when the call is the page's only one and stands on one line. The program then takes the appearance's colours
 ([dgx_ui_appearance.h](../docs/en/api.md#dgx_ui_appearanceh)).
 
+### The size of a font
+
+A size is typed in pixels, 4 to 1000, or in percent of the width or of the height of the screen shown, and the form says
+the pixels that is. The `CMakeLists.txt` has pixels always, as DGX takes them; the percent a size was counted of is said
+in a comment at the end of the font's line, which DGX does not read and the builder does:
+
+```cmake
+dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSans TEXTS ${timer_texts} LETTERS "0123456789")  # size: 31.25% of the width
+```
+
+"Size…" beside a font that the builder makes changes its size, from pixels to a percent and back. With another screen
+chosen, or another board's preset, a font of a percent whose pixels there are others says so, and "Recount" writes them;
+"Recount all" does it for every such font. A screen chosen writes nothing by itself: the panel draws the fonts of the
+sizes the `CMakeLists.txt` has, those of the build. A project built for several boards has one size in its line, of the
+board it was last counted for. The percent is of the font's size, not of a text's width: "00:00" in DejaVu Sans
+Condensed Bold is 2.87 times as wide as its size, so 31.25% of the width makes it 90% of the display.
+
+A size of one need of its name, in pixels, in the `CMakeLists.txt` of a component, is changed; any other, in points or
+millimetres, in another file or with code after it on its line, by hand.
+
 ## From a terminal
 
 A server of the component, run in the project's folder, serves the builder and reads and writes the project for it:
@@ -123,8 +143,9 @@ takes a free one and says so, and there the zoom and the language the browser ke
   pictures' needs or below it, never over a PNG no need names
   ([A picture from a PNG file](#a-picture-from-a-png-file)); [a new page](#a-new-page), where no file is, with its
   line at the end of its component's `CMakeLists.txt`; a [font's](#fonts) need and `dgx_fonts_files()` at the end of
-  it; an appearance for a page, where no file is, its call before the page's line and `APPEARANCE` in that call: the
-  only changes of a CMakeLists it makes. Never a file or folder whose name begins with a dot, nor, but for those
+  it; an appearance for a page, where no file is, its call before the page's line and `APPEARANCE` in that call; the
+  [size](#the-size-of-a-font) in a font's need, and the comment that says its percent: the only changes of a CMakeLists
+  it makes. Never a file or folder whose name begins with a dot, nor, but for those
   lines, `CMakeLists.txt`, `CMakeCache.txt`, `CMake*.json`, `requirements.txt`, `sdkconfig*` or `dependencies.lock`, in any case of letters;
   nothing under `build/`, `managed_components/` or another folder of a build; nothing outside the project, links
   followed. A file it refuses is not saved, and the builder says why.

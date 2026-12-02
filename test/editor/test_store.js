@@ -926,6 +926,64 @@ const boxOf = (store, widgetPath) => {
         check(asked.length === 2 && same(asked[1].map((one) => [one.name, one.letters]), [['big', '012:ab']]), 'a style given a font: that font made again, no other: ' + JSON.stringify(asked[1]));
     }
 
+    /* ---- the size of a font: the builder's change of a CMakeLists held to the server's on texts made at random; a percent read
+       of the comment, counted for the screen, shown when the screen gives another number, counted anew, changed to pixels ---- */
+    {
+        const { run } = await storeOf({});
+        let seed = 77;
+        const random = (n) => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0, (seed >>> 16) % n);
+        const any = (list) => list[random(list.length)];
+        const cases = Array.from({ length: 1500 }, () => [
+            Array.from({ length: 1 + random(4) }, () => any(['', '# ', '  ']) + 'dgx_font_need(' + any(['f', 'f', 'g', '"f"', 'f\n  ']) + ' ' +
+                Array.from({ length: random(4) }, () => any(['SIZE 10px', 'SIZE 12pt', 'SIZE 9', 'LETTERS "a)b"', 'LETTERS "\\\\"', 'LETTERS SIZE', 'BITS 4', 'TEXTS a.txt b.po',
+                                                            'TEXTS \${t}', 'POSTSCRIPT SIZE', '# note )\n', '(', 'SIZE 10.5px'])).join(any([' ', '\n  ', '\t'])) +
+                any([')', ')', ')', '']) + any(['', '  ', ' x()', '  # a comment', '  # size: 5% of the width', ' # мой; size: 5.25% of the height; more', ' #size: 1% of the width', '#'])
+            ).join(any(['\n', '\r\n'])) + any(['', '\n']), 'f', 4 + random(900), any([null, { of: 'width', value: 31.25 }, { of: 'height', value: 7 }, { of: 'width', value: 0.5 }])]);
+        const script = 'import json, sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import dgx_ui_serve as s\n' +
+                       'print(json.dumps([s.sized_need(*one)[0] for one in json.load(sys.stdin)]))';
+        const theirs = JSON.parse(require('child_process').execFileSync('python3', ['-c', script, path.join(ROOT, 'tools')], { input: JSON.stringify(cases), encoding: 'utf8' }));
+        const mine = JSON.parse(run(`JSON.stringify(${JSON.stringify(cases)}.map((one) => dgxUiBuilderStore.sizedNeed(...one).text ?? null))`));
+        const other = cases.findIndex((one, k) => mine[k] !== theirs[k]), taken = mine.filter((one) => one !== null).length;
+        check(other < 0 && taken > 60, `the size of a need changed as the server does it: ${taken} of ${cases.length} taken; ` + (other < 0 ? '' : JSON.stringify([cases[other], mine[other], theirs[other]])));
+
+        const font = fs.readFileSync(path.join(fontDirectory, 'DejaVuSansBook32.dgxf')).toString('base64');
+        const asked = [], makeFonts = async (fonts) => (asked.push(fonts), { files: Object.fromEntries(fonts.map((one) => [`dgx_font_${one.name}`, font])) });
+        const lines = (big, small) => 'idf_component_register()\ndgx_ui_tree(home.json)\n' + big + '\n' + small + '\n';
+        const big = 'dgx_font_need(big SIZE 100px POSTSCRIPT DejaVuSans LETTERS "0")', small = 'dgx_font_need(small SIZE 20px POSTSCRIPT DejaVuSans LETTERS "1")';
+        const files = { 'main/CMakeLists.txt': bytes(lines(big + '  # size: 31.25% of the width', small + ' # notes; size: 5% of the height')),
+                        'main/home.json': bytes('{"dgx-ui": 1, "name": "home", "tree": {"kind": "box"}}\n') };
+        const { store } = await storeOf(files, 'project', true, { makeFonts });
+        const listed = () => new TextDecoder().decode(files['main/CMakeLists.txt']);
+        const need = (name) => store.project.fontNeeds.find((one) => one.name === name);
+        store.setScreen({ width: 320, height: 480, depth: 16, unit: 1 });
+        check(same(need('big').percent, { of: 'width', value: 31.25 }) && same(need('small').percent, { of: 'height', value: 5 }) &&
+              store.sizeHere(need('big')) === null && store.sizeHere(need('small')) === 24 && store.canSizeFont, 'the percents read; 5% of 480 are 24, not 20');
+        store.setScreen({ width: 800, height: 1280, depth: 16, unit: 1 });
+        check(store.sizeHere(need('big')) === 250 && store.sizeHere(need('small')) === 64, 'another screen: other pixels');
+        check([[12.5, 100, 13], [12.4, 100, 12], [0.1, 480, 0]].every(([value, width, px]) => (store.setScreen({ width, height: 480, depth: 16, unit: 1 }),
+              store.pixelsOf({ of: 'width', value }) === px)), 'to the nearest pixel, halves up');
+        store.setScreen({ width: 800, height: 1280, depth: 16, unit: 1 });
+        const before = asked.length;
+        check(listed() === lines(big + '  # size: 31.25% of the width', small + ' # notes; size: 5% of the height'), 'a screen looked at: nothing written');
+        check(await store.recountFonts() && listed() === lines(big.replace('100px', '250px') + '  # size: 31.25% of the width', small.replace('20px', '64px') + ' # notes; size: 5% of the height') &&
+              store.sizeHere(need('big')) === null && asked.length > before && asked.flat().some((one) => one.name === 'big' && one.size === 250), 'counted anew, the fonts made: ' + listed());
+        check(await store.setFontSize(need('small'), store.sizePlan({ value: '30', unit: 'px' })) && listed().endsWith(small.replace('20px', '30px') + ' # notes\n') &&
+              need('small').percent === null && store.sizeHere(need('small')) === null, 'a size of pixels: the percent gone, the comment kept: ' + listed());
+        check(await store.setFontSize(need('small'), store.sizePlan({ value: '2.5', unit: 'height' })) && listed().endsWith(small.replace('20px', '32px') + ' # notes; size: 2.5% of the height\n') &&
+              need('small').size === 32, 'a percent of the height: ' + listed());
+        const kept = listed();
+        for (const typed of [{ value: '', unit: 'px' }, { value: 'x', unit: 'width' }, { value: 0, unit: 'width' }, { value: 101, unit: 'height' }, { value: 3, unit: 'px' }, { value: 1001, unit: 'px' },
+                             { value: 10.5, unit: 'px' }, { value: 0.1, unit: 'width' }])
+            check(store.sizePlan(typed).wrong !== null && !(await store.setFontSize(need('big'), store.sizePlan(typed))), 'a size refused: ' + JSON.stringify(typed));
+        check(listed() === kept, 'nothing written of a size refused');
+        const one = { name: 'part', postscript: 'DejaVuSans', bits: 4, letters: '0', folder: 'main', ...store.sizePlan({ value: 10, unit: 'width' }) };
+        check(store.newFontPlan(one).call.endsWith('SIZE 80px BITS 4 POSTSCRIPT DejaVuSans TEXTS \${part_texts} LETTERS "0")  # size: 10% of the width'), store.newFontPlan(one).call);
+        check(await store.addFont(one) && listed().includes('LETTERS "0")  # size: 10% of the width\ndgx_fonts_files()\n') && same(need('part').percent, { of: 'width', value: 10 }) &&
+              need('part').size === 80 && need('part').made === 'now', 'a font added of a percent: ' + listed());
+        const { store: again } = await storeOf(files, 'project', true, { makeFonts });
+        check(same(again.project.fontNeeds.map((each) => [each.name, each.size, each.percent]), store.project.fontNeeds.map((each) => [each.name, each.size, each.percent])), 'read again the same');
+    }
+
     /* ---- fonts: the needs read; a font added by the files, made at once by the host and given to the panel, made again only
        when its letters change; an appearance made for the page, its style of the font; a host that makes none ---- */
     {

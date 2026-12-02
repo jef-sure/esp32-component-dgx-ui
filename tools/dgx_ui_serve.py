@@ -655,7 +655,7 @@ FONT_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,39}")
 POSTSCRIPT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,62}")
 LETTERS_OUT = re.compile(r'["\\$;\x00-\x1f\x7f]')
 FONT_BITS = (1, 2, 4)
-FONT_PX = (4, 256)
+FONT_PX = (4, 1000)
 MOST_FACES = 5000
 FONTS_S = 90  # font2c built and run: some seconds; the first time the faces are found, more
 NEED_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_font_need[ \t]*\(", re.IGNORECASE)
@@ -820,6 +820,7 @@ def pool_write(path, letters, font):
 # those the face has. The build makes the font of the letters asked alone
 STOCK = set(range(0x20, 0x7F)) | {0xAB, 0xBB, 0xB0, 0xB1, 0xD7, 0xF7, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x201E, 0x2026,
                                   0x20AC, 0x2116}
+STOCK_PX = 128  # a larger font is made of its own letters alone: a letter of it weighs kilobytes
 STOCK_SCRIPTS = (((0x400, 0x4FF), set(range(0x410, 0x450)) | {0x401, 0x451}),  # Cyrillic: the Russian alphabet
                  ((0xC0, 0x24F), set(range(0xC0, 0x180))),  # Latin with marks: Latin-1 and Extended-A
                  ((0x370, 0x3FF), set(range(0x391, 0x3AA)) | set(range(0x3B1, 0x3CA))))  # Greek
@@ -950,7 +951,8 @@ def make_fonts(root, asked):
                 files[f"dgx_font_{one['name']}"] = base64.b64encode(font_of_letters(font, asked_letters)).decode()
                 os.utime(path)  # the last used, kept the longest
             else:
-                wanted.append((one, path, asked_letters | (pooled or set()) | stock_of(asked_letters, one["postscript"])))
+                stock = stock_of(asked_letters, one["postscript"]) if one["size"] <= STOCK_PX else set()
+                wanted.append((one, path, asked_letters | (pooled or set()) | stock))
         if not wanted:
             return {"files": files, "said": "", "made": []}, None
         with tempfile.TemporaryDirectory(prefix="dgx-ui-fonts-") as folder:
@@ -980,6 +982,94 @@ def make_fonts(root, asked):
                 except OSError:
                     pass  # a pool that cannot be written: the font is given all the same, made again next time
     return {"files": files, "said": printed, "made": [one["name"] for one, _, _ in wanted]}, None
+
+
+# the percent of the screen a size in pixels was counted of, said in a comment at the end of the need's line
+SIZE_NOTE = re.compile(r"size: ([0-9]+(?:\.[0-9]+)?)% of the (width|height)\b")
+NEED_WORD = re.compile(r'\s+|"(?:[^"\\]|\\.)*"|[^\s"()]+|(.)', re.DOTALL)
+ONE_VALUE = ("LETTERS", "EXCEPT", "BITS", "FAMILY", "POSTSCRIPT", "SOURCE", "DGX", "FILE", "PATCH")  # the next word its value
+
+
+def percent_problem(percent):
+    """What is wrong with a percent a size is counted of, or None: None, or {"of": "width" or "height", "value"}."""
+    if percent is None:
+        return None
+    value = percent.get("value") if isinstance(percent, dict) else None
+    if not isinstance(percent, dict) or percent.get("of") not in ("width", "height"):
+        return "a percent of the width or of the height"
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0.01 <= value <= 100:
+        return "a size of the screen is 0.01 to 100 percent"
+    return None
+
+
+def size_note(percent):
+    """The comment's words of a percent, of two decimals at most."""
+    value = f"{percent['value']:.2f}".rstrip("0").rstrip(".")
+    return f"size: {value}% of the {percent['of']}"
+
+
+def sized_need(listed, name, size, percent):
+    """A CMakeLists' text, the size of a font's need in it changed: (the text, None), or (None, what is wrong). Every other
+    character kept, the comment at the end of the need's line but for what it says of the size."""
+    clean, found = without_comments(listed), []
+    for call in NEED_CALL.finditer(clean):
+        words, close, at = [], None, call.end()
+        while at < len(clean):
+            word = NEED_WORD.match(clean, at)
+            if word.group(1) is not None:
+                close = at if word.group(1) == ")" else None
+                break
+            if word.group().strip():
+                words.append((word.group(), at))
+            at = word.end()
+        if close is not None and words and words[0][0] == name:
+            found.append((words, close))
+    if len(found) != 1:
+        return None, f"{len(found)} needs of the font {name}: its size is changed by hand"
+    words, close = found[0]
+    sized, k = None, 1
+    while k + 1 < len(words):
+        if words[k][0] == "SIZE":
+            sized = words[k + 1]
+        k += 2 if words[k][0] == "SIZE" or words[k][0] in ONE_VALUE else 1
+    if sized is None or not re.fullmatch(r"[0-9]+(\.[0-9]+)?px", sized[0]):
+        return None, f"the need of the font {name} has no SIZE in pixels: its size is changed by hand"
+    end = close + 1 + len(re.match(r"[^\r\n]*", listed[close + 1:]).group())
+    rest = listed[close + 1:end]
+    if clean[close + 1:end].strip():
+        if percent:
+            return None, f"after the need of the font {name} its line goes on: the size is changed by hand"
+    elif SIZE_NOTE.search(rest):
+        rest = (SIZE_NOTE.sub(lambda _: size_note(percent), rest, count=1) if percent
+                else re.sub(r"[ \t]*#[ \t]*$", "", re.sub("(; ?)?" + SIZE_NOTE.pattern, "", rest, count=1)))
+    elif percent:
+        rest = f"{rest.rstrip()}; {size_note(percent)}" if rest.strip() else f"  # {size_note(percent)}"
+    return listed[:sized[1]] + f"{size}px" + listed[sized[1] + len(sized[0]):close + 1] + rest + listed[end:], None
+
+
+def set_font_size(root, asked):
+    """The size of a font's need, as the builder asks it: {"lists", "name", "size", "percent"}, lists the CMakeLists of a
+    component, the percent of the screen's side the pixels were counted of, or null. ({"size"}, None), or (None, what is
+    wrong)."""
+    lists = asked.get("lists") if isinstance(asked, dict) else None
+    if not isinstance(lists, str) or not lists.endswith("/CMakeLists.txt"):
+        return None, "the CMakeLists of a component"
+    name, size, percent = asked.get("name"), asked.get("size"), asked.get("percent")
+    if not isinstance(name, str) or not FONT_NAME.fullmatch(name):
+        return None, "a font's name is a name of C of at most 40 characters"
+    if not isinstance(size, int) or isinstance(size, bool) or not FONT_PX[0] <= size <= FONT_PX[1]:
+        return None, f"a font's size is {FONT_PX[0]} to {FONT_PX[1]} pixels"
+    problem = percent_problem(percent)
+    if problem:
+        return None, problem
+    lists, listed, problem = component_lists(root, lists[:-len("/CMakeLists.txt")])
+    if problem:
+        return None, problem
+    after, problem = sized_need(listed, name, size, percent)
+    if problem:
+        return None, f"{lists}: {problem}"
+    write_file(root, lists, after.encode())
+    return {"size": size}, None
 
 
 def font_call(one, texts=()):
@@ -1014,6 +1104,9 @@ def new_font(root, asked):
         rel = posixpath.normpath(posixpath.join(folder, word)) if isinstance(word, str) and CALL_WORD.fullmatch(word) else None
         if not rel or rel.startswith("../") or problem_of(root, rel) or not os.path.isfile(os.path.join(root, rel)):
             return None, f"a text of a font is a file of the project the builder reads: {word}"
+    problem = percent_problem(asked.get("percent"))
+    if problem:
+        return None, problem
     if not letters and not texts and not pages:
         return None, "a font of no letters: name its texts or its letters"
     every = project_lists(root)
@@ -1023,7 +1116,7 @@ def new_font(root, asked):
         return None, f"a font {asked['name']} is needed already"
     variable = f"{asked['name']}_texts"
     call = font_call(asked, [*(["${" + variable + "}"] if pages else []), *texts])
-    needed = [f"dgx_ui_texts({variable} {asked['name']})"] * pages + [call]
+    needed = [f"dgx_ui_texts({variable} {asked['name']})"] * pages + [call + (f"  # {size_note(asked['percent'])}" if asked.get("percent") else "")]
     files = not any(FILES_CALL.search(text) for text in every.values())
     after = with_lines(listed, needed + (["dgx_fonts_files()"] if files else []))
     write_file(root, lists, after.encode())
@@ -1233,7 +1326,7 @@ class Calls:
         if not self.from_own_page(request):
             return self.answer(request, 403, {"error": "a write from another page"})
         if path not in ("/project/file", "/project/binary", "/project/image", "/project/page", "/project/fonts", "/project/font",
-                        "/project/appearance"):
+                        "/project/font-size", "/project/appearance"):
             return self.answer(request, 404)
         length = request.headers.get("Content-Length", "")
         if not length.isdigit():
@@ -1255,12 +1348,13 @@ class Calls:
             if problem:
                 return self.answer(request, 400, {"error": problem})
             return self.answer(request, 200, {"dgxi": base64.b64encode(made).decode(), "length": len(made)})
-        if path in ("/project/page", "/project/fonts", "/project/font", "/project/appearance"):
+        if path in ("/project/page", "/project/fonts", "/project/font", "/project/font-size", "/project/appearance"):
             try:
                 asked = json.loads(data)
             except ValueError:
                 return self.answer(request, 400, {"error": "not JSON"})
-            act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/appearance": new_appearance}[path]
+            act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/font-size": set_font_size,
+                   "/project/appearance": new_appearance}[path]
             try:
                 made, problem = act(root, asked)
             except OSError as error:

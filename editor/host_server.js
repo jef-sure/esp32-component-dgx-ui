@@ -67,10 +67,16 @@ async function dgxUiServerHost(token, prefix = '') {
             if (!response.ok) throw await refused(response);
             return response.json();
         },
-        // a font's need at the end of its component's CMakeLists, {folder, name, size, bits, postscript, texts, letters}:
+        // a font's need at the end of its component's CMakeLists, {folder, name, size, percent, bits, postscript, pages, letters}:
         // {from, call, files}
         async addFont(asked) {
             const response = await call('/project/font', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
+        // the size of a font's need in its CMakeLists, {lists, name, size, percent: {of, value} or null}
+        async sizeFont(asked) {
+            const response = await call('/project/font-size', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
             if (!response.ok) throw await refused(response);
             return response.json();
         },

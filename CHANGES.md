@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- The builder: the size of a font in pixels or in percent of the screen's width or height, the pixels in the CMakeLists
+  and the percent in a comment at its line's end; Recount for another screen; Size… for a font there already. Fonts of up
+  to 1000 pixels, 256 before.
+
 ## 0.1.14 - 2026-11-29
 
 - docs: the beginner's guide, a clock on a board step by step, with an agent and without.

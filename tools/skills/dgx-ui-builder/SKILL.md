@@ -63,7 +63,8 @@ Which names file and appearance a page uses is set by its call in the project's 
 <!-- /hosted -->
   The same goes for the project's `CMakeLists.txt`: suggest the line, and leave the edit to the person. A new page
   the person makes by the builder's New page, under the pages: it writes the page's file and its `dgx_ui_tree()` line.
-  A font by Add a font, under Fonts, which writes its `dgx_font_need()`; an appearance for a page by Make an
+  A font by Add a font, under Fonts, which writes its `dgx_font_need()`, and its size, in pixels or in percent of the
+  screen, by Size… beside it; an appearance for a page by Make an
   appearance, in the side pane. A text takes a font through a style of the appearance.
 - Read the verdicts after every edit. A page that the loader refuses is not drawn, and the program would refuse it
   the same way.

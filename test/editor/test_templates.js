@@ -55,7 +55,7 @@ const store = fs.readFileSync(path.join(EDITOR, 'store.js'), 'utf8');
 for (const call of store.matchAll(/\b(?:say|said)\(\s*'((?:[^'\\]|\\.)+)'/g)) texts.add(unquote(call[1]));
 for (const call of store.matchAll(/\{ text: '((?:[^'\\]|\\.)+)'/g)) texts.add(unquote(call[1]));
 for (const call of store.matchAll(/\bwhy: '((?:[^'\\]|\\.)+)'/g)) texts.add(unquote(call[1]));
-for (const call of store.matchAll(/wrong = \['((?:[^'\\]|\\.)+)'/g)) texts.add(unquote(call[1]));
+for (const call of store.matchAll(/wrong(?: =|:) \['((?:[^'\\]|\\.)+)'/g)) texts.add(unquote(call[1]));
 const description = fs.readFileSync(path.join(EDITOR, 'description.js'), 'utf8');
 for (const call of description.matchAll(/\b(?:fail\(|why: )'((?:[^'\\]|\\.)+)'/g)) texts.add(unquote(call[1]));
 /* a text of values alone reads the same in every language */

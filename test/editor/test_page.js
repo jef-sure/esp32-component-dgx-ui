@@ -15,7 +15,8 @@
  * opened at once, a description saved into its file, a CMakeLists.txt refused; a project of no page, its first page
  * made by New page, on the disk with its line in main/CMakeLists.txt; a font added by its form and made by the project's
  * DGX, the one given third, at once; an appearance made of it; a number of points or percent by its switch, chosen
- * before the number is typed, a pair given one number; a look of null given a new name. No error may reach the console.
+ * before the number is typed, a pair given one number; a look of null given a new name; the size of a font of a percent
+ * of the screen, counted anew for another. No error may reach the console.
  *
  * Chrome is CHROME, else google-chrome, chromium or chromium-browser on the PATH. With none, the test fails, saying so,
  * unless BUILDER_PAGE_NO_CHROME=skip, for a machine that has none.
@@ -615,6 +616,29 @@ const { chrome, devtools } = require('./chrome');
                     'the font added and made goes into the style that asked', 60000);
         await evaluate(`${store}.setTab('properties')`);
 
+        /* the size of a font there already: a percent of the screen typed, the pixels said; another screen gives another
+           number, said under the font, and Recount writes it */
+        await evaluate(`${store}.setScreen({ width: 320, height: 480, depth: 16, unit: 1 })`);
+        const fontRow = `[...document.querySelectorAll('.dgx-ui-builder .font-need')].find((one) => one.querySelector('.font-name').textContent === 'title')`;
+        const listedNow = () => fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8');
+        await evaluate(`${fontRow}.querySelector('.size-button').click()`);
+        await until(`${fontRow}.querySelector('.sizing input')?.value === '24' && ${fontRow}.querySelector('.sizing select').value === 'px'`, 'its size open: 24 pixels');
+        await evaluate(`(() => { const unit = ${fontRow}.querySelector('.sizing select'); unit.value = 'width', unit.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        await until(`${fontRow}.querySelector('.sizing input').value === '7.5' && ${fontRow}.querySelector('.size-said').textContent.includes('24 px on this screen, 320x480')`,
+                    'a percent of the width: the same size, 7.5%, its pixels said');
+        await evaluate(`(() => { const input = ${fontRow}.querySelector('.sizing input'); input.value = '10', input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+        await until(`${fontRow}.querySelector('.size-said').textContent.includes('32 px')`, '10% typed: 32 pixels');
+        await evaluate(`[...${fontRow}.querySelectorAll('.sizing button')].find((one) => one.textContent.trim() === 'Apply').click()`);
+        await until(`!${fontRow}.querySelector('.sizing') && ${fontRow}.textContent.includes('32px (10% of the width)') && ${store}.fontsNow.title?.state === 'made'`, 'applied', 60000);
+        check(/dgx_font_need\(title SIZE 32px [^\n]*\)  # size: 10% of the width\n/.test(listedNow()), 'on the disk: ' + listedNow());
+        await evaluate(`${store}.setScreen({ width: 800, height: 1280, depth: 16, unit: 1 })`);
+        await until(`(${fontRow}.querySelector('.size-here')?.textContent ?? '').includes('80 px on this screen, 800x1280')`, 'another screen: the number it gives said under the font');
+        check(/title SIZE 32px/.test(listedNow()), 'a screen looked at: nothing written');
+        await evaluate(`${fontRow}.querySelector('.size-here button').click()`);
+        await until(`!${fontRow}.querySelector('.size-here') && ${store}.fontsNow.title?.state === 'made'`, 'counted anew', 60000);
+        check(/title SIZE 80px [^\n]*\)  # size: 10% of the width\n/.test(listedNow()), 'the number of that screen on the disk: ' + listedNow());
+        await evaluate(`${store}.setScreen({ width: 320, height: 240, depth: 16, unit: 1 })`);
+
         /* points or percent: the switch chosen before a number is typed; one number of a pair, the other 0; a percent typed
            back to points by the switch */
         await evaluate(`(${store}.setTab('properties'), ${store}.select([0]))`);
@@ -670,6 +694,9 @@ const { chrome, devtools } = require('./chrome');
         })()`);
         await until(`${store}.fields.find((one) => one.key === 'look').value === 'sign' && ${row('look')}.querySelector('input').value === 'sign'`,
                     'the name typed is the look');
+        /* the texts typed above make the fonts again a moment later: the server stays till they are made */
+        await sleep(2500);
+        await until(`Object.values(${store}.fontsNow).every((one) => one.state !== 'making')`, 'the fonts of the texts typed made', 60000);
         server.kill('SIGKILL');
         server = null;
 

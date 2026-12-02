@@ -159,12 +159,12 @@ python3 managed_components/jef-sure__boards/tools/boards_mcp.py --serve --port 8
 
 - имя `timer`;
 - в поле «Начертание» наберите `Condensed` и выберите «DejaVu Sans · Condensed Bold»;
-- размер 100;
+- размер 31.25, единица «% ширины»: на экране 320 на 480 это 100 пикселей, построитель пишет это под числом;
 - в «Ещё знаки» уже стоят цифры: их будет писать программа. Оставьте как есть.
 
 Нажмите «Добавить шрифт» под формой.
 
-![Форма шрифта: имя timer, начертание, размер 100, края, ещё знаки](../images/beginners-font.png)
+![Форма шрифта: имя timer, начертание, размер в процентах ширины, края, ещё знаки](../images/beginners-font.png)
 
 **Внешний вид.** Справа, под словами «Внешнего вида нет», введите имя `main_time` и нажмите «Сделать внешний вид».
 Построитель запишет `main/main_time.json` с цветами и со стилем `text`, который пишет шрифтом `timer`.
@@ -176,7 +176,7 @@ idf_component_register(SRCS "main.c")
 dgx_ui_appearance(main_time.json)
 dgx_ui_tree(home.json APPEARANCE main_time.json)
 dgx_ui_texts(timer_texts timer)
-dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")
+dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")  # size: 31.25% of the width
 dgx_fonts_files()
 ```
 
@@ -188,6 +188,10 @@ dgx_fonts_files()
 
 Если программа пишет знак, которого нет ни там, ни там, например `--:--`, на его месте будет пустота: добавьте его в
 `LETTERS`.
+
+Размер в строке всегда в пикселях, а процент, из которого он посчитан, построитель помнит в комментарии в конце строки.
+Если потом вы смените плату, под шрифтом появится, сколько пикселей нужно на новом экране, и кнопка «Пересчитать». Поменять
+размер можно и в любой момент, кнопкой «Размер…».
 
 ### С агентом
 
@@ -698,7 +702,7 @@ dgx_image_need(wifi_connecting GIF art/connecting.gif MASK BITS 4)
 dgx_ui_appearance(main_time.json)
 dgx_ui_tree(home.json APPEARANCE main_time.json HEADERS home_names.h)
 dgx_ui_texts(timer_texts timer)
-dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")
+dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")  # size: 31.25% of the width
 dgx_fonts_files()
 ```
 
@@ -897,6 +901,7 @@ board_setup_form(settings.html)
 | `'wifi_sign' undeclared` или `'timer' undeclared` | нет `home_names.h` или `HEADERS home_names.h` в `dgx_ui_tree()` |
 | `undefined reference to 'wifi_event'` | `wifi_sign.c` не вписан в `SRCS` |
 | `look wifi_sign: the program's own, a frame with its name` | это не ошибка: построитель не может нарисовать облик программы |
+| на другой плате время мелкое или не помещается | шрифт посчитан для прежнего экрана: в построителе под шрифтом нажмите «Пересчитать» |
 | цифры не по центру, программа большая | в строке шрифта стоит `TEXTS home.json`, как писал прежний построитель: замените на `TEXTS ${timer_texts}` и добавьте `dgx_ui_texts()` (шаг 6) |
 | `app partition is too small` | нет `sdkconfig.defaults` из шага 10. На ESP-IDF 5 после его создания ещё удалите `sdkconfig.<плата>` |
 | прошивка не подключается к порту | порт держит монитор или агент: закройте монитор, остановите запись журнала |

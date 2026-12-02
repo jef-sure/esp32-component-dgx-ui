@@ -72,6 +72,11 @@
 .dgx-ui-builder .font-need { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; padding: 1px 0; font-size: 13px; }
 .dgx-ui-builder .font-need .font-name { font-family: ui-monospace, monospace; font-weight: 600; }
 .dgx-ui-builder .font-need .said-font { flex-basis: 100%; font-size: 12px; white-space: pre-wrap; }
+.dgx-ui-builder .font-need .size-button, .dgx-ui-builder .font-need .size-here button { font-size: 12px; padding: 0 6px; }
+.dgx-ui-builder .font-need .sizing { flex-basis: 100%; min-width: 0; box-sizing: border-box; }
+.dgx-ui-builder .new-font .font-size { flex-wrap: wrap; }
+.dgx-ui-builder .new-font .font-size input { width: 4.5em; }
+.dgx-ui-builder .new-font .font-size select { flex: 1 1 7em; min-width: 0; max-width: 100%; }
 .dgx-ui-builder .new-font select[size] { width: 100%; }
 .dgx-ui-builder .new-font input[type=number] { width: 5em; flex: none; }
 .dgx-ui-builder ul.said { margin: 4px 0; padding: 0 0 0 18px; font-size: 12px; background: none; border-radius: 0; white-space: normal; }
