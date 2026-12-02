@@ -61,6 +61,15 @@ static const dgx_ui_field_t ring_fields[]    = {COLOR(dgx_ui_ring_look_t, fill),
                                                 DGX_UI_BANDS_FIELD(dgx_ui_ring_look_t, bands, band_count),
                                                 DGX_UI_PART_FIELD(dgx_ui_ring_look_t, soft, PART(dgx_ui_ring_soft))};
 
+static const dgx_ui_field_t spinner_fields[] = {COLOR(dgx_ui_spinner_look_t, fill),
+                                                COLOR(dgx_ui_spinner_look_t, track),
+                                                UNDER(dgx_ui_spinner_look_t, paper),
+                                                BYTE(dgx_ui_spinner_look_t, width),
+                                                DGX_UI_NUMBER_FIELD(dgx_ui_spinner_look_t, arc, 1, 359),
+                                                DGX_UI_NUMBER_FIELD(dgx_ui_spinner_look_t, steps, 1, 360),
+                                                DGX_UI_NUMBER_FIELD(dgx_ui_spinner_look_t, turn_ms, 1, UINT16_MAX),
+                                                DGX_UI_PART_FIELD(dgx_ui_spinner_look_t, soft, PART(dgx_ui_ring_soft))};
+
 static const dgx_ui_field_t nine_fields[]    = {COLOR(dgx_ui_nine_look_t, fill), COLOR(dgx_ui_nine_look_t, ink),
                                                 DGX_UI_PICTURE_FIELD(dgx_ui_nine_look_t, pieces, 9)};
 
@@ -84,6 +93,7 @@ const dgx_ui_params_t dgx_ui_params_radio          = DGX_UI_PARAMS(dgx_ui_check_
 const dgx_ui_params_t dgx_ui_params_checkbox       = DGX_UI_PARAMS(dgx_ui_check_look_t, 1u << DGX_UI_SWITCH, check_fields);
 const dgx_ui_params_t dgx_ui_params_level          = DGX_UI_PARAMS(dgx_ui_level_look_t, 1u << DGX_UI_OWN, level_fields);
 const dgx_ui_params_t dgx_ui_params_ring           = DGX_UI_PARAMS(dgx_ui_ring_look_t, 1u << DGX_UI_OWN, ring_fields);
+const dgx_ui_params_t dgx_ui_params_spinner        = DGX_UI_PARAMS(dgx_ui_spinner_look_t, 1u << DGX_UI_OWN, spinner_fields);
 const dgx_ui_params_t dgx_ui_params_nine           = DGX_UI_PARAMS(dgx_ui_nine_look_t, 1u << DGX_UI_BOX | 1u << DGX_UI_FRAME, nine_fields);
 
 /* a style and a variant of a font: "fonts" the style's variants, "soft" the pen's DGX_PEN_SOFT, named by the format */

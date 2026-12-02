@@ -503,6 +503,40 @@ extern const dgx_ui_ring_soft_t dgx_ui_ring_soft;
 extern const dgx_ui_look_t dgx_ui_look_ring;
 
 /**
+ * Parameters of a spinner: an arc of a ring that turns by itself while the widget is shown, for a wait of no known
+ * length. The ring stands as a ring scale's does, in the middle of the box, as large as its lesser side, widgets inside
+ * it as in a box; the arc goes round clockwise in `steps` places a turn, from the top, a turn in `turn_ms`. Its place is
+ * the time's: now_ms / (turn_ms / steps), so a spinner drawn again, in a part or in another tree, is where it was. A
+ * spinner DGX_UI_DISABLED stands still and shows its track alone; hidden, it asks for no time. At each step only the
+ * pixels of the ring are written, its paper and its children left as they are; the look asks to be called at the next
+ * step (dgx_ui_wake_in()), so a loop that sleeps till the next moment wakes for it alone.
+ */
+typedef struct dgx_ui_spinner_look_t {
+    uint8_t                          fill, track; ///< the arc; the rest of the ring
+    uint8_t                          paper;       ///< around the ring and inside it; DGX_UI_PAPER: what lies under the widget
+    uint8_t                          width;       ///< of the ring, in points; not less than the radius: a disc
+    uint16_t                         arc;         ///< of the arc, in degrees, 1 to 359
+    uint16_t                         steps;       ///< places of the arc in a turn, 1 to 360
+    uint16_t                         turn_ms;     ///< a turn, in ms; a step is turn_ms / steps, 1 ms at least
+    const struct dgx_ui_ring_soft_t *soft;        ///< NULL, hard edges; &dgx_ui_ring_soft, soft ones, as a ring scale's
+} dgx_ui_spinner_look_t;
+
+#if UINTPTR_MAX == 0xFFFFFFFFu
+#ifdef __cplusplus
+static_assert(sizeof(dgx_ui_spinner_look_t) == 16, "the parameters of a spinner are 16 bytes on a 32-bit chip");
+#else
+_Static_assert(sizeof(dgx_ui_spinner_look_t) == 16, "the parameters of a spinner are 16 bytes on a 32-bit chip");
+#endif
+#endif
+
+/**
+ * The look of a spinner, `dgx_ui_look_spinner`: of the colours 3 the arc, 2 the rest of the ring, the paper what lies
+ * under the widget, 3 points wide, an arc of 90 degrees in 24 places a turn of 1200 ms, on a widget of DGX_UI_OWN with no
+ * value and no behaviour, children inside it as in a column or a row. A program that names it not carries none of it.
+ */
+extern const dgx_ui_look_t dgx_ui_look_spinner;
+
+/**
  * The look of a frame of nine pictures, `dgx_ui_look_nine`, for a BOX or a FRAME holding children: the fill under all,
  * the four corners as they are, the edges and the middle laid again and again from the top-left corner of their cell
  * and cut by it, never stretched. The cells are of the corners' sizes, each piece at its own scale (dgx_ui_picture_t's
@@ -688,6 +722,7 @@ bool dgx_ui_draw_radio(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
 bool dgx_ui_draw_checkbox(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 bool dgx_ui_draw_level(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 bool dgx_ui_draw_ring(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
+bool dgx_ui_draw_spinner(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 bool dgx_ui_draw_nine(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 bool dgx_ui_draw_scroll(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 

@@ -96,6 +96,8 @@ int main(void)
     HOLDS(dgx_ui_params_ring, dgx_ui_ring_look_t, "fill track paper width start sweep bands_by bands soft",
           {.fill = 1, .track = 2, .paper = 3, .width = 4, .start = 5, .sweep = 6, .band_count = 8, .bands_by = 7, .bands = (const dgx_ui_band_t *)m,
            .soft = (const dgx_ui_ring_soft_t *)m});
+    HOLDS(dgx_ui_params_spinner, dgx_ui_spinner_look_t, "fill track paper width arc steps turn_ms soft",
+          {.fill = 1, .track = 2, .paper = 3, .width = 4, .arc = 5, .steps = 6, .turn_ms = 7, .soft = (const dgx_ui_ring_soft_t *)m});
     HOLDS(dgx_ui_params_text_style, dgx_ui_text_style_t, "fonts align flags scroll_ms",
           {.fonts = (const dgx_ui_font_variant_t *)m, .count = 1, .flags = 3, .align = (dgx_font_align_t)2, .scroll_ms = 4});
     HOLDS(dgx_ui_params_font_variant, dgx_ui_font_variant_t, "font hand height narrow joined pen soft points",
@@ -113,6 +115,8 @@ int main(void)
     CHECK(dgx_ui_params_font_variant.fields[6].high == (int32_t)DGX_PEN_SOFT);
     /* a part named: built with the parameters alone (DGX_UI_PARTS_BY_NAME), the part's name, which the tool writes */
     CHECK(dgx_ui_params_ring.fields[8].kind == DGX_UI_FIELD_PART && strcmp((const char *)dgx_ui_params_ring.fields[8].part, "dgx_ui_ring_soft") == 0);
+    CHECK(dgx_ui_params_spinner.fields[7].kind == DGX_UI_FIELD_PART && strcmp((const char *)dgx_ui_params_spinner.fields[7].part, "dgx_ui_ring_soft") == 0 &&
+          dgx_ui_params_spinner.kinds == 1u << DGX_UI_OWN);
     /* the kinds a draw draws, as the looks' header says */
     CHECK(dgx_ui_params_button.kinds == (1u << DGX_UI_BUTTON | 1u << DGX_UI_DROPDOWN) && dgx_ui_params_checkbox.kinds == 1u << DGX_UI_SWITCH &&
           dgx_ui_params_picture_button.kinds == (1u << DGX_UI_BUTTON | 1u << DGX_UI_SWITCH | 1u << DGX_UI_RADIO) && dgx_ui_params_ring.kinds == 1u << DGX_UI_OWN);

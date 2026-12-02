@@ -108,6 +108,7 @@ typedef struct ring_t {
     bool                       wraps;          /* the sweep passes the top */
     int                        bands;          /* bands by place read */
     lit_t                      band[BANDS_READ];
+    bool                       ring_only;      /* the pixels of the ring alone, the paper left as it is: a spinner turned */
 } ring_t;
 
 /* the value's lighting: within min..max, none at min, all at max */
@@ -275,7 +276,7 @@ static void row(const ring_t *r, int y, int x0, int x1, const lit_t *now, const 
         const int a = cut[k] < x0 ? x0 : cut[k] > x1 ? x1 : cut[k], b = cut[k + 1] < x0 ? x0 : cut[k + 1] > x1 ? x1 : cut[k + 1];
         if (b <= a) continue;
         if (!kind[k]) {
-            if (!drawn) emit(r, y, a, b, AROUND, child); /* the paper never changes with the value */
+            if (!drawn && !r->ring_only) emit(r, y, a, b, AROUND, child); /* the paper never changes with the value */
             continue;
         }
         /* the part cut where the middle column is: left of it, on it, right of it */
@@ -438,7 +439,7 @@ static void soft_row(const ring_t *r, int y, int x0, int x1, const lit_t *now, c
     run_t run = {x0, x0, -1};
     for (int x = x0; x < x1; ++x) {
         if (x < ax0 || x > ax1 || (x >= ix0 && x <= ix1)) {
-            add_run(r, y, &run, x, x + 1, drawn ? -1 : AROUND); /* the paper never changes with the value */
+            add_run(r, y, &run, x, x + 1, drawn || r->ring_only ? -1 : AROUND); /* the paper never changes with the value */
             continue;
         }
         const int32_t cx = 2 * x + 1 - r->cx2;
@@ -465,6 +466,39 @@ static void soft_row(const ring_t *r, int y, int x0, int x1, const lit_t *now, c
 
 const dgx_ui_ring_soft_t dgx_ui_ring_soft = {.row = soft_row};
 
+/* the ring of the box laid: in its middle, as large as its lesser side, `width` points wide, its sweep from `start`
+   over `sweep` degrees clockwise, a counter-clockwise one mirrored; in halves of a pixel. This and rows_of() are put
+   into each of the two draws: a program of one of them carries no call */
+__attribute__((always_inline)) static inline void ring_laid(ring_t *r, int width, int32_t start, int32_t sweep)
+{
+    const dgx_ui_node_t *n    = r->n;
+    const int            side = n->w < n->h ? n->w : n->h;
+    r->cx2 = 2 * n->x + n->w, r->cy2 = 2 * n->y + n->h;
+    r->outer = side, r->inner = side - 2 * width * r->ui->unit;
+    r->disc  = r->inner <= 0;
+    r->outer2 = r->outer * r->outer, r->inner2 = r->disc ? 0 : r->inner * r->inner;
+    if (sweep < 0) r->mirrored = true, start = -start, sweep = -sweep;
+    if (sweep > 360) sweep = 360;
+    r->start = start * DEGREE, r->sweep = sweep * DEGREE, r->full = sweep == 360;
+    r->from = ray_at(r->start), r->to = ray_at(r->start + r->sweep), r->wraps = before(&r->to, &r->from);
+}
+
+/* the rows from y0 to y1 of the columns x0 to x1, each within the clip and the box: soft or hard */
+__attribute__((always_inline)) static inline void rows_of(const ring_t *r, int x0, int y0, int x1, int y1, const lit_t *now, const lit_t *drawn)
+{
+    const dgx_ui_node_t *n = r->n;
+    int                  cx, cy, cw, ch;
+    dgx_screen_clip_get(r->paint->scr, &cx, &cy, &cw, &ch);
+    cx += r->paint->ox, cy += r->paint->oy;
+    x0 = x0 > cx ? x0 : cx, y0 = y0 > cy ? y0 : cy, x1 = x1 < cx + cw ? x1 : cx + cw, y1 = y1 < cy + ch ? y1 : cy + ch;
+    x0 = x0 > n->x ? x0 : n->x, y0 = y0 > n->y ? y0 : n->y;
+    x1 = x1 < n->x + n->w ? x1 : n->x + n->w, y1 = y1 < n->y + n->h ? y1 : n->y + n->h;
+    for (int y = y0; y < y1 && x0 < x1; ++y) {
+        if (r->p->soft) r->p->soft->row(r, y, x0, x1, now, drawn);
+        else row(r, y, x0, x1, now, drawn);
+    }
+}
+
 bool dgx_ui_draw_ring(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
 {
     const dgx_ui_node_t      *n = dgx_ui_node(ui, i);
@@ -473,43 +507,52 @@ bool dgx_ui_draw_ring(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
     dgx_ui_tell_no_place(i, n->widget, "a ring scale", &told);
     if (n->w <= 0 || n->h <= 0) return false;
     ring_t r = {.paint = paint, .ui = ui, .n = n, .p = p};
-    /* the ring in the middle of the box, as large as its lesser side; in halves of a pixel */
-    const int side = n->w < n->h ? n->w : n->h;
-    r.cx2 = 2 * n->x + n->w, r.cy2 = 2 * n->y + n->h;
-    r.outer = side, r.inner = side - 2 * p->width * ui->unit;
-    r.disc  = r.inner <= 0;
-    r.outer2 = r.outer * r.outer, r.inner2 = r.disc ? 0 : r.inner * r.inner;
-    /* the sweep clockwise, a counter-clockwise one mirrored */
-    int32_t start = p->start, sweep = p->sweep;
-    if (sweep < 0) r.mirrored = true, start = -start, sweep = -sweep;
-    if (sweep > 360) sweep = 360;
-    r.start = start * DEGREE, r.sweep = sweep * DEGREE, r.full = sweep == 360;
-    r.from = ray_at(r.start), r.to = ray_at(r.start + r.sweep), r.wraps = before(&r.to, &r.from);
+    ring_laid(&r, p->width, p->start, p->sweep);
     if (p->bands_by == DGX_UI_BANDS_BY_PLACE)
         for (; r.bands < p->band_count && r.bands < BANDS_READ; ++r.bands) r.band[r.bands] = lit_of(&r, p->bands[r.bands].below);
     const lit_t now = lit_of(&r, dgx_ui_value_of(n));
     /* the rows and columns to go through: the clip's, and when only the value moved, the arc's between the two */
-    int cx, cy, cw, ch;
-    dgx_screen_clip_get(paint->scr, &cx, &cy, &cw, &ch);
-    int        x0 = cx + paint->ox, y0 = cy + paint->oy, x1 = x0 + cw, y1 = y0 + ch;
+    int        x0 = n->x, y0 = n->y, x1 = n->x + n->w, y1 = n->y + n->h;
     const bool moved = !paint->whole && dgx_ui_bits_shown(ui, n) == n->state_drawn.bits;
     lit_t      drawn = now;
     if (moved) {
         drawn = lit_of(&r, n->state_drawn.value);
-        if (drawn.color == now.color) {
-            int ax0, ay0, ax1, ay1;
-            arc_box(&r, drawn.how == NONE ? 0 : drawn.angle, now.how == NONE ? 0 : now.angle, &ax0, &ay0, &ax1, &ay1);
-            x0 = x0 > ax0 ? x0 : ax0, y0 = y0 > ay0 ? y0 : ay0, x1 = x1 < ax1 ? x1 : ax1, y1 = y1 < ay1 ? y1 : ay1;
-        }
+        if (drawn.color == now.color)
+            arc_box(&r, drawn.how == NONE ? 0 : drawn.angle, now.how == NONE ? 0 : now.angle, &x0, &y0, &x1, &y1);
     }
-    x0 = x0 > n->x ? x0 : n->x, y0 = y0 > n->y ? y0 : n->y;
-    x1 = x1 < n->x + n->w ? x1 : n->x + n->w, y1 = y1 < n->y + n->h ? y1 : n->y + n->h;
-    for (int y = y0; y < y1 && x0 < x1; ++y) {
-        if (p->soft) p->soft->row(&r, y, x0, x1, &now, moved ? &drawn : NULL);
-        else row(&r, y, x0, x1, &now, moved ? &drawn : NULL);
-    }
+    rows_of(&r, x0, y0, x1, y1, &now, moved ? &drawn : NULL);
     return false;
 }
 
 static const dgx_ui_ring_look_t ring_default = {.fill = 3, .track = 2, .paper = DGX_UI_PAPER, .width = 3, .start = -135, .sweep = 270, .bands_by = DGX_UI_BANDS_BY_PLACE};
 const dgx_ui_look_t             dgx_ui_look_ring = {.draw = dgx_ui_draw_ring, .params = &ring_default, .fill = DGX_UI_PAPER};
+
+/* ---- a spinner: an arc of the ring that turns by itself ---- */
+
+bool dgx_ui_draw_spinner(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
+{
+    const dgx_ui_node_t         *n = dgx_ui_node(ui, i);
+    const dgx_ui_spinner_look_t *p = look->params;
+    if (n->w <= 0 || n->h <= 0) return false;
+    /* the place of the arc: a step of the turn by the time, the same in every part and every tree drawn at that time */
+    const uint32_t steps   = p->steps ? p->steps : 1;
+    const uint32_t step_ms = p->turn_ms / steps ? p->turn_ms / steps : 1;
+    const uint32_t step    = now_ms / step_ms % steps;
+    const bool     turning = !(dgx_ui_bits_shown(ui, n) & DGX_UI_DISABLED);
+    /* the ring as a ring scale sees it: all of the circle from the arc's start, lit as far as the arc */
+    const dgx_ui_ring_look_t as_ring = {.fill = p->fill, .track = p->track, .paper = p->paper, .width = p->width, .sweep = 360, .soft = p->soft};
+    ring_t                   r       = {.paint = paint, .ui = ui, .n = n, .p = &as_ring};
+    ring_laid(&r, p->width, (int32_t)(step * 360 / steps), 360);
+    const int32_t arc = p->arc < 1 ? 1 : p->arc > 359 ? 359 : p->arc;
+    lit_t         now = {.how = turning ? UP_TO : NONE, .color = p->fill};
+    if (turning) now.angle = arc * DEGREE, now.to = ray_at(r.start + now.angle), now.wraps = before(&now.to, &r.from);
+    /* only the time moved: the pixels of the ring alone, the paper and the children as they are */
+    r.ring_only = !paint->whole && !(n->marks & (DGX_UI_MARK_CHANGED | DGX_UI_MARK_FIT)) && dgx_ui_bits_shown(ui, n) == n->state_drawn.bits;
+    rows_of(&r, n->x, n->y, n->x + n->w, n->y + n->h, &now, NULL);
+    if (!turning) return false;
+    dgx_ui_wake_in(paint, step_ms - now_ms % step_ms); /* the next step */
+    return true;
+}
+
+static const dgx_ui_spinner_look_t spinner_default = {.fill = 3, .track = 2, .paper = DGX_UI_PAPER, .width = 3, .arc = 90, .steps = 24, .turn_ms = 1200};
+const dgx_ui_look_t                 dgx_ui_look_spinner = {.draw = dgx_ui_draw_spinner, .params = &spinner_default, .fill = DGX_UI_PAPER};

@@ -69,7 +69,7 @@ python3 -c "from PIL import Image; import sys; [Image.open(f'/tmp/pictures/{n}.p
 ```
 
 The run of the recipes draws `ring`, `ring-layout`, `nine`, `rows`, `line`, `face`, `slider`, `stepper`, `radio`,
-`level`, `icon`, `picture-button`, `picture`, `log`, `font`, `soft`, `hand`, `night`, `show`, `bar`, `slide`, `field`,
+`level`, `spinner`, `icon`, `picture-button`, `picture`, `log`, `font`, `soft`, `hand`, `night`, `show`, `bar`, `slide`, `field`,
 `own-look`, `own-widget`, `canvas`, `graph` and `turn`; the same line, given its directory, makes them PNG.
 
 `docs/images/strip.png` is the example `examples/controls` itself, built for the computer and stopped while the PIN is

@@ -21,6 +21,7 @@ and the loop of the task that owns the tree, is written in [Getting started](get
 - [A dropdown](#a-dropdown)
 - [One of several, and a tick](#one-of-several-and-a-tick)
 - [A level bar](#a-level-bar)
+- [A spinner](#a-spinner)
 - [An icon that shows a state](#an-icon-that-shows-a-state)
 - [A button of a picture](#a-button-of-a-picture)
 - [A picture from flash](#a-picture-from-flash)
@@ -792,6 +793,47 @@ static const dgx_ui_widget_t     tank_w      = {.kind = DGX_UI_OWN, .max = 200, 
 - **`track`** may be `DGX_UI_PAPER`: over a drawn background the empty part shows the picture.
 - **Nothing works it**: it takes no finger and no focus. A bar the user moves is a slider.
 - **What it costs**: about 0.9 KB in a program that names it.
+
+## A spinner
+
+![Two spinners: a small one beside "Saving", and a larger one of soft edges with a label inside it](../images/spinner.png)
+
+A wait of no known length: the network, a save, a search. It is the library's look `dgx_ui_look_spinner` on a widget
+of `DGX_UI_OWN`, with no value and no code: the arc goes round by itself while the widget is shown. With no parameters
+of its own, `.look = &dgx_ui_look_spinner`, it is an arc of 90 degrees in colour 3 over a ring of colour 2. Here two in
+the program's colours:
+
+```c
+/* a small one beside a caption: an arc of 90 degrees, 12 places a turn of 960 ms */
+static const dgx_ui_spinner_look_t saving_colors = {.fill = ACCENT, .track = FILL, .paper = DGX_UI_PAPER, .width = 2, .arc = 90, .steps = 12, .turn_ms = 960};
+static const dgx_ui_look_t         look_saving   = {.draw = dgx_ui_draw_spinner, .params = &saving_colors, .fill = DGX_UI_PAPER};
+static const dgx_ui_widget_t       saving_w      = {.kind = DGX_UI_OWN, .want_w = 10, .want_h = 10, .look = &look_saving};
+
+/* a larger one with soft edges and a label inside it, as in a ring scale */
+static const dgx_ui_spinner_look_t search_colors = {.fill = ACCENT, .track = FILL, .paper = DGX_UI_PAPER, .width = 3, .arc = 120,
+                                                    .steps = 36, .turn_ms = 1440, .soft = &dgx_ui_ring_soft};
+static const dgx_ui_look_t         look_search   = {.draw = dgx_ui_draw_spinner, .params = &search_colors, .fill = DGX_UI_PAPER};
+static const dgx_ui_widget_t       search_w      = {.kind = DGX_UI_OWN, .flags = DGX_UI_COLUMN, .pad = 9, .want_w = 40, .want_h = 40, .look = &look_search};
+```
+
+- **The time is its own.** The arc stands at step `now_ms / (turn_ms / steps)` of the turn, so it moves only with the
+  time the loop gives `dgx_ui_paint()`. At each step the look asks to be called at the next one, and a loop that
+  sleeps till the next moment ([A loop that sleeps till the next moment](#a-loop-that-sleeps-till-the-next-moment))
+  wakes for it alone.
+- **Started and stopped** by showing and hiding it, `dgx_ui_show()`: hidden, it asks for no time. Disabled,
+  `dgx_ui_set_state(ui, i, DGX_UI_DISABLED, true)`, it stands and shows its track alone.
+- **What is written.** At each step only the pixels of the ring, never the paper around it nor what lies inside: a
+  spinner 40 pixels wide and 3 thick sends some 350 pixels a step. More `steps` turn it more smoothly and send more often.
+- **Inside it** widgets stand as in a box, with the spinner's `pad`: a label, a percent.
+- **In a description** it is a look of an appearance:
+
+```json
+"wait": {"draw": "spinner", "params": {"fill": "accent", "track": "fill", "paper": null, "width": 3, "arc": 120, "steps": 36, "turn_ms": 1440}}
+```
+
+  and a page names it, `{"kind": "own", "look": "wait", "want": [16, 16]}`. The builder offers it for a widget of the
+  kind `own`, and its panel turns it as the board does.
+- **What it costs**: about 3.4 KB in a program that names it, 0.9 KB beside a ring scale, whose code it shares; soft edges 1.7 KB more, as the ring scale's.
 
 ## An icon that shows a state
 

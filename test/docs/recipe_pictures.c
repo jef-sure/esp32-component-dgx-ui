@@ -129,6 +129,16 @@ static void control_pictures(const char *dir)
     dgx_ui_add(&ui, picture_line(&ui, root, "Tank", 40), &tank_w);
     picture_done(&ui, &paint, dir, "level.ppm");
 
+    /* A spinner: the small one beside "Saving", the larger one with a percent inside it, at the start of their turns */
+    static dgx_ui_textbox_t      found_box = DGX_UI_TEXT_CONST("42%", 1, &st_left);
+    static const dgx_ui_widget_t found_w   = {.kind = DGX_UI_LABEL, .want_h = 8, .text = &found_box};
+    picture_screen(&paint), pic_lines = 0;
+    dgx_ui_init(&ui, nodes, 24, 2);
+    root = dgx_ui_add(&ui, -1, &pic_root_w);
+    dgx_ui_add(&ui, picture_line(&ui, root, "Saving", 10), &saving_w);
+    dgx_ui_add(&ui, dgx_ui_add(&ui, picture_line(&ui, root, "Search", 40), &search_w), &found_w);
+    picture_done(&ui, &paint, dir, "spinner.ppm");
+
     /* An icon that shows a state: three bars */
     picture_screen(&paint), pic_lines = 0;
     dgx_ui_init(&ui, nodes, 24, 2);

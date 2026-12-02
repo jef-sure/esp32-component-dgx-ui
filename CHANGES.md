@@ -5,6 +5,9 @@
 - The builder: the size of a font in pixels or in percent of the screen's width or height, the pixels in the CMakeLists
   and the percent in a comment at its line's end; Recount for another screen; Size… for a font there already. Fonts of up
   to 1000 pixels, 256 before.
+- A spinner, `dgx_ui_look_spinner`: an arc of a ring that turns by itself while the widget is shown, with no code; in an
+  appearance the draw `"spinner"`, so the builder adds it. It shares the ring scale's code: 0.9 KB beside a ring scale,
+  3.4 KB alone.
 
 ## 0.1.14 - 2026-11-29
 

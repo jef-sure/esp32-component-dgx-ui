@@ -151,7 +151,7 @@ to be made: the fonts DGX ships are ready, and hello is written in two of them. 
   gives to the tree, so one switch serves all the buttons; `DGX_UI_LABEL()` is a label of a constant text in one
   line, and `dgx_ui_enable_tag()` turns every button of a command off and on.
 - **Scales** that show a value: a level bar and a ring scale, each with bands of colour, drawn by the library in
-  whole pixels, with no memory for pixels.
+  whole pixels, with no memory for pixels. A spinner, an arc that turns by itself for a wait, is the ring's too.
 - **Controls of the program's own**: a widget drawn by the program's look becomes a control when the look names a
   behaviour, what the finger and the keys do with it; the core does the hit, the press, the focus and the click.
 - **A picture for the background**: a function of the program's lays it, and labels, buttons and pictures show it
@@ -208,6 +208,7 @@ Measured on an ESP32 with ESP-IDF 5.5.4, the smallest program, hello: a label an
 | a level bar, when a widget names the look | about 0.9 KB more |
 | a ring scale, when a widget names the look | about 3.8 KB more |
 | soft edges of a ring scale, when its look names them | about 1.7 KB more |
+| a spinner, when a widget names the look | about 3.4 KB more; 0.9 KB beside a ring scale |
 | a checkbox or radio buttons, when a widget names the look | about 1.9 KB more for a checkbox, 1.7 KB for radio buttons; both, 2.1 KB |
 | the frame of the focus, once in a program that names the look of a button, a dropdown, a radio button or a checkbox | about 0.5 KB more |
 | a field's blinking caret, in a program with a field | about 0.4 KB more |

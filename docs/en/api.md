@@ -151,7 +151,7 @@ of every member.
 | `DGX_UI_BUTTON` | clicked: activated |
 | `DGX_UI_INPUT` | a field typed into |
 | `DGX_UI_DROPDOWN` | a button that shows the option chosen: its options the lines of its text, its value the one chosen. Activated, the program opens its list by `dgx_ui_dropdown_open()` |
-| `DGX_UI_OWN` | drawn by a look of the program's, its data in `own`; worked by the finger and the keys when its look names a behaviour. The library's level bar, `dgx_ui_look_level`, and ring scale, `dgx_ui_look_ring`, are looks for it too |
+| `DGX_UI_OWN` | drawn by a look of the program's, its data in `own`; worked by the finger and the keys when its look names a behaviour. The library's level bar, `dgx_ui_look_level`, ring scale, `dgx_ui_look_ring`, and spinner, `dgx_ui_look_spinner`, are looks for it too |
 | `DGX_UI_RADIO` | a radio button, one of a group. The group is a place: every button of it names the same `value`. A button stands for the number in its `step` and is chosen while the place holds that number; one of no place never is. A click, or the key that activates while it has the focus, writes its number: its `on_event()` is told `DGX_UI_EVENT_CHANGED` when the place changed, and the button that was chosen is told nothing. Its value is the group's, not bound by `min` and `max` |
 
 **Flags**
@@ -1173,6 +1173,7 @@ Their colours are indices of the table: by default 0 the paper, 1 the ink, 2 a f
 | `dgx_ui_look_picture_button` | a button, a switch or a radio button with a picture of 1 bit on the button's face, pressed and framed as a button | `dgx_ui_button_look_t` |
 | `dgx_ui_look_level` | a level bar, on a widget of `DGX_UI_OWN`: the value of its place as the filled part of its box from one edge, its colour by bands of value | `dgx_ui_level_look_t` |
 | `dgx_ui_look_ring` | a ring scale, on a widget of `DGX_UI_OWN`: the value of its place as an arc of a ring, coloured by bands of value, widgets inside it | `dgx_ui_ring_look_t` |
+| `dgx_ui_look_spinner` | a spinner, on a widget of `DGX_UI_OWN`: an arc of a ring that turns by itself while the widget is shown, widgets inside it | `dgx_ui_spinner_look_t` |
 | `dgx_ui_look_picture` | a picture or an icon of 1 bit, in the middle of the box | `dgx_ui_picture_look_t` |
 | `dgx_ui_look_rgb565` | a picture or an icon of RGB565. It needs `CONFIG_DGX_ENABLE_VSCREEN` and a 16-bit screen, or on 18 or 24 bits `dgx_ui_strips_pictures`. `dgx_ui_look_soft_picture` draws such a picture too, by DGX's drawing of pictures, on any screen and with no virtual screen | `dgx_ui_picture_look_t` |
 | `dgx_ui_look_nine` | a box or a frame drawn as a frame of nine pictures, its pieces given by a look of the program's; colour 2 alone without them | `dgx_ui_nine_look_t` |
@@ -1206,6 +1207,7 @@ have the signature of `dgx_ui_look_t::draw`, and each takes the parameters of it
 | `dgx_ui_draw_picture_button` | `dgx_ui_look_picture_button` | `dgx_ui_button_look_t` |
 | `dgx_ui_draw_level` | `dgx_ui_look_level` | `dgx_ui_level_look_t` |
 | `dgx_ui_draw_ring` | `dgx_ui_look_ring` | `dgx_ui_ring_look_t` |
+| `dgx_ui_draw_spinner` | `dgx_ui_look_spinner` | `dgx_ui_spinner_look_t` |
 | `dgx_ui_draw_picture` | `dgx_ui_look_picture` | `dgx_ui_picture_look_t` |
 | `dgx_ui_draw_rgb565` | `dgx_ui_look_rgb565` | `dgx_ui_picture_look_t` |
 | `dgx_ui_draw_indexed` | `dgx_ui_look_indexed` | `dgx_ui_picture_look_t` |
@@ -1308,6 +1310,16 @@ typedef struct dgx_ui_ring_look_t {
     const dgx_ui_band_t *bands;      /* the colours of the arc, the lowest band first */
     const struct dgx_ui_ring_soft_t *soft; /* NULL, hard edges; &dgx_ui_ring_soft, soft ones */
 } dgx_ui_ring_look_t;
+
+typedef struct dgx_ui_spinner_look_t {
+    uint8_t  fill, track;  /* the arc; the rest of the ring */
+    uint8_t  paper;        /* around the ring and inside it; DGX_UI_PAPER: what lies under the widget */
+    uint8_t  width;        /* of the ring, in points; not less than the radius: a disc */
+    uint16_t arc;          /* of the arc, in degrees, 1 to 359 */
+    uint16_t steps;        /* places of the arc in a turn, 1 to 360 */
+    uint16_t turn_ms;      /* a turn, in ms; a step is turn_ms / steps, 1 ms at least */
+    const struct dgx_ui_ring_soft_t *soft; /* NULL, hard edges; &dgx_ui_ring_soft, soft ones */
+} dgx_ui_spinner_look_t;
 
 typedef struct dgx_ui_nine_look_t {
     const dgx_ui_picture_t *pieces; /* nine, row after row, the corners, the edges and the middle; NULL: the fill alone */
@@ -1482,6 +1494,16 @@ pixel and read back to be mixed: the one case where a pixel is written twice. On
 edges towards the background stay hard, and those between the ring's own colours are soft. The sums are of integers,
 the same on every chip. `NULL`, the default, is the hard ring; the soft edges cost about 1.7 KB, and a program that
 names them not carries none of it.
+
+A spinner is a widget of `DGX_UI_OWN` that names `dgx_ui_look_spinner`, for a wait of no known length: no value, no
+behaviour, no code. Its look, `dgx_ui_spinner_look_t`, 16 bytes<!-- sizeof dgx_ui_spinner_look_t --> on a 32-bit chip,
+lays the ring as a ring scale's, in the middle of the box, `width` points thick, children inside it. The arc, `arc`
+degrees of `fill` over `track`, goes round clockwise from the top in `steps` places a turn of `turn_ms`: it stands at step
+`now_ms / (turn_ms / steps)`, a step 1 ms at least, so a spinner drawn again, in a part or in another tree, is where it was.
+At each step only the pixels of the ring are written, its paper and its children as they are, and the look asks to be
+called at the next step (`dgx_ui_wake_in()`). Disabled, it stands and shows its track alone; hidden, it asks for no time.
+By default an arc of 90 degrees in colour 3 over colour 2, 3 points thick, 24 places a turn of 1200 ms. `soft` is the ring
+scale's soft edges. The recipe: [A spinner](cookbook.md#a-spinner).
 
 A frame of nine pictures is a box or a frame whose look draws by `dgx_ui_draw_nine` with its pieces,
 `dgx_ui_nine_look_t`, 8 bytes<!-- sizeof dgx_ui_nine_look_t --> on a 32-bit chip. The nine, row after row, are the
@@ -1969,6 +1991,7 @@ may be `null`, the colour under the widget (`DGX_UI_PAPER`); `bands` is a list o
 | `"checkbox"` | `mark`; `focused`°; `disabled`; `sign`; `inside`°; `pressed`°; `ink`; `ink_disabled`; `paper`° |
 | `"level"` | `fill`; `track`°; `from`: `"left"`, `"bottom"`, `"right"`, `"top"`; `bands_by`: `"value"`, `"place"`; `bands` |
 | `"ring"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft` |
+| `"spinner"` | `fill`; `track`; `paper`°; `width` 0…255; `arc` 1…359; `steps` 1…360; `turn_ms` 1…65535; `soft` |
 | `"nine"` | `fill`; `ink`; `pieces`: a name of the program's pictures, 9 of them at least |
 | `"scroll"` | `track`; `knob`; `focused`°; `arrows`°; `width` 0…32 |
 
@@ -2059,7 +2082,7 @@ style and a variant `DGX_UI_FIELD_FONT`, `DGX_UI_FIELD_HAND` and `DGX_UI_FIELD_V
 `dgx_ui_params_lines`, `dgx_ui_params_hand_lines`, `dgx_ui_params_button`, `dgx_ui_params_picture_button`,
 `dgx_ui_params_input`, `dgx_ui_params_switch`, `dgx_ui_params_slider`, `dgx_ui_params_list`,
 `dgx_ui_params_dropdown`, `dgx_ui_params_picture`, `dgx_ui_params_rgb565`, `dgx_ui_params_indexed`, `dgx_ui_params_soft_picture`,
-`dgx_ui_params_radio`, `dgx_ui_params_checkbox`, `dgx_ui_params_level`, `dgx_ui_params_ring`, `dgx_ui_params_nine`, `dgx_ui_params_scroll`, and
+`dgx_ui_params_radio`, `dgx_ui_params_checkbox`, `dgx_ui_params_level`, `dgx_ui_params_ring`, `dgx_ui_params_spinner`, `dgx_ui_params_nine`, `dgx_ui_params_scroll`, and
 `dgx_ui_params_text_style` and `dgx_ui_params_font_variant` for a style and a variant of a font.
 
 **What an appearance cannot do.** It may only name what the program listed: its draws, its fonts and its hands are

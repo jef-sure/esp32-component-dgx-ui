@@ -154,7 +154,7 @@ typedef struct dgx_ui_widget_t {
 | `DGX_UI_BUTTON` | кнопка: срабатывает по нажатию |
 | `DGX_UI_INPUT` | поле ввода |
 | `DGX_UI_DROPDOWN` | выпадающий список: кнопка, которая показывает выбранный вариант. Варианты — строки его текста, значение — выбранный вариант. Когда кнопка сработала, программа открывает его список вызовом `dgx_ui_dropdown_open()` |
-| `DGX_UI_OWN` | свой вид: рисуется обликом программы, данные лежат в `own`; если у облика указано поведение, виджетом управляют палец и клавиши. Полоса уровня, `dgx_ui_look_level`, и кольцевая шкала, `dgx_ui_look_ring`, из библиотеки — тоже облики для него |
+| `DGX_UI_OWN` | свой вид: рисуется обликом программы, данные лежат в `own`; если у облика указано поведение, виджетом управляют палец и клавиши. Полоса уровня, `dgx_ui_look_level`, кольцевая шкала, `dgx_ui_look_ring`, и индикатор ожидания, `dgx_ui_look_spinner`, из библиотеки — тоже облики для него |
 | `DGX_UI_RADIO` | радиокнопка, одна из группы. Группа — это место: у каждой её кнопки указано одно и то же `value`. Кнопка соответствует числу в своём `step` и выбрана, пока в месте лежит это число; кнопка без места не выбрана никогда. Щелчок или клавиша «активировать», пока кнопка в фокусе, пишет её число: её `on_event()` получает `DGX_UI_EVENT_CHANGED`, если место изменилось, а кнопке, которая была выбрана, ничего не сообщается. Её значение — значение группы, пределами `min` и `max` не ограничивается |
 
 **Флаги**
@@ -1188,6 +1188,7 @@ static const dgx_ui_widget_t title_w = DGX_UI_LABEL("Settings", &st_title, .want
 | `dgx_ui_look_picture_button` | кнопка, переключатель или радиокнопка с картинкой в 1 бит на лицевой стороне кнопки; нажимается и получает рамку, как кнопка | `dgx_ui_button_look_t` |
 | `dgx_ui_look_level` | полоса уровня на виджете вида `DGX_UI_OWN`: значение его места в виде закрашенной части прямоугольника от одного края, цвет по диапазонам значения | `dgx_ui_level_look_t` |
 | `dgx_ui_look_ring` | кольцевая шкала на виджете вида `DGX_UI_OWN`: значение его места в виде дуги кольца, цвет по диапазонам значения, внутри кольца — виджеты | `dgx_ui_ring_look_t` |
+| `dgx_ui_look_spinner` | индикатор ожидания на виджете вида `DGX_UI_OWN`: дуга кольца, которая сама идёт по кругу, пока виджет показан; внутри кольца — виджеты | `dgx_ui_spinner_look_t` |
 | `dgx_ui_look_picture` | картинка или значок в 1 бит, посередине прямоугольника | `dgx_ui_picture_look_t` |
 | `dgx_ui_look_rgb565` | картинка или значок RGB565. Нужны `CONFIG_DGX_ENABLE_VSCREEN` и 16-битный экран, а на 18 или 24 битах — `dgx_ui_strips_pictures`. Такую картинку рисует и `dgx_ui_look_soft_picture` — рисованием картинок DGX, на любом экране и без виртуального экрана | `dgx_ui_picture_look_t` |
 | `dgx_ui_look_nine` | контейнер или рамка в виде рамки из девяти картинок, которые даёт облик программы; без них — только цвет 2 | `dgx_ui_nine_look_t` |
@@ -1221,6 +1222,7 @@ static const dgx_ui_widget_t title_w = DGX_UI_LABEL("Settings", &st_title, .want
 | `dgx_ui_draw_picture_button` | `dgx_ui_look_picture_button` | `dgx_ui_button_look_t` |
 | `dgx_ui_draw_level` | `dgx_ui_look_level` | `dgx_ui_level_look_t` |
 | `dgx_ui_draw_ring` | `dgx_ui_look_ring` | `dgx_ui_ring_look_t` |
+| `dgx_ui_draw_spinner` | `dgx_ui_look_spinner` | `dgx_ui_spinner_look_t` |
 | `dgx_ui_draw_picture` | `dgx_ui_look_picture` | `dgx_ui_picture_look_t` |
 | `dgx_ui_draw_rgb565` | `dgx_ui_look_rgb565` | `dgx_ui_picture_look_t` |
 | `dgx_ui_draw_indexed` | `dgx_ui_look_indexed` | `dgx_ui_picture_look_t` |
@@ -1323,6 +1325,16 @@ typedef struct dgx_ui_ring_look_t {
     const dgx_ui_band_t *bands;      /* the colours of the arc, the lowest band first */
     const struct dgx_ui_ring_soft_t *soft; /* NULL, hard edges; &dgx_ui_ring_soft, soft ones */
 } dgx_ui_ring_look_t;
+
+typedef struct dgx_ui_spinner_look_t {
+    uint8_t  fill, track;  /* the arc; the rest of the ring */
+    uint8_t  paper;        /* around the ring and inside it; DGX_UI_PAPER: what lies under the widget */
+    uint8_t  width;        /* of the ring, in points; not less than the radius: a disc */
+    uint16_t arc;          /* of the arc, in degrees, 1 to 359 */
+    uint16_t steps;        /* places of the arc in a turn, 1 to 360 */
+    uint16_t turn_ms;      /* a turn, in ms; a step is turn_ms / steps, 1 ms at least */
+    const struct dgx_ui_ring_soft_t *soft; /* NULL, hard edges; &dgx_ui_ring_soft, soft ones */
+} dgx_ui_spinner_look_t;
 
 typedef struct dgx_ui_nine_look_t {
     const dgx_ui_picture_t *pieces; /* nine, row after row, the corners, the edges and the middle; NULL: the fill alone */
@@ -1500,6 +1512,17 @@ static const dgx_ui_look_t        look_touch_switch = {.draw = dgx_ui_draw_switc
 единственный случай, когда пиксель пишется дважды. На экране, который не читается, края к фону остаются жёсткими, а
 края между цветами самого кольца — мягкими. Счёт идёт в целых числах и одинаков на всех чипах. `NULL`, по умолчанию, —
 жёсткое кольцо; мягкие края стоят около 1,7 КБ, и в программу, которая ими не пользуется, они не попадают.
+
+Индикатор ожидания — виджет вида `DGX_UI_OWN`, у которого указан `dgx_ui_look_spinner`, для ожидания неизвестной длины:
+без значения, без поведения, без кода. Его облик, `dgx_ui_spinner_look_t`, 16 байт<!-- sizeof dgx_ui_spinner_look_t -->
+на 32-битном чипе, ставит кольцо так же, как кольцевая шкала: посередине прямоугольника, толщиной `width` точек, с
+вложенными виджетами внутри. Дуга, `arc` градусов цвета `fill` поверх `track`, идёт по часовой стрелке от верха, `steps`
+положений за оборот в `turn_ms`: она стоит в положении `now_ms / (turn_ms / steps)`, шаг не меньше 1 мс, поэтому
+индикатор, нарисованный заново, частью или в другом дереве, стоит там же. На каждом шаге пишутся только пиксели кольца,
+бумага и вложенные виджеты остаются как есть, и облик просит вызвать его к следующему шагу (`dgx_ui_wake_in()`).
+Выключенный стоит на месте и показывает одну дорожку; скрытый времени не просит. По умолчанию — дуга в 90 градусов
+цвета 3 поверх цвета 2, толщина 3 точки, 24 положения за оборот в 1200 мс. `soft` — мягкие края кольцевой шкалы.
+Рецепт: [Индикатор ожидания](cookbook.md#индикатор-ожидания).
 
 Рамка из девяти картинок — контейнер или рамка, облик которых рисует `dgx_ui_draw_nine` со своими картинками,
 `dgx_ui_nine_look_t`, 8 байт<!-- sizeof dgx_ui_nine_look_t --> на 32-битном чипе. Девять картинок построчно: левый
@@ -1992,6 +2015,7 @@ typedef struct dgx_ui_load_error_t { int code; int offset; char name[24]; } dgx_
 | `"checkbox"` | `mark`; `focused`°; `disabled`; `sign`; `inside`°; `pressed`°; `ink`; `ink_disabled`; `paper`° |
 | `"level"` | `fill`; `track`°; `from`: `"left"`, `"bottom"`, `"right"`, `"top"`; `bands_by`: `"value"`, `"place"`; `bands` |
 | `"ring"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft` |
+| `"spinner"` | `fill`; `track`; `paper`°; `width` 0…255; `arc` 1…359; `steps` 1…360; `turn_ms` 1…65535; `soft` |
 | `"nine"` | `fill`; `ink`; `pieces`: имя картинок программы, которых в таблице не меньше 9 |
 | `"scroll"` | `track`; `knob`; `focused`°; `arrows`°; `width` 0…32 |
 
@@ -2083,7 +2107,7 @@ static const dgx_ui_params_t dial_described = DGX_UI_PARAMS(dial_params_t, 1u <<
 `dgx_ui_params_picture_button`, `dgx_ui_params_input`, `dgx_ui_params_switch`, `dgx_ui_params_slider`,
 `dgx_ui_params_list`, `dgx_ui_params_dropdown`, `dgx_ui_params_picture`, `dgx_ui_params_rgb565`,
 `dgx_ui_params_indexed`, `dgx_ui_params_soft_picture`, `dgx_ui_params_radio`, `dgx_ui_params_checkbox`, `dgx_ui_params_level`,
-`dgx_ui_params_ring`, `dgx_ui_params_nine`, `dgx_ui_params_scroll`, а для стиля и варианта шрифта — `dgx_ui_params_text_style` и `dgx_ui_params_font_variant`.
+`dgx_ui_params_ring`, `dgx_ui_params_spinner`, `dgx_ui_params_nine`, `dgx_ui_params_scroll`, а для стиля и варианта шрифта — `dgx_ui_params_text_style` и `dgx_ui_params_font_variant`.
 
 **Чего внешний вид не может.** Он может указать только то, что перечислила программа: функции рисования, шрифты и
 почерки — из её таблиц; параметры функции кладутся по её описанию; каждый цвет — индекс меньше числа цветов,
