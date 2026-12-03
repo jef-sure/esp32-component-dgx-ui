@@ -213,9 +213,9 @@ class AgentCalls:
         return calls.answer(request, 200) or True
 
 
-def handler_of(desk, project, token, port, page):
+def handler_of(desk, project, token, port, page, examples=None):
     """The builder's handler of dgx_ui_serve.py, with the calls of the page to the agent (AgentCalls) first."""
-    Page = serve.handler_of(project, token, port, page)
+    Page = serve.handler_of(project, token, port, page, examples)
     agent = AgentCalls(desk, serve.Calls(project, token, port, page))
 
     class AgentPage(Page):
@@ -524,6 +524,7 @@ def main():
                         "whose server serves the builder")
     parser.add_argument("--serve", action="store_true", help="no agent: serve the builder and print its link, until Ctrl-C")
     parser.add_argument("--project", type=pathlib.Path, default=pathlib.Path.cwd(), help="the project's folder; the current one by default")
+    parser.add_argument("--examples", type=pathlib.Path, default=None, help="the folder of the pool of examples; the examples/ of the builder's copy by default")
     args = parser.parse_args()
     if args.install:
         return install(args.standalone)
@@ -548,7 +549,7 @@ def main():
     page, said = serve.page_copy(os.path.realpath(args.project))
     if said:
         print(said, file=sys.stderr, flush=True)  # stdout is MCP's
-    server.RequestHandlerClass = handler_of(desk, args.project, token, port, page)
+    server.RequestHandlerClass = handler_of(desk, args.project, token, port, page, args.examples)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     link = f"http://{serve.ADDRESS}:{port}/editor/#project={token}&agent=1"

@@ -52,7 +52,7 @@ SERVED = ROOT / "editor"  # the builder's files: nothing else of the component i
 DEFAULT_PORT = 8741  # fixed, so that the page's origin, and the settings it keeps in the browser, stay from run to run
 LONGEST_BODY = 4 * 1024 * 1024
 TIMEOUT_S = 20  # a connection that sends nothing for so long is closed: a body cut short ends so too
-SERVER_API = 2  # the calls of the server the builder's page makes: a page of another number is not served by this one
+SERVER_API = 3  # the calls of the server the builder's page makes: a page of another number is not served by this one
 # what a page served may do: its own scripts and module, its own address to call, nothing of another host. Vue compiles
 # the builder's templates in the browser by Function(), so 'unsafe-eval'; the preview's module needs 'wasm-unsafe-eval'.
 # No frame-ancestors: the browser of VS Code shows the page in a frame of its own; a page of another site that frames it
@@ -1500,6 +1500,89 @@ def new_images(root, asked):
     return {"path": rel, "from": f"{lists}:{after.count(chr(10))}", "call": call}, None
 
 
+# the pool of examples: each a whole project in a folder of its key, described by its example.json
+EXAMPLE_KEY = re.compile(r"[A-Za-z0-9_]{1,40}")
+EXAMPLE_KEPT_OUT = ("CMakeLists.txt", "idf_component.yml", "main.c")  # of main/: what the builder does not copy as a file
+MOST_EXAMPLE_FILES = 64
+
+
+def example_folder(pool, key):
+    """The folder of an example of the pool, its links followed and still inside it; None for a key not of the form or
+    no such folder."""
+    if not isinstance(key, str) or not EXAMPLE_KEY.fullmatch(key) or not pool:
+        return None
+    pool = os.path.realpath(pool)
+    folder = os.path.realpath(os.path.join(pool, key))
+    return folder if inside(pool, folder) and folder != pool and os.path.isfile(os.path.join(folder, "example.json")) else None
+
+
+def examples_of(pool):
+    """The examples of a pool by their order: each example.json of a folder, of "dgx-ui-example": 1, with its key, the
+    folder's name, and its pages, the files its main/CMakeLists.txt makes trees of."""
+    found = []
+    try:
+        names = sorted(os.listdir(pool)) if pool else []
+    except OSError:
+        return []
+    for key in names:
+        folder = example_folder(pool, key)
+        if not folder:
+            continue
+        try:
+            with open(os.path.join(folder, "example.json"), encoding="utf-8") as source:
+                said = json.loads(source.read(LONGEST_BODY))
+            with open(os.path.join(folder, "main", "CMakeLists.txt"), encoding="utf-8") as source:
+                lists = without_comments(source.read(LONGEST_BODY))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(said, dict) or said.get("dgx-ui-example") != 1:
+            continue
+        pages = [words[0] for words in (call_words(lists, call.end()) for call in TREE_CALL.finditer(lists)) if words]
+        found.append({**said, "key": key, "pages": pages})
+    return sorted(found, key=lambda one: (one.get("order") if isinstance(one.get("order"), (int, float)) else 1e9, one["key"]))
+
+
+def example_files(pool, key):
+    """What starting from an example writes: {"files": {rel: text}, "binary": {rel: base64}, "lines": [line], "main":
+    text}, the files of its main/ but its CMakeLists.txt, idf_component.yml and main.c, by their path from main/; the lines
+    of main/CMakeLists.txt after idf_component_register(); the text of main/main.c. None for no such example."""
+    folder = example_folder(pool, key)
+    if not folder:
+        return None
+    main = os.path.join(folder, "main")
+    files, binary = {}, {}
+    for top, dirs, names in os.walk(main):
+        dirs[:] = sorted(one for one in dirs if not one.startswith("."))
+        for name in sorted(names):
+            path = os.path.join(top, name)
+            rel = os.path.relpath(path, main).replace(os.sep, "/")
+            if name.startswith(".") or rel in EXAMPLE_KEPT_OUT or os.path.islink(path) or not inside(folder, os.path.realpath(path)):
+                continue
+            if len(files) + len(binary) >= MOST_EXAMPLE_FILES:
+                return None
+            with open(path, "rb") as source:
+                data = source.read(LONGEST_BODY + 1)
+            if len(data) > LONGEST_BODY:
+                return None
+            try:
+                files[rel] = data.decode("utf-8")
+            except UnicodeDecodeError:
+                binary[rel] = base64.b64encode(data).decode()
+    try:
+        with open(os.path.join(main, "CMakeLists.txt"), encoding="utf-8") as source:
+            lists = source.read(LONGEST_BODY)
+        with open(os.path.join(main, "main.c"), encoding="utf-8") as source:
+            main_text = source.read(LONGEST_BODY)
+    except (OSError, UnicodeDecodeError):
+        return None
+    call = REGISTER.search(without_comments(lists))
+    end = call_end(without_comments(lists), call.end()) if call else -1
+    if end < 0:
+        return None
+    lines = [line.rstrip() for line in lists[end + 1:].replace("\r\n", "\n").split("\n")[1:] if line.strip()]
+    return {"files": files, "binary": binary, "lines": lines, "main": main_text}
+
+
 # the types of what editor/ holds, a fixed table: a guess of the system's (mimetypes reads the registry of Windows and
 # /etc/mime.types) that took .js for text/plain would keep the page's scripts from running
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -1512,8 +1595,9 @@ class Calls:
     it owns, prefix + "/editor/..." and prefix + "/project...", whole, and returns True; any other path it leaves,
     False. The page is served from the editor/ of page, a copy of dgx-ui that page_copy() took, else this one's."""
 
-    def __init__(self, project, token, port, page=None, prefix=""):
+    def __init__(self, project, token, port, page=None, prefix="", examples=None):
         self.root, self.served = os.path.realpath(project), os.path.realpath(os.path.join(page or ROOT, "editor"))
+        self.examples = os.path.realpath(examples) if examples else os.path.join(page or ROOT, "examples")
         self.token, self.port, self.prefix = token, port, prefix
         self.own_origin = f"http://{ADDRESS}:{port}"
         self.journal, self.writing = Journal(), threading.Lock()
@@ -1555,7 +1639,7 @@ class Calls:
             if not (path == self.prefix or path.startswith(self.prefix + "/")):
                 return False
             path = path[len(self.prefix):]
-        if not (path in ("/editor", "/project") or path.startswith(("/editor/", "/project/"))):
+        if not (path in ("/editor", "/project", "/examples") or path.startswith(("/editor/", "/project/", "/examples/"))):
             return False
         if request.command == "GET":
             self.get(request, address, path)
@@ -1570,6 +1654,8 @@ class Calls:
             return self.answer(request, 403, {"error": "another Host"})
         if path == "/project" or path.startswith("/project/"):
             return self.project(request, address, path)
+        if path == "/examples" or path.startswith("/examples/"):
+            return self.pool(request, address, path)
         if path == "/editor":
             # the folder asked without its slash: to the folder, as a browser's relative paths of its page need
             request.send_response(301)
@@ -1600,6 +1686,20 @@ class Calls:
         request.end_headers()
         request.wfile.write(body)
         return None
+
+    def pool(self, request, address, path):
+        """The pool of examples: GET /examples, the examples; GET /examples/one?key=, what starting from one writes."""
+        if not self.by_token(request):
+            return self.answer(request, 401, {"error": "the token of the link"})
+        if path == "/examples":
+            return self.answer(request, 200, examples_of(self.examples))
+        if path == "/examples/one":
+            key = urllib.parse.parse_qs(address.query).get("key", [""])[0]
+            if not EXAMPLE_KEY.fullmatch(key):
+                return self.answer(request, 400, {"error": "an example's key is letters, digits and _"})
+            one = example_files(self.examples, key)
+            return self.answer(request, 200, one) if one else self.answer(request, 404, {"error": f"{key}: no such example"})
+        return self.answer(request, 404)
 
     def project(self, request, address, path):
         if not self.by_token(request):
@@ -1727,18 +1827,18 @@ class Calls:
         return self.answer(request, 200)
 
 
-def mounted(project, token, port, prefix):
+def mounted(project, token, port, prefix, examples=None):
     """The builder for another server on this computer, its page mounting the builder's (boards' tools/boards_mcp.py
     --serve): handle(request) of its http.server handler answers prefix + "/editor/..." and prefix + "/project...", by
     the rules of this server, with its token and port, and returns True; for any other path it returns False and sends
     nothing. The page is the project's copy's, as page_copy() takes it. The agent's /agent/* are not served."""
-    return Calls(project, token, port, page_copy(project)[0], prefix).handle
+    return Calls(project, token, port, page_copy(project)[0], prefix, examples).handle
 
 
-def handler_of(project, token, port, page=None):
+def handler_of(project, token, port, page=None, examples=None):
     """The handler of this server: the builder's files and calls, by Calls with no prefix; allowed(), by_token(),
     from_own_page() and answer() for a handler that extends it (tools/dgx_ui_mcp.py)."""
-    calls = Calls(project, token, port, page)
+    calls = Calls(project, token, port, page, examples=examples)
 
     class Page(http.server.BaseHTTPRequestHandler):
         timeout = TIMEOUT_S
@@ -1829,6 +1929,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project", type=pathlib.Path, default=pathlib.Path.cwd(), help="the project's folder; the current one by default")
     parser.add_argument("--port", type=int, default=None, help=f"the port; {DEFAULT_PORT} by default, any free one when it is taken")
+    parser.add_argument("--examples", type=pathlib.Path, default=None, help="the folder of the pool of examples; the examples/ of the builder's copy by default")
     args = parser.parse_args()
     if not args.project.is_dir():
         parser.error(f"--project {args.project}: no such folder")
@@ -1844,7 +1945,7 @@ def main():
     page, said = page_copy(os.path.realpath(args.project))
     if said:
         print(said, flush=True)
-    server.RequestHandlerClass = handler_of(args.project, token, port, page)
+    server.RequestHandlerClass = handler_of(args.project, token, port, page, args.examples)
     server.daemon_threads = True
     print(f"http://{ADDRESS}:{port}/editor/#project={token}", flush=True)
     print(f"The builder reads and writes {args.project.resolve()}", flush=True)

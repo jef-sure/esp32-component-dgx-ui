@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 1,
+  "name": "Tiny",
+  "say": "A clock of one label, for the tests of the pool.",
+  "code": "One function, tiny_tick, writes the time every second.",
+  "least": [240, 240]
+}

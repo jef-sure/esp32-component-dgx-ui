@@ -6,7 +6,7 @@
 
 // the calls of the server this page makes, by their number: the server serves a page of its own number alone
 // (tools/dgx_ui_serve.py SERVER_API), as it reads it here
-const DGX_UI_SERVER_API = 2;
+const DGX_UI_SERVER_API = 3;
 
 // prefix: the server's paths under it, a page that mounts the builder (tools/dgx_ui_serve.py mounted()); '' this server's
 async function dgxUiServerHost(token, prefix = '') {
@@ -102,6 +102,18 @@ async function dgxUiServerHost(token, prefix = '') {
         // a names file for a page, {folder, page, name, text}: its file, NAMES in the page's call; {path, from, call}
         async addNames(asked) {
             const response = await call('/project/names', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
+        // the pool of examples to start a page from: [{key, name, say, code, needs, least, order, pages}]
+        async examples() {
+            const response = await call('/examples');
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
+        // what starting from an example writes: {files: {rel: text}, binary: {rel: base64}, lines, main}
+        async exampleFiles(key) {
+            const response = await call(`/examples/one?key=${encodeURIComponent(key)}`);
             if (!response.ok) throw await refused(response);
             return response.json();
         },

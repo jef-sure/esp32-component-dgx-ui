@@ -491,6 +491,34 @@ try:
     keys = [journal.done(str(project), journal.begin(str(project), [])) for _ in range(journal.JOURNAL_KEPT + 1)]
     check(keys[0] not in journal.entries and keys[-1] in journal.entries and len(journal.entries) == journal.JOURNAL_KEPT, "the journal keeps its last writes alone")
 
+    # the pool of examples, by the token: its examples by their order, each with its key and its pages; what starting from
+    # one writes, the main source, the list and idf_component.yml kept out; a key not of the form refused, a pool not
+    # there empty
+    pool = here / "examples"
+    examples_process, examples_port, examples_token, said = start(project, "--port", "0", "--examples", str(pool))
+
+    def pool_ask(path, token_given=True):
+        connection = http.client.HTTPConnection("127.0.0.1", examples_port, timeout=10)
+        headers = {"Host": f"127.0.0.1:{examples_port}", **({"Authorization": f"Bearer {examples_token}"} if token_given else {})}
+        connection.request("GET", path, headers=headers)
+        response = connection.getresponse()
+        answer = (response.status, response.read())
+        connection.close()
+        return answer
+    status, body = pool_ask("/examples")
+    listed = json.loads(body) if status == 200 else []
+    check(status == 200 and [one["key"] for one in listed] == ["tiny"] and listed[0]["pages"] == ["tiny.json"] and listed[0]["name"] == "Tiny",
+          f"the pool: {status} {body[:200]}")
+    status, body = pool_ask("/examples/one?key=tiny")
+    one = json.loads(body) if status == 200 else {}
+    check(status == 200 and sorted(one.get("files", {})) == ["tiny.c", "tiny.json", "tiny_look.json"] and one["lines"][0] == "dgx_ui_appearance(tiny_look.json)" and
+          "board_dgx_ui_run" in one["main"] and not one["binary"], f"what starting from tiny writes: {status} {body[:300]}")
+    check(pool_ask("/examples/one?key=../x")[0] == 400 and pool_ask("/examples/one?key=none")[0] == 404, "a key not of the form, an example not there: refused")
+    check(pool_ask("/examples", token_given=False)[0] == 401 and pool_ask("/examples/one?key=tiny", token_given=False)[0] == 401, "no token: refused")
+    stop(examples_process)
+    check(server_module().examples_of(str(work / "none")) == [] and server_module().examples_of(str(here.parent.parent / "examples")) == [],
+          "a pool not there, and the folder of programs that hold no example.json: no example")
+
     # whose a file of the program is: new where none is, ours while it is as the builder wrote it, a line end of another
     # editor aside, changed by a byte or when the list is gone; a list that does not read is empty
     own = work / "own"

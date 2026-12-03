@@ -1,0 +1,13 @@
+{
+  "dgx-ui": 1,
+  "name": "tiny",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "children": [
+      {"kind": "box", "flags": ["rest"]},
+      {"kind": "label", "text": "00:00", "style": "big", "text_size": 8, "tick_ms": 1000, "on_event": "tiny_tick"},
+      {"kind": "box", "flags": ["rest"]}
+    ]
+  }
+}
