@@ -315,6 +315,26 @@ const boxOf = (store, widgetPath) => {
     check(store.addChild('icon') && same(store.selection, [3, 1]), 'in a box: its last child');
     check(store.verdicts.page.code === 0 && /"icon"[^\n]*"look": null/.test(store.files['main/home.json'].text),
           'an icon, which the loader finds no look for, given "look": null in the same step');
+    /* the palette's two places for a box: into it, after it; none after the root; a copy of no id, undone in one step */
+    store.select([3]);
+    const length = store.tree.length;
+    check(store.addChild('label', 'after') && same(store.selection, [4]) && store.tree.length === length + 1, 'a box selected, after it: its sibling');
+    check(store.undo() && store.tree.length === length, 'undone');
+    store.select([3]);
+    check(store.addChild('label', 'into') && same(store.selection, [3, 2]), 'a box selected, into it: its last child');
+    check(store.undo(), 'undone');
+    store.select([]);
+    check(!store.addChild('label', 'after') && store.said.at(-1).wrong, 'the root: no place after it, said');
+    store.select([0]);
+    check(!store.addChild('label', 'into') && store.said.at(-1).wrong, 'a label: nothing into it, said');
+    const before = store.tree.length;
+    check(store.setKey('id', 'title') && store.copy() && same(store.selection, [1]) && store.tree[2].kind === 'label' && store.tree[2].id === null &&
+          store.tree[1].id === 'title' && store.verdicts.page.code === 0, 'a copy after the label, with no id, taken');
+    check(store.undo() && store.tree.length === before, 'the copy undone in one step');
+    check(store.undo(), 'the id undone');
+    store.select([]);
+    check(!store.copy(), 'the root is not copied');
+    store.select([3, 1]);
     const steps = store.raw.histories.get('main/home.json').past.length;
     check(store.move(-1) && same(store.selection, [3, 0]) && store.tree.find((one) => one.key === '3.0').kind === 'icon', 'moved up');
     check(store.move(-1) === false, 'not past the first');

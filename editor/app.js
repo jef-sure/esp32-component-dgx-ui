@@ -29,6 +29,26 @@ const dgxUiBuilderMount = (() => {
     // a list shows the name and, after it, the word the file holds
     const KIND_WORDS = { box: 'Box', frame: 'Frame', label: 'Label', picture: 'Picture', icon: 'Icon', list: 'List', switch: 'Switch',
                          slider: 'Slider', button: 'Button', input: 'Input field', dropdown: 'Dropdown', own: 'The program\'s own', radio: 'Radio button' };
+    // the kinds of the palette, by what they are for; a kind of the format in none is put under the last
+    const PALETTE = { text: ['label', 'input'], controls: ['button', 'switch', 'radio', 'slider', 'dropdown', 'list'], pictures: ['picture', 'icon'],
+                      layout: ['box', 'frame', 'own'] };
+    const PALETTE_WORDS = { text: 'Text', controls: 'Controls', pictures: 'Pictures', layout: 'Layout' };
+    // a small drawing of each kind for the palette, 28 by 20
+    const KIND_ICONS = {
+        label: '<text x="14" y="15" text-anchor="middle" font-size="13" fill="currentColor" font-family="system-ui">Aa</text>',
+        input: '<rect x="3" y="4" width="22" height="12" rx="2" fill="none" stroke="currentColor"/><path d="M7 7v6" stroke="currentColor"/>',
+        button: '<rect x="3" y="4" width="22" height="12" rx="2" fill="currentColor" opacity=".55"/>',
+        switch: '<rect x="5" y="5" width="18" height="10" rx="5" fill="none" stroke="currentColor"/><circle cx="18" cy="10" r="3" fill="currentColor"/>',
+        radio: '<circle cx="14" cy="10" r="6" fill="none" stroke="currentColor"/><circle cx="14" cy="10" r="2.5" fill="currentColor"/>',
+        slider: '<path d="M3 10h22" stroke="currentColor"/><rect x="15" y="5" width="3" height="10" fill="currentColor"/>',
+        dropdown: '<rect x="3" y="4" width="22" height="12" rx="2" fill="none" stroke="currentColor"/><path d="M17 9l3 3 3-3" fill="none" stroke="currentColor"/>',
+        list: '<path d="M4 5h20M4 10h20M4 15h20" stroke="currentColor"/>',
+        picture: '<rect x="5" y="3" width="18" height="14" fill="none" stroke="currentColor"/><path d="M5 15l6-6 4 4 3-2 5 5" fill="none" stroke="currentColor"/>',
+        icon: '<rect x="9" y="5" width="10" height="10" fill="none" stroke="currentColor"/><path d="M9 5l10 10M19 5L9 15" stroke="currentColor"/>',
+        box: '<rect x="4" y="3" width="20" height="14" fill="none" stroke="currentColor" stroke-dasharray="3 2"/>',
+        frame: '<rect x="4" y="3" width="20" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
+        own: '<text x="14" y="15" text-anchor="middle" font-size="13" fill="currentColor" font-family="ui-monospace,monospace">{ }</text>',
+    };
     // the tabs of the pane beside the panel: the widget selected, the page's files, its appearance, its names file
     const TAB_WORDS = { properties: 'Widget', page: 'Page', appearance: 'Appearance', names: 'Names' };
     // what a widget that draws nothing lacks, said on its stand-in (store.js standIns)
@@ -248,14 +268,21 @@ const dgxUiBuilderMount = (() => {
         components: { FontSize },
         setup() {
             const words = useWords(), store = words.store;
-            const kind = ref('label');
             const label = (item) => words.widgetName(item) + (item.text !== null ? ` "${item.text}"` : '');
-            // where Add puts a widget: into the box selected, or after the widget selected
-            const addWord = computed(() => {
-                const at = store.tree.find((one) => one.key === store.selection.join('.'));
-                if (!at) return words.t('Add');
-                return store.holding.includes(at.kind) ? words.t('Add into: {0}', words.widgetName(at)) : words.t('Add after: {0}', words.widgetName(at));
+            // the palette: where its widget goes, into the box selected or after the widget selected, both offered for a box
+            // that has a place after it; a kind picked added there, the palette closed
+            const selectedItem = computed(() => store.tree.find((one) => one.key === store.selection.join('.')) ?? null);
+            const canInto = computed(() => !!selectedItem.value && store.holding.includes(selectedItem.value.kind));
+            const canAfter = computed(() => store.selection.length > 0);
+            const into = ref(true);
+            watch(() => store.palette, (open) => open && (into.value = true));
+            const goesInto = computed(() => canInto.value && (into.value || !canAfter.value));
+            const paletteKinds = computed(() => {
+                const kinds = store.format?.kinds ?? [], placed = Object.values(PALETTE).flat();
+                return Object.entries(PALETTE).map(([group, list], k, all) => ({ group, kinds: [...list.filter((one) => kinds.includes(one)),
+                    ...(k === all.length - 1 ? kinds.filter((one) => !placed.includes(one)) : [])] }));
             });
+            const pick = (kind) => store.addChild(kind, goesInto.value ? 'into' : 'after') && (store.palette = false);
             const onKey = (event) => {
                 if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                     event.preventDefault();
@@ -340,7 +367,7 @@ const dgxUiBuilderMount = (() => {
                 showInPane(document.querySelector('.dgx-ui-builder .new-font input'));
                 document.querySelector('.dgx-ui-builder .new-font input')?.focus();
             });
-            return { ...words, kind, label, addWord, onKey, isSelected, isRefused, adding, pageName, pageFolder, folders, plan, startAdding, make,
+            return { ...words, label, selectedItem, canInto, canAfter, into, goesInto, paletteKinds, pick, PALETTE_WORDS, KIND_ICONS, onKey, isSelected, isRefused, adding, pageName, pageFolder, folders, plan, startAdding, make,
                      fontAdding, font, faceFilter, fontPlan, shownFaces, startFont, makeFont, fontState, sizing, sizeTyped, sizePlan, startSizing,
                      applySize, sizeSaid, stale };
         },
@@ -412,19 +439,33 @@ const dgxUiBuilderMount = (() => {
                 </details>
                 <div v-if="store.current" class="widgets" tabindex="0" @keydown="onKey">
                     <div class="heading">{{ t('Widgets') }}</div>
+                    <template v-if="store.selected">
+                        <button class="add-button" :aria-expanded="store.palette" @click="store.palette = !store.palette">+ {{ t('Add a widget') }}</button>
+                        <div v-if="store.palette" class="palette" role="dialog" :aria-label="t('Add a widget')">
+                            <div class="where"><span>{{ t('It goes:') }}</span>
+                                <span v-if="canInto && canAfter" class="seg">
+                                    <button :class="{ here: into }" @click="into = true">{{ t('Into {0}', widgetName(selectedItem)) }}</button>
+                                    <button :class="{ here: !into }" @click="into = false">{{ t('After it') }}</button></span>
+                                <strong v-else>{{ goesInto ? t('Into {0}', widgetName(selectedItem)) : t('After {0}', widgetName(selectedItem)) }}</strong>
+                                <button class="close" :title="t('Close (Esc)')" :aria-label="t('Close (Esc)')" @click="store.palette = false">×</button></div>
+                            <template v-for="one in paletteKinds" :key="one.group">
+                                <h3>{{ t(PALETTE_WORDS[one.group]) }}</h3>
+                                <div class="kinds"><button v-for="kind in one.kinds" :key="kind" :data-kind="kind" @click="pick(kind)">
+                                    <svg viewBox="0 0 28 20" aria-hidden="true" v-html="KIND_ICONS[kind] ?? ''"></svg>{{ kindName(kind) }}</button></div>
+                            </template>
+                        </div>
+                        <div class="operations">
+                            <button @click="store.move(-1)" :disabled="!store.selection.length" :title="t('Up')" :aria-label="t('Up')">↑</button>
+                            <button @click="store.move(1)" :disabled="!store.selection.length" :title="t('Down')" :aria-label="t('Down')">↓</button>
+                            <button @click="store.wrap()" :title="t('in a box of its own')">{{ t('Wrap') }}</button>
+                            <button @click="store.copy()" :disabled="!store.selection.length" :title="t('a copy after it, with no name for the program') + ' (Ctrl+D)'">{{ t('Copy') }}</button>
+                            <button class="delete" @click="store.remove()" :disabled="!store.selection.length" :title="'Delete'">{{ t('Delete') }}</button>
+                        </div>
+                    </template>
                     <p v-if="store.readError" class="wrong">{{ t(LONG_TEXTS.unread, t(store.readError.why), store.readError.byte) }}
                         <button @click="store.showText('page')">{{ t('Show the text') }}</button></p>
                     <button v-for="item in store.tree" :key="item.key" class="node" :class="{ here: isSelected(item), refused: isRefused(item) }"
                             :style="{ paddingLeft: (6 + 14 * item.depth) + 'px' }" @click="store.select(item.path), store.setTab('properties')">{{ label(item) }}</button>
-                </div>
-                <div v-if="store.selected" class="operations">
-                    <select v-model="kind" :aria-label="t('Kind')">
-                        <option v-for="one in store.format.kinds" :key="one" :value="one" :title="one">{{ kindName(one) }}</option></select>
-                    <button class="add-button" @click="store.addChild(kind)" :title="t('a widget into the box selected, or after the widget selected')">{{ addWord }}</button>
-                    <button @click="store.remove()" :disabled="!store.selection.length">{{ t('Delete') }}</button>
-                    <button @click="store.move(-1)" :disabled="!store.selection.length" :title="t('Up')">↑</button>
-                    <button @click="store.move(1)" :disabled="!store.selection.length" :title="t('Down')">↓</button>
-                    <button @click="store.wrap()" :title="t('in a box of its own')">{{ t('Wrap') }}</button>
                 </div>
                 <p v-if="store.boardsLine && store.project?.boards" class="note boards">{{ store.project.boards.copy
                     ? t(LONG_TEXTS.boardsCopy, store.project.boards.copy) : t(LONG_TEXTS.boards) }}</p>
@@ -535,7 +576,7 @@ const dgxUiBuilderMount = (() => {
                         <p>{{ t('The page is empty. Its first widget:') }}</p>
                         <button @click="firstStep('label')">{{ t('Add a label') }}</button>
                         <button @click="firstStep('button')">{{ t('Add a button') }}</button>
-                        <button @click="store.select([])">{{ t('All kinds…') }}</button>
+                        <button @click="store.select([]), (store.palette = true)">{{ t('All kinds…') }}</button>
                     </div>
                     <p v-if="making.length" class="on-panel making">{{ t('the font {0} is being made…', making.join(', ')) }}</p>
                 </div>
@@ -1498,8 +1539,13 @@ const dgxUiBuilderMount = (() => {
                     store.save(true);
                     return;
                 }
+                if (event.key === 'Escape' && store.palette) {
+                    store.palette = false;
+                    return;
+                }
                 if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
-                if (command && key === 'z' && !event.shiftKey) event.preventDefault(), store.undo();
+                if (command && key === 'd' && store.view === 'page' && store.current) event.preventDefault(), store.copy();
+                else if (command && key === 'z' && !event.shiftKey) event.preventDefault(), store.undo();
                 else if (command && (key === 'y' || (key === 'z' && event.shiftKey))) event.preventDefault(), store.redo();
                 else if (event.key === 'Delete' && store.view === 'page' && store.current) event.preventDefault(), store.remove();
             };

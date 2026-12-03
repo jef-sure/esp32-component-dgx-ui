@@ -379,6 +379,24 @@
         return path;
     }
 
+    // a widget copied after itself, its children with it: no "id" in the copy, as a name is one widget's; the copy's path
+    function copy(doc, path) {
+        if (!path.length) return null; // the root has no place beside it
+        const widget = widgetAt(doc, path), children = childrenOf(widgetAt(doc, path.slice(0, -1)));
+        if (!widget || !children) return null;
+        const clone = (node) => (Array.isArray(node) ? node.map(clone)
+            : node && typeof node === 'object' ? Object.fromEntries(Object.entries(node).map(([key, value]) => [key, clone(value)])) : node);
+        const twin = clone(widget);
+        const unnamed = (node) => {
+            node.entries = node.entries.filter(([name]) => name.value !== 'id');
+            for (const child of childrenOf(node)?.items ?? []) if (child.t === 'object') unnamed(child);
+        };
+        unnamed(twin);
+        const k = path[path.length - 1] + 1;
+        children.items.splice(k, 0, twin);
+        return [...path.slice(0, -1), k];
+    }
+
     // the builder's own entry in "editor": {} when there is none
     function builderOf(doc) {
         return shown(valueOf(valueOf(doc, 'editor'), BUILDER)) ?? {};
@@ -488,7 +506,7 @@
         return found ? found.path : null;
     }
 
-    const api = { read, readText, write, widgets, widgetAt, indexOf, pathOf, samePath, setKey, removeKey, addChild, remove, move, wrap, builderOf,
+    const api = { read, readText, write, widgets, widgetAt, indexOf, pathOf, samePath, setKey, removeKey, addChild, remove, move, wrap, copy, builderOf,
                   setBuilder, shown, valueOf, entryOf, plain, stringNode, line, keyText, ordered, bytesOf, pathAtByte, byteOfUnit, unitOfByte,
                   illFormedAt, TOP_ORDER, WIDGET_ORDER, ONE_LINE, BUILDER };
     if (typeof module !== 'undefined') module.exports = api;

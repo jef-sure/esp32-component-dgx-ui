@@ -607,9 +607,18 @@ const { chrome, devtools } = require('./chrome');
         await until(`${store}.current === 'main/menu.json' && ${store}.verdicts.page.code === 0`, 'the page made again');
         /* a page of nothing but its box: what to do next said on the panel, Add named by where it puts a widget, a font
            asked before the appearance, the details of the page's call folded */
-        const addText = () => evaluate(`document.querySelector('.dgx-ui-builder .operations .add-button').textContent.trim()`);
+        // where the palette says a widget goes, the palette opened and closed again
+        const addText = async () => {
+            await evaluate(`document.querySelector('.dgx-ui-builder .add-button').click()`);
+            await until(`!!document.querySelector('.dgx-ui-builder .palette')`, 'the palette open');
+            const said = await evaluate(`[...document.querySelector('.dgx-ui-builder .palette .where').children].filter((one) => !one.classList.contains('close'))
+                                         .map((one) => one.textContent.replace(/\\s+/g, ' ').trim()).join(' ')`);
+            await evaluate(`document.querySelector('.dgx-ui-builder .palette button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+            await until(`!document.querySelector('.dgx-ui-builder .palette')`, 'Esc closes the palette');
+            return said;
+        };
         await until(`!!document.querySelector('.dgx-ui-builder .stage .empty-page')`, 'an empty page: what to do said on the panel');
-        check(await addText() === 'Add into: Box', 'Add says where: into the box selected: ' + await addText());
+        check(await addText() === 'It goes: Into Box', 'the palette says where: into the root, which has no place after it: ' + await addText());
         /* four tabs, none closed: Widget begins with its kind; Page names the page's files, and its text by Edit as text;
            Appearance, with none, its form, a font asked first; Names, with no names file, what one is for */
         const tab = (word) => evaluate(`[...document.querySelectorAll('.dgx-ui-builder .tabs button')].find((one) => one.textContent.trim() === '${word}').click()`);
@@ -666,7 +675,17 @@ const { chrome, devtools } = require('./chrome');
         await evaluate(`${store}.select([0])`);
         check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .widgets .node')].map((one) => one.textContent.trim()).join('|') === 'Box|Label "Text"'`),
               'the tree in words: the kinds, the text');
-        check(await addText() === 'Add after: Label', 'Add says where: after the label selected: ' + await addText());
+        check(await addText() === 'It goes: After Label', 'the palette says where: after the label selected: ' + await addText());
+        /* the palette: thirteen kinds at once; a click adds one there and closes it; the tree's buttons above the tree */
+        await evaluate(`document.querySelector('.dgx-ui-builder .add-button').click()`);
+        await until(`document.querySelectorAll('.dgx-ui-builder .palette .kinds button').length === 13`, 'the palette: thirteen kinds');
+        await evaluate(`document.querySelector('.dgx-ui-builder .palette .kinds button[data-kind="slider"]').click()`);
+        await until(`${store}.tree.length === 3 && ${store}.tree[2].kind === 'slider' && !document.querySelector('.dgx-ui-builder .palette')`, 'a slider added after the label, the palette closed');
+        check(await evaluate(`(() => { const tools = document.querySelector('.dgx-ui-builder .operations'), first = document.querySelector('.dgx-ui-builder .widgets .node');
+                                        return tools.getBoundingClientRect().bottom <= first.getBoundingClientRect().top; })()`), 'the tree\'s buttons above the tree');
+        await evaluate(`${store}.undo()`);
+        await until(`${store}.tree.length === 2`, 'the slider undone');
+        await evaluate(`${store}.select([0])`);
         /* the properties in groups by what a person is doing, the code's folded saying what is set; every field labelled,
            the numbers of a pair by what they are */
         await evaluate(`${store}.setKey('id', 'title')`);

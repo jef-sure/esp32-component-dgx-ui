@@ -734,6 +734,7 @@ const dgxUiBuilderStore = (() => {
             pendingCount: 0, // the pictures' PNG files waiting for a save in raw.pending: their count, which a getter can watch
             lastWrite: null, // the last write of a form to the disk, the server's journal's: {id, said}, taken back by undoWrite()
             proposal: null, // a form the agent filled: {n, kind: 'page' | 'font' | 'appearance', values, why}; the person presses its button
+            palette: false, // the kinds to add, shown at once
             agentWhys: [], // the whys of the agent's edits, the last ten: said at the foot where the dialog is the hosting page's
             appearanceError: null, // the appearance's text not read: {at, byte, why}
             appearanceAt: null, // the entry the appearance's verdict stops in: [section, name]
@@ -1899,11 +1900,15 @@ const dgxUiBuilderStore = (() => {
             // a widget of a kind: a child of the selection when it holds children, else after it in its parent; a kind
             // that takes a text is given its word; one the loader finds no look for is given "look": null in the same
             // step, by the loader's own verdict
-            addChild(kind) {
+            // where Add puts a widget: 'into' the box selected, 'after' the widget selected; nothing: into a box, else after
+            addChild(kind, where = null) {
                 const doc = this.raw.doc, format = this.raw.format;
                 if (!doc || !format.kinds.includes(kind)) return false;
+                const box = this.holding.includes(kindOf(this.selected));
+                if (where === 'into' && !box) return this.say('{0} holds no widgets: a widget goes after it', [kindOf(this.selected)], true), false;
+                if (where === 'after' && !this.selection.length) return this.say('the root has no place after it: a widget goes into it', [], true), false;
                 let parent = this.selection, at;
-                if (!this.holding.includes(kindOf(this.selected))) {
+                if (where === 'after' || (where !== 'into' && !box)) {
                     if (!this.selection.length) return false;
                     parent = this.selection.slice(0, -1), at = this.selection[this.selection.length - 1] + 1;
                 }
@@ -1937,6 +1942,13 @@ const dgxUiBuilderStore = (() => {
             wrap() {
                 const path = this.selection;
                 return this.edit((doc) => description.wrap(doc, path));
+            },
+
+            // the widget selected copied after itself, its children with it, with no "id": the copy selected
+            copy() {
+                const path = this.selection;
+                if (!path.length) return this.say('the root has no place beside it: it is not copied', [], true), false;
+                return this.edit((doc) => description.copy(doc, path));
             },
 
             undo() {
