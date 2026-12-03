@@ -296,6 +296,25 @@ function(dgx_ui_texts variable)
     set(${variable} "${texts}" PARENT_SCOPE)
 endfunction()
 
+# The program's own sources joined to the component, after idf_component_register(): dgx_ui_program(<source>...), each a
+# path from the folder of the CMakeLists. A line the builder appends, where it would never edit SRCS.
+function(dgx_ui_program)
+    set(call "dgx_ui_program(${ARGN})")
+    if(NOT ARGC)
+        message(FATAL_ERROR "${call}: one source of C or more")
+    endif()
+    if(NOT COMPONENT_LIB)
+        message(FATAL_ERROR "${call}: after idf_component_register() of the component it joins")
+    endif()
+    foreach(source IN LISTS ARGN)
+        _dgx_ui_absolute(path "${source}")
+        if(NOT EXISTS "${path}" OR IS_DIRECTORY "${path}")
+            message(FATAL_ERROR "dgx_ui_program: ${source}: no such file")
+        endif()
+        target_sources(${COMPONENT_LIB} PRIVATE "${path}")
+    endforeach()
+endfunction()
+
 # The loader's tables of a names file: dgx_ui_names(<names file> [PREFIX <prefix>] [APPEARANCE <appearance>]
 # [HEADERS <header>...])
 function(dgx_ui_names names_file)

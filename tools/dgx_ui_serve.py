@@ -70,7 +70,7 @@ NEVER_UNDER = ("build", "managed_components")
 
 # the calls whose files the builder edits, the CMakeLists it reads them in (components/<name>/ too), the words of
 # theirs that are no file, and the folders whose pages it does not look for
-CALLS = re.compile(r"(?<![A-Za-z0-9_])(dgx_ui_tree|dgx_ui_appearance|dgx_ui_names|dgx_image_needs_file)[ \t]*\(", re.IGNORECASE)
+CALLS = re.compile(r"(?<![A-Za-z0-9_])(dgx_ui_tree|dgx_ui_appearance|dgx_ui_names|dgx_image_needs_file|dgx_ui_program)[ \t]*\(", re.IGNORECASE)
 NEEDS_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_image_needs_file[ \t]*\(", re.IGNORECASE)
 CALL_LISTS = ("CMakeLists.txt", "main/CMakeLists.txt")
 CALL_KEYWORDS = ("PREFIX", "NAMES", "APPEARANCE", "HEADERS")

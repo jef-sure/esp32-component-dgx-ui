@@ -82,7 +82,7 @@ const dgxUiBuilderStore = (() => {
     // the kinds that may draw nothing until the person gives them more: shown on the panel by a stand-in
     const STAND_INS = ['box', 'picture', 'icon', 'own'];
     const CALLS = { dgx_ui_tree: ['PREFIX', 'NAMES', 'APPEARANCE'], dgx_ui_names: ['PREFIX', 'APPEARANCE'], dgx_ui_appearance: ['PREFIX', 'NAMES'],
-                    dgx_image_needs_file: [] };
+                    dgx_image_needs_file: [], dgx_ui_program: [] };
     const IMAGES_INDEX = 'dgx_images-files.txt';
     // the bytes a picture of a file costs in RAM on a 32-bit chip, as the made C keeps it: its dgx_ui_picture_t, and for a
     // file of 1, 4 or 8 bits a dgx_image_t of DGX too (include/dgx_ui_picture_file.h)
@@ -276,6 +276,13 @@ const dgxUiBuilderStore = (() => {
             const words = cmakeWords(clean.slice(open, end - 1));
             if (!words || !words.length) {
                 said('a variable, a list or a form of argument the builder does not read');
+                continue;
+            }
+            // the program's sources, each a word: a call of each
+            if (name === 'dgx_ui_program') {
+                const outside = words.find((word) => joinPath(directory, word) === null);
+                if (outside) said('{0}: not a file of the project', [outside]);
+                else for (const word of words) calls.push({ call: name, file: joinPath(directory, word), from: `${file}:${line}` });
                 continue;
             }
             const found = { call: name, file: joinPath(directory, words[0]), from: `${file}:${line}` };

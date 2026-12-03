@@ -21,6 +21,8 @@
 #include "third.h"
 #include "vocab.h"
 
+int hook_joined(void); /* main/joined.c, joined by dgx_ui_program() */
+
 int32_t             volume = 40, muted;
 dgx_ui_text_style_t text_style;
 int                 title_index = -1;
@@ -100,6 +102,8 @@ void app_main(void)
     const dgx_ui_picture_t *logo = dgx_ui_node(&made, 1)->widget->picture;
     if (!logo || !logo->image || logo->map || logo->image->width != 12 || logo->image->height != 8) fail("the picture of the file not read");
     printf("hook: the picture logo, %d x %d of %d bit\n", logo->image->width, logo->image->height, logo->image->format);
+    if (hook_joined() != 42) fail("the source joined by dgx_ui_program() not linked");
+    printf("hook: a source joined by dgx_ui_program()\n");
     printf("hook: ok\n");
     exit(0);
 }

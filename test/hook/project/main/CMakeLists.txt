@@ -14,6 +14,8 @@ dgx_image_needs_file(images.txt)
 dgx_ui_tree(pictured.json NAMES pictures.txt APPEARANCE ../components/second/look.json)                          # pictured.c, pictured.h
 # the texts of the pages drawn in a font, a file DGX's need may take; the pages of every component are in it
 dgx_ui_texts(note_texts note)
+# a source of the program joined by a line, as the builder appends it, where SRCS is not edited
+dgx_ui_program(joined.c)
 
 # the cases test_hook.py configures, each refused
 if(HOOK_CASE STREQUAL "files_twice")
@@ -34,6 +36,8 @@ elseif(HOOK_CASE STREQUAL "appearance_unmade")
     dgx_ui_tree(framed.json PREFIX framed2 NAMES vocab.txt APPEARANCE ../components/third/d.json)
 elseif(HOOK_CASE STREQUAL "texts_font")
     dgx_ui_texts(note_texts 1note)
+elseif(HOOK_CASE STREQUAL "program_missing")
+    dgx_ui_program(missing.c)
 elseif(HOOK_CASE STREQUAL "refused")
     dgx_ui_tree(bad.json PREFIX bad NAMES vocab.txt)
 endif()

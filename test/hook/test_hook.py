@@ -7,7 +7,8 @@ The project is copied into the work directory, and dgx-ui into its ext/dgx-ui, f
 unpacked (the tests, the examples and what was built left out), so that the copy is what the program takes and the
 steps may touch it. On the linux target of ESP-IDF:
 
-1. a clean build: the tool built once for the project, the eight files made in three components, the program run: the
+1. a clean build: the tool built once for the project, the eight files made in three components, a source joined by
+   dgx_ui_program(), the program run: the
    tree loaded on the made tables and the tree added by its made function the same, and the others as made; a.json
    holding editors' objects, at the top and in a widget; the program's header in a directory of its own, which only
    HEADERS puts on the made files' path; an appearance made in the second component, a tree made on it there and a
@@ -25,7 +26,7 @@ steps may touch it. On the linux target of ESP-IDF:
 6. the configure refusals, each by its words: one file name twice in a component, one prefix in two components, a
    prefix not of C, one of dgx_, a names file whose name is not of C, a description's file name no file may have, one
    that begins with '-', a word not understood, an appearance no dgx_ui_appearance() made, the texts of a font whose name
-   is not of C;
+   is not of C, a source dgx_ui_program() names that is not there;
 7. a description the loader refuses: the build stops with the tool's words, the loader's code, byte and name;
 8. no compiler of the computer: the build stops with the words of dgx_ui_c.py;
 9. a clean build by make, not by ninja, where the rules of a component that does not depend on the one whose rule
@@ -197,7 +198,8 @@ for case, words in [("files_twice", "dgx_ui_tree(more/a.json): a.c and a.h are m
                     ("word", 'dgx_ui_tree(b.json): "PREFX other2" not understood: PREFIX <prefix>, NAMES <names file>, APPEARANCE <appearance>, HEADERS <header>...'),
                     ("appearance_unmade", "dgx_ui_tree(framed.json): ../components/third/d.json is not made by dgx_ui_appearance() before: call it in this "
                                           "component or in one it requires"),
-                    ("texts_font", "dgx_ui_texts(note_texts 1note): a variable and the name of a font, of the dgx_font_need() that takes the texts")]:
+                    ("texts_font", "dgx_ui_texts(note_texts 1note): a variable and the name of a font, of the dgx_font_need() that takes the texts"),
+                    ("program_missing", "dgx_ui_program: missing.c: no such file")]:
     status, output = idf(f"-DHOOK_CASE={case}", "reconfigure")
     check(f"6: {case}", status != 0 and words in re.sub(r"\s+", " ", output), output)
 

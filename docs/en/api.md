@@ -2148,10 +2148,10 @@ log.
 
 ## project_include.cmake
 
-Four calls for the `CMakeLists.txt` of a component, the program's `main` among them, after `idf_component_register()`;
+Five calls for the `CMakeLists.txt` of a component, the program's `main` among them, after `idf_component_register()`;
 written before it, a call is `Unknown CMake command` to ESP-IDF. Three make a description, a names file or an appearance
 C when the program is built, by `dgx_ui_c`, the component's tool that runs on the computer; the fourth gives DGX's fonts
-the texts of the pages.
+the texts of the pages; the fifth joins sources of the program to the component.
 A recipe: [A description made C when the program is built](cookbook.md#a-description-made-c-when-the-program-is-built);
 the tool's own page: [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/tools/README.md).
 
@@ -2160,6 +2160,7 @@ dgx_ui_tree(<description> [PREFIX <prefix>] [NAMES <names file>] [APPEARANCE <ap
 dgx_ui_names(<names file> [PREFIX <prefix>] [APPEARANCE <appearance>] [HEADERS <header>...])
 dgx_ui_appearance(<appearance> [PREFIX <prefix>] [NAMES <names file>] [HEADERS <header>...])
 dgx_ui_texts(<variable> <font>)
+dgx_ui_program(<source>...)
 ```
 
 | Call | What it makes |
@@ -2168,6 +2169,11 @@ dgx_ui_texts(<variable> <font>)
 | `dgx_ui_names()` | The tables of `dgx_ui_load.h` of a names file, `const dgx_ui_load_names_t <prefix>_names`, declared by `<prefix>.h`. The prefix, and the files' name, is `PREFIX`, else the names file's own name: `vocab.txt` gives `vocab_names`. |
 | `dgx_ui_appearance()` | An appearance of `dgx_ui_appearance.h` as constants: `const dgx_ui_appearance_t <prefix>_appearance`, its looks `<prefix>_look[]` and styles `<prefix>_style[]`, all constants in flash, and a constant `<prefix>_color_<name>` for each colour whose name is a name of C. The files are named by `PREFIX`, else by the appearance's file; the C by `PREFIX`, else by its `"name"`. With `NAMES` its draws, fonts and hands are the file's `draw`, `font` and `hand` lines, and the file's looks and styles stand after its own. |
 | `APPEARANCE` | For `dgx_ui_tree()`: the tree made on the appearance, its looks and styles standing before those of the names file, so a widget that names no look takes the appearance's of its kind's word. For `dgx_ui_names()`: the loader's tables with the appearance's looks and styles first, and `const dgx_ui_appearance_names_t <prefix>_appearance_names` when the file has `draw`, `font` or `hand` lines. The appearance is given to `dgx_ui_appearance()` first, in the same component or in one it requires. A file made on an appearance holds its stamp and does not compile against another. |
+
+**The program's sources by a line.** `dgx_ui_program(weather.c)` compiles `weather.c` into the component, as a source
+of `SRCS` of `idf_component_register()` would be: each source a path from the folder of the CMakeLists, and one that is
+not there stops the configure with `dgx_ui_program: <source>: no such file`. It is the line the builder appends for the
+program's part of a page, as it never edits `SRCS`.
 
 **The texts of a font.** A font of DGX has the letters its need asks for. A description given to a need as it is, in
 `TEXTS`, gives the letters of every string of it, its names and its words too, as DGX knows no format of dgx-ui; a large

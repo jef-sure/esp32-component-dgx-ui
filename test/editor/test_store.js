@@ -161,9 +161,9 @@ const boxOf = (store, widgetPath) => {
             ['main/bad.json', null, null, null], ['main/more/a.json', null, null, null], ['main/odd page.json', null, null, null],
         ]), 'the pages of the hook project: ' + JSON.stringify(pages));
         const lines = store.project.notUnderstood.map((said) => `${said.file}:${said.line}`);
-        check(same(lines, ['main/CMakeLists.txt:20', 'main/CMakeLists.txt:22', 'main/CMakeLists.txt:24', 'main/CMakeLists.txt:26',
-                           'main/CMakeLists.txt:28', 'main/CMakeLists.txt:30', 'main/CMakeLists.txt:32', 'main/CMakeLists.txt:34',
-                           'main/CMakeLists.txt:38', 'components/second/CMakeLists.txt:6']), 'the calls within if(): ' + JSON.stringify(lines));
+        check(same(lines, ['main/CMakeLists.txt:22', 'main/CMakeLists.txt:24', 'main/CMakeLists.txt:26', 'main/CMakeLists.txt:28',
+                           'main/CMakeLists.txt:30', 'main/CMakeLists.txt:32', 'main/CMakeLists.txt:34', 'main/CMakeLists.txt:36',
+                           'main/CMakeLists.txt:40', 'main/CMakeLists.txt:42', 'components/second/CMakeLists.txt:6']), 'the calls within if(): ' + JSON.stringify(lines));
         check(same(store.project.needsFiles, ['main/images.txt']), 'the file of pictures\' needs: ' + JSON.stringify(store.project.needsFiles));
         check(store.current === 'main/pages/a.json' && store.verdicts.page.code === 0 && store.verdicts.names.code === 0,
               'the first page open and taken');

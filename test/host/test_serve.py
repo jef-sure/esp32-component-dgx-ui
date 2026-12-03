@@ -525,7 +525,8 @@ try:
         "dgx_ui_appearance(looks/day.json NAMES vocab.txt PREFIX day)\n"
         "dgx_ui_tree(settings.json HEADERS program.h other.h APPEARANCE looks/day.json)\n"
         "DGX_UI_NAMES(vocab.txt)\n"
-        "dgx_ui_tree(\n    sound.json\n    PREFIX volume\n    NAMES vocab.txt\n)\n")
+        "dgx_ui_tree(\n    sound.json\n    PREFIX volume\n    NAMES vocab.txt\n)\n"
+        "dgx_ui_program(weather.c display.c)\n")
     (readers / "components" / "c1" / "CMakeLists.txt").write_text("dgx_ui_tree(pages/sound.json PREFIX volume NAMES ../../main/vocab.txt)\n")
     for root in (here.parent / "hook" / "project", readers):
         lists = [rel for rel in serve.CALL_LISTS if (root / rel).is_file()]
@@ -533,6 +534,11 @@ try:
         paths = store_paths(root, lists)
         allowed = serve.called_files(os.path.realpath(root))
         check(paths and not set(paths) - allowed, f"{root.name}: the builder's files {paths}, the server's {sorted(allowed)}")
+    check({"main/weather.c", "main/display.c"} <= serve.called_files(str(readers.resolve())) and
+          {"main/weather.c", "main/display.c"} <= set(store_paths(readers, ["main/CMakeLists.txt"]) or []), "the program's sources named by dgx_ui_program(), both readings")
+    (readers / "main" / "weather.c").write_text("void weather(void) {}\n")
+    check(serve.problem_of(str(readers.resolve()), "main/weather.c", writing=True) is not None and
+          serve.problem_of(str(readers.resolve()), "main/weather.c") is not None, "a source a call names: neither written nor read by the general routes")
     status, body, _ = ask("POST", at("file", "main/big.json"), b"", headers={"Content-Length": str(5 * 1024 * 1024)})
     check(status == 413 and not (project / "main" / "big.json").exists(), f"a body too large: {status}")
     check(ask("POST", "/project/list?path=main", "{}")[0] == 404, "a write of no file: 404")

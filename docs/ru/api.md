@@ -2173,10 +2173,10 @@ typedef struct dgx_ui_picture_file_t {
 
 ## project_include.cmake
 
-Четыре вызова для `CMakeLists.txt` компонента, в том числе `main` программы, после `idf_component_register()`; вызов,
+Пять вызовов для `CMakeLists.txt` компонента, в том числе `main` программы, после `idf_component_register()`; вызов,
 написанный до него, ESP-IDF встречает словами `Unknown CMake command`. Три переводят описание, файл имён или внешний вид
 на C при сборке программы — это делает `dgx_ui_c`, инструмент компонента, который работает на компьютере. Четвёртый даёт
-шрифтам DGX тексты страниц. Рецепт:
+шрифтам DGX тексты страниц. Пятый добавляет в компонент исходники программы. Рецепт:
 [Описание, переведённое на C при сборке](cookbook.md#описание-переведённое-на-c-при-сборке);
 страница самого инструмента:
 [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/tools/README.md).
@@ -2186,6 +2186,7 @@ dgx_ui_tree(<description> [PREFIX <prefix>] [NAMES <names file>] [APPEARANCE <ap
 dgx_ui_names(<names file> [PREFIX <prefix>] [APPEARANCE <appearance>] [HEADERS <header>...])
 dgx_ui_appearance(<appearance> [PREFIX <prefix>] [NAMES <names file>] [HEADERS <header>...])
 dgx_ui_texts(<variable> <font>)
+dgx_ui_program(<source>...)
 ```
 
 | Вызов | Что он делает |
@@ -2194,6 +2195,11 @@ dgx_ui_texts(<variable> <font>)
 | `dgx_ui_names()` | Таблицы `dgx_ui_load.h` из файла имён, `const dgx_ui_load_names_t <prefix>_names`, объявлена в `<prefix>.h`. Приставка и имя файлов — `PREFIX`, а без него имя самого файла имён: `vocab.txt` даёт `vocab_names`. |
 | `dgx_ui_appearance()` | Внешний вид из `dgx_ui_appearance.h` константами: `const dgx_ui_appearance_t <prefix>_appearance`, его облики `<prefix>_look[]` и стили `<prefix>_style[]` — всё константы во флеше, и константа `<prefix>_color_<name>` для каждого цвета, чьё имя — имя C. Файлы называются по `PREFIX`, иначе по файлу внешнего вида; C — по `PREFIX`, иначе по его `"name"`. С `NAMES` его функции рисования, шрифты и почерки — строки `draw`, `font` и `hand` файла имён, а облики и стили файла стоят после его собственных. |
 | `APPEARANCE` | У `dgx_ui_tree()`: дерево делается на внешнем виде, его облики и стили стоят раньше обликов и стилей файла имён, так что виджет, у которого облик не указан, берёт облик внешнего вида по слову своего вида. У `dgx_ui_names()`: таблицы загрузчика с обликами и стилями внешнего вида впереди, а если в файле есть строки `draw`, `font` или `hand` — ещё и `const dgx_ui_appearance_names_t <prefix>_appearance_names`. Внешний вид сначала отдают `dgx_ui_appearance()`, в том же компоненте или в том, который этому компоненту нужен. Файл, сделанный на внешнем виде, хранит его штамп и с другим не компилируется. |
+
+**Исходники программы одной строкой.** `dgx_ui_program(weather.c)` компилирует `weather.c` в компонент так же, как
+исходник из `SRCS` в `idf_component_register()`: каждый исходник — путь от папки CMakeLists. Если исходника нет,
+настройка сборки останавливается со словами `dgx_ui_program: <source>: no such file`. Эту строку построитель дописывает
+для программной части страницы, потому что `SRCS` он никогда не правит.
 
 **Тексты шрифта.** В шрифте DGX есть те буквы, которые просит его заявка. Если отдать заявке в `TEXTS` само описание, в
 шрифт попадут буквы всех его строк, имён и ключевых слов тоже: формата dgx-ui DGX не знает. Крупный шрифт тогда весит
