@@ -17,6 +17,10 @@ example's appearance.
 An example of CUTS is run again with the first steps of its script alone, and a pixel of that picture and one of the
 whole run's held to colours of its appearance: where the whole run comes back to the picture it began with, the cut
 one shows that the way went somewhere.
+
+Weather reads sensors by two calls of boards, board_sensor_find() and board_sensor_read(). While the boards given has
+them not, its copy is built with the stand-in board_sensor.c beside this file, and the line says so. It is run on a
+board with no sensor, then on one with an SCD40 (BOARD_SENSOR_STANDIN=scd40): the two pictures differ.
 """
 import json
 import os
@@ -39,7 +43,9 @@ RESTARTS = {"settings": ((230, 156), ("accent", "accent", "ink"))}
 # ink; after < it is back on the six tiles, the point on the face of the tile Climate
 CUTS = {"menu": (4, (228, 72), "ink", "fill")}
 # examples that show time passing, run longer: the ms of their run
-RUN_MS = {"dashboard": 8000}
+RUN_MS = {"dashboard": 8000, "weather": 5000}
+# examples that read sensors of the board, run without one and with one
+SENSORS = {"weather"}
 # what ESP-IDF itself logs of a flash file it cannot open for writing
 READ_ONLY_FLASH = ("linux_spiflash: Failed to open SPI FLASH emulation file", "partition: load_partitions returned")
 
@@ -70,11 +76,11 @@ def copy_example(source, work, ui, boards):
     return project
 
 
-def run(project, quit_ms=QUIT_MS, script=None, shot_name=None):
-    """The program built for the computer run with no window: (code, log, ppm path or None)."""
+def run(project, quit_ms=QUIT_MS, script=None, shot_name=None, more=None):
+    """The program built for the computer run with no window, more in its environment: (code, log, ppm path or None)."""
     elf = next((project / "build" / f"host_{BOARD}").glob("*.elf"), None)
     shot = project / (shot_name or f"{project.name}.ppm")
-    env = dict(os.environ, SDL_VIDEODRIVER="offscreen", DGX_HOST_QUIT_MS=str(quit_ms), DGX_HOST_SHOT=str(shot))
+    env = dict(os.environ, SDL_VIDEODRIVER="offscreen", DGX_HOST_QUIT_MS=str(quit_ms), DGX_HOST_SHOT=str(shot), **(more or {}))
     if script:
         env["DGX_HOST_SCRIPT"] = str(script)
     ran = subprocess.run([str(elf)], capture_output=True, text=True, timeout=quit_ms / 1000 + 60, env=env, cwd=project)
@@ -137,6 +143,28 @@ def shows(ppm, point, colour):
     return all(abs(pixels[at + k] - int(colour[1 + 2 * k:3 + 2 * k], 16)) <= 12 for k in range(3))
 
 
+def sensors_stood_in(project, boards):
+    """Whether the copy of an example that reads sensors was given the stand-in, as the boards given has not the calls."""
+    if "board_sensor_find" in (pathlib.Path(boards) / "include" / "boards.h").read_text():
+        return False
+    here = pathlib.Path(__file__).resolve().parent
+    for name in ("board_sensor.h", "board_sensor.c"):
+        shutil.copy(here / name, project / "main" / name)
+    with open(project / "main" / "CMakeLists.txt", "a") as lines:
+        lines.write("target_sources(${COMPONENT_LIB} PRIVATE board_sensor.c)\n"
+                    "target_compile_options(${COMPONENT_LIB} PRIVATE -include ${CMAKE_CURRENT_LIST_DIR}/board_sensor.h)\n")
+    return True
+
+
+def with_a_sensor(project, key):
+    """The problems of an example of SENSORS run again on a board with an SCD40: its picture is not the first's."""
+    code, log, shot = run(project, RUN_MS.get(key, QUIT_MS), shot_name=f"{key}-scd40.ppm", more={"BOARD_SENSOR_STANDIN": "scd40"})
+    errors = [line for line in log.splitlines() if line.startswith("E (")]
+    return [f"with an SCD40: {what}" for what, held in (("the run ended with " + str(code), code == 0), ("an error in the log", not errors),
+                                                        ("the picture the same as with none", shot is not None and shot.read_bytes() != (project / f"{key}.ppm").read_bytes()))
+            if not held]
+
+
 def cut(source, project, key, script):
     """The problems of an example of CUTS: the whole run's picture, then a run of the first steps of its script."""
     steps, point, after_cut, after_all = CUTS[key]
@@ -184,6 +212,8 @@ def main():
             failures.append(f"{key}: no such example")
             continue
         project = copy_example(source, work, ui, boards)
+        if key in SENSORS and sensors_stood_in(project, boards):
+            print(f"{key}: built with a stand-in for boards' sensors")
         script = project / "script.txt"
         code, log, shot = build_and_run(project, boards, script_ms(script) if script.is_file() else RUN_MS.get(key, QUIT_MS), script if script.is_file() else None)
         expected = (source / "expect.txt").read_text().splitlines() if (source / "expect.txt").is_file() else []
@@ -194,6 +224,8 @@ def main():
             problems = restarts(source, project, key)
         if not problems and key in CUTS:
             problems = cut(source, project, key, script)
+        if not problems and key in SENSORS:
+            problems = with_a_sensor(project, key)
         print(f"{key}: {'ok' if not problems else '; '.join(problems)}")
         if problems:
             failures.append(key)

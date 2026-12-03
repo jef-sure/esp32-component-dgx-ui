@@ -1,0 +1,41 @@
+{
+  "dgx-ui": 1,
+  "name": "weather",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "pad": 16,
+    "gap": 8,
+    "children": [
+      {"kind": "box", "flags": ["row", "rest"], "gap": 8, "children": [
+        {"kind": "box", "flags": ["column", "rest"], "children": [
+          {"kind": "label", "look": "name", "style": "small", "text": "Temperature"},
+          {"kind": "box", "flags": ["row", "rest"], "gap": 4, "children": [
+            {"kind": "label", "id": "temperature", "style": "big", "text": "--", "text_size": 12, "tick_ms": 2000, "on_event": "temperature_tick", "flags": ["rest", "stretch"]},
+            {"kind": "label", "look": "name", "style": "text", "text": "°C", "flags": ["stretch"], "want": [28, 0]}
+          ]}
+        ]},
+        {"kind": "box", "flags": ["column"], "want": ["30%", 0], "gap": 4, "children": [
+          {"kind": "label", "look": "name", "style": "small", "text": "Humidity"},
+          {"kind": "box", "flags": ["row"], "gap": 4, "want": [0, 36], "children": [
+            {"kind": "label", "id": "humidity", "style": "mid", "text": "--", "text_size": 12, "tick_ms": 2000, "on_event": "humidity_tick", "flags": ["rest", "stretch"]},
+            {"kind": "label", "look": "name", "style": "text", "text": "%", "flags": ["stretch"], "want": [16, 0]}
+          ]},
+          {"kind": "own", "look": "level", "value": "humidity_level", "max": 100, "want": [0, 6]}
+        ]}
+      ]},
+      {"kind": "frame", "look": "line", "want": [0, 1]},
+      {"kind": "box", "flags": ["row"], "gap": 8, "want": [0, 52], "children": [
+        {"kind": "box", "flags": ["column"], "want": ["50%", 0], "children": [
+          {"kind": "label", "look": "name", "style": "small", "text": "CO₂"},
+          {"kind": "box", "flags": ["row", "rest"], "gap": 4, "children": [
+            {"kind": "label", "id": "co2", "style": "mid", "text": "--", "text_size": 12, "tick_ms": 2000, "on_event": "co2_tick", "flags": ["rest", "stretch"]},
+            {"kind": "label", "look": "name", "style": "text", "text": "ppm", "flags": ["stretch"], "want": [36, 0]}
+          ]}
+        ]},
+        {"kind": "label", "id": "air", "look": "air", "style": "right", "text": "", "text_size": 16, "flags": ["rest", "stretch"]}
+      ]},
+      {"kind": "own", "look": "level", "value": "co2_level", "max": 100, "want": [0, 6]}
+    ]
+  }
+}

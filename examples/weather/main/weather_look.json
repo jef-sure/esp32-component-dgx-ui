@@ -1,0 +1,18 @@
+{
+  "dgx-ui": 1,
+  "name": "weather_look",
+  "colors": {"paper": "#12161e", "ink": "#e8e8de", "fill": "#2c3c56", "border": "#44556a", "accent": "#f0a03c", "dim": "#9aa7b8"},
+  "styles": {
+    "text": {"fonts": ["text"], "flags": ["middle"]},
+    "right": {"fonts": ["text"], "align": "right", "flags": ["middle"]},
+    "small": {"fonts": ["small"]},
+    "big": {"fonts": ["weather_big", "text", "small"], "align": "right", "flags": ["middle"]},
+    "mid": {"fonts": ["weather_mid", "text", "small"], "align": "right", "flags": ["middle"]}
+  },
+  "looks": {
+    "name": {"draw": "text", "params": {"ink": "dim", "paper": null}},
+    "air": {"draw": "text", "params": {"ink": "accent", "paper": null}},
+    "line": {"draw": "frame", "fill": "border", "params": {"border": "border", "width": 1}},
+    "level": {"draw": "level", "params": {"fill": "accent", "track": "fill", "from": "left"}}
+  }
+}

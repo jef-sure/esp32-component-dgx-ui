@@ -1,0 +1,9 @@
+{
+  "dgx-ui-example": 1,
+  "order": 7,
+  "name": "Weather",
+  "say": "The temperature, the humidity and the CO2 of a sensor on the board.",
+  "code": "Three functions ask the board for a reading every 2 s and write it into its label.",
+  "needs": ["sensor"],
+  "least": [320, 240]
+}
