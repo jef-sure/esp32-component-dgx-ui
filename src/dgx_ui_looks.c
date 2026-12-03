@@ -167,7 +167,9 @@ bool dgx_ui_draw_frame(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
         dgx_ui_rect(w->x + w->w - bw, w->y + bw, bw, w->h - 2 * bw),
         dgx_ui_rect(w->x + bw, w->y + bw, w->w - 2 * bw, w->h - 2 * bw),
     };
-    for (int k = 0; k < 5; ++k) dgx_ui_fill_around(paint, ui, i, parts[k], k < 4 ? border : dgx_ui_color(paint, look->fill));
+    for (int k = 0; k < 4; ++k) dgx_ui_fill_around(paint, ui, i, parts[k], border);
+    /* the inside: its fill, or, of DGX_UI_PAPER, what lies under it laid as a box lays it */
+    around(paint, ui, i, parts[4], dgx_ui_color(paint, look->fill), look->fill == DGX_UI_PAPER);
     return false;
 }
 

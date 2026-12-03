@@ -4,7 +4,7 @@
  * widgets that did not move unwritten, and the panel then is as a whole paint of the same tree draws it; in a box and
  * in a frame. A box of neither a column nor a row is drawn whole, as before. A look of the program's that holds
  * children fills around them by dgx_ui_fill_around(). A widget shown with no look is told of once a tree, a box, a
- * frame and a label never.
+ * frame and a label never. A frame whose fill is DGX_UI_PAPER lays inside its border what lies under it.
  */
 #include <string.h>
 
@@ -216,6 +216,28 @@ int main(void)
         CHECK(c.ui.told_look);
         (void)bt;
         dgx_ui_free(&a.ui), dgx_ui_free(&c.ui);
+    }
+
+    /* a frame of fill DGX_UI_PAPER in a box of fill 2: inside its border of colour 3 the box's colour, not colour 0;
+       every pixel once */
+    {
+        static const dgx_ui_look_t       under_box   = {.draw = dgx_ui_draw_box, .fill = 2};
+        static const dgx_ui_frame_look_t line_params = {.border = 3, .width = 1};
+        static const dgx_ui_look_t       under_frame = {.draw = dgx_ui_draw_frame, .params = &line_params, .fill = DGX_UI_PAPER};
+        static const dgx_ui_widget_t     root        = {.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN, .pad = 4, .look = &under_box};
+        static const dgx_ui_widget_t     frame       = {.kind = DGX_UI_FRAME, .flags = DGX_UI_COLUMN, .want_w = 40, .want_h = 30, .look = &under_frame};
+        static dgx_ui_node_t             frame_nodes[4];
+        static dgx_ui_t                  t;
+        dgx_ui_init(&t, frame_nodes, 4, 1);
+        dgx_ui_add(&t, -1, &root);
+        const int      f  = dgx_ui_add(&t, 0, &frame);
+        dgx_ui_paint_t pa = {.scr = &panel->sbus.scr, .colors = colors, .color_count = 4};
+        panel_count_from_now(panel);
+        dgx_ui_paint(&t, &pa, 0);
+        const dgx_ui_node_t *n = dgx_ui_node(&t, f);
+        CHECK(panel_twice(panel) == 0 && panel_written(panel) == PANEL_W * PANEL_H);
+        CHECK(panel->mem[n->y][n->x] == colors[3] && panel->mem[n->y + n->h / 2][n->x + n->w / 2] == colors[2]);
+        dgx_ui_free(&t);
     }
 
     dgx_screen_destroy(&v);
