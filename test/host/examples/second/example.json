@@ -1,0 +1,7 @@
+{
+  "dgx-ui-example": 1,
+  "order": 2,
+  "name": "Second",
+  "say": "A second page for the tests of the pool, one font line shared with tiny.",
+  "code": "Nothing: the page names no function."
+}

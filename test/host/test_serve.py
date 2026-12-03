@@ -507,7 +507,7 @@ try:
         return answer
     status, body = pool_ask("/examples")
     listed = json.loads(body) if status == 200 else []
-    check(status == 200 and [one["key"] for one in listed] == ["tiny"] and listed[0]["pages"] == ["tiny.json"] and listed[0]["name"] == "Tiny",
+    check(status == 200 and [one["key"] for one in listed] == ["tiny", "second"] and listed[0]["pages"] == ["tiny.json"] and listed[0]["name"] == "Tiny",
           f"the pool: {status} {body[:200]}")
     status, body = pool_ask("/examples/one?key=tiny")
     one = json.loads(body) if status == 200 else {}
@@ -515,7 +515,78 @@ try:
           "board_dgx_ui_run" in one["main"] and not one["binary"], f"what starting from tiny writes: {status} {body[:300]}")
     check(pool_ask("/examples/one?key=../x")[0] == 400 and pool_ask("/examples/one?key=none")[0] == 404, "a key not of the form, an example not there: refused")
     check(pool_ask("/examples", token_given=False)[0] == 401 and pool_ask("/examples/one?key=tiny", token_given=False)[0] == 401, "no token: refused")
+    # a start from an example, all or nothing: in a pristine project its files, its lines and its main source, the sources
+    # kept in the list; a main source of the person's left, its text given to paste; a file of the person's in the way
+    # stops it all; a second example adds no line twice and leaves the main source that runs the first page; a size of a
+    # percent counted for the screen; a project with no boards given display.c; undone, all as before
+    connection = http.client.HTTPConnection("127.0.0.1", examples_port, timeout=10)
+    connection.request("POST", "/project/example", body=json.dumps({"key": "tiny", "folder": "main", "screen": {"width": 320, "height": 240}}),
+                       headers={"Host": f"127.0.0.1:{examples_port}", "Authorization": f"Bearer {examples_token}", "Origin": f"http://127.0.0.1:{examples_port}",
+                                "Content-Type": "application/json"})
+    response = connection.getresponse()
+    check(response.status == 400 and b"idf_component_register" in response.read(), "a start into a list of no component: refused by the route")
+    connection.close()
     stop(examples_process)
+    sample = (here.parent.parent / "tools" / "pristine" / "idf_sample_main.c").read_bytes()
+
+    def fresh(name, boards=True, main=sample):
+        folder = work / name
+        (folder / "main").mkdir(parents=True)
+        (folder / "CMakeLists.txt").write_text(f"project({name})\n")
+        (folder / "main" / "CMakeLists.txt").write_text('idf_component_register(SRCS "main.c")\n')
+        (folder / "main" / "main.c").write_bytes(main)
+        if boards:
+            (folder / "managed_components" / "jef-sure__boards").mkdir(parents=True)
+        return folder
+    module, screen = server_module(), {"width": 320, "height": 240}
+
+    def start_in(folder, key="tiny", size=screen):
+        return module.start_example(str(folder), str(pool), {"key": key, "folder": "main", "screen": size})
+    clean = fresh("clean")
+    made, said = start_in(clean)
+    tiny_main = (pool / "tiny" / "main" / "main.c").read_text()
+    check(made and sorted(made["written"]) == ["main/main.c", "main/tiny.c", "main/tiny.json", "main/tiny_look.json"] and made["main"] == {"path": "main/main.c", "did": "written"} and
+          (clean / "main" / "main.c").read_text() == tiny_main and not made["paste"], f"an example started in a pristine project: {made} {said}")
+    lists_now = (clean / "main" / "CMakeLists.txt").read_text()
+    check(lists_now.startswith('idf_component_register(SRCS "main.c")\ndgx_ui_appearance(tiny_look.json)\ndgx_ui_tree(tiny.json APPEARANCE tiny_look.json)\ndgx_ui_program(tiny.c)\n') and
+          "dgx_font_need(tiny_big SIZE 72px" in lists_now and lists_now.endswith("dgx_fonts_files()\n"), f"its lines at the end of the list: {lists_now}")
+    check(sorted(module.written(str(clean))) == ["main/main.c", "main/tiny.c"], f"the sources in the list: {module.written(str(clean))}")
+    made, said = start_in(clean, "second")
+    check(made and made["main"]["did"] == "left" and made["paste"] and "second_add" in made["paste"] and
+          (clean / "main" / "CMakeLists.txt").read_text().count("dgx_fonts_files()") == 1 and (clean / "main" / "main.c").read_text() == tiny_main,
+          f"a second example: no line twice, the main source that runs the first page left: {made} {said}")
+    mine = fresh("mine", main=sample.replace(b"{\n", b'{\n    printf("hi\\n");\n'))
+    made, said = start_in(mine)
+    check(made and made["main"]["did"] == "left" and made["paste"] == tiny_main and b"printf" in (mine / "main" / "main.c").read_bytes(),
+          f"a main source of the person's: left, the text to paste: {made} {said}")
+    way = fresh("way")
+    (way / "main" / "tiny.c").write_text("int mine;\n")
+    before = {path: path.read_bytes() for path in way.rglob("*") if path.is_file()}
+    made, said = start_in(way)
+    check(made is None and said == {"error": "in the way", "paths": ["main/tiny.c"]} and
+          {path: path.read_bytes() for path in way.rglob("*") if path.is_file()} == before, f"a file in the way: nothing written: {said}")
+    again = fresh("again")
+    start_in(again)
+    (again / "main" / "tiny.c").write_bytes((again / "main" / "tiny.c").read_bytes() + b"/* mine */\n")
+    made, said = start_in(again)
+    check(made is None and said["paths"] == ["main/tiny.c"] and b"/* mine */" in (again / "main" / "tiny.c").read_bytes(),
+          f"the person changes the source, then starts again: refused, the change kept: {said}")
+    wide = fresh("wide")
+    start_in(wide, size={"width": 800, "height": 480})
+    check("dgx_font_need(tiny_big SIZE 144px" in (wide / "main" / "CMakeLists.txt").read_text(), "a size of 30% of the height for 800 x 480: 144 px")
+    bare = fresh("bare", boards=False)
+    made, said = start_in(bare)
+    check(made and "main/display.c" in made["written"] and "dgx_ui_program(tiny.c display.c)" in (bare / "main" / "CMakeLists.txt").read_text() and
+          "dgx_host_screen_init(320, 240, 16" in (bare / "main" / "display.c").read_text() and
+          "dgx_ui_run(&(dgx_ui_run_t){.scr = display_init()," in (bare / "main" / "main.c").read_text() and "board_" not in (bare / "main" / "main.c").read_text(),
+          f"without boards: display.c and the loop of dgx-ui: {made} {said}")
+    undone = fresh("undone")
+    before = {path: path.read_bytes() for path in undone.rglob("*") if path.is_file()}
+    journal, asked = module.Journal(), {"key": "tiny", "folder": "main", "screen": screen}
+    made, said = module.journaled(journal, str(undone), module.example_rels(str(undone), str(pool), asked), lambda: start_in(undone))
+    journal.undo(str(undone), made["undo"])
+    check({path: path.read_bytes() for path in undone.rglob("*") if path.is_file()} == before and not module.written(str(undone)),
+          "undone: every file and the list as before")
     check(server_module().examples_of(str(work / "none")) == [] and server_module().examples_of(str(here.parent.parent / "examples")) == [],
           "a pool not there, and the folder of programs that hold no example.json: no example")
 

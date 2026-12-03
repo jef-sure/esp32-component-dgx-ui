@@ -1583,6 +1583,108 @@ def example_files(pool, key):
     return {"files": files, "binary": binary, "lines": lines, "main": main_text}
 
 
+def has_boards(root):
+    """Whether the project has boards: its copy of the registry, or one of its own among its components."""
+    return any(os.path.isdir(os.path.join(root, *parts)) for parts in (("managed_components", "jef-sure__boards"), ("components", "boards")))
+
+
+def without_boards(main_text):
+    """An example's main source for a project with no boards: the loop of dgx-ui on the screen display.c gives, in place of
+    boards' one line."""
+    text = main_text.replace('#include "boards_dgx_ui.h"', '#include "dgx_ui_run.h"\n\ndgx_screen_t *display_init(void); /* display.c */', 1)
+    return text.replace("board_dgx_ui_run(&(dgx_ui_run_t){", "dgx_ui_run(&(dgx_ui_run_t){.scr = display_init(), ", 1)
+
+
+SIZED_NEED = re.compile(r"(dgx_font_need\([^)]*?\bSIZE[ \t]+)([0-9]+)px")
+
+
+def sized_for(line, screen):
+    """A line of an example: a need whose comment says a percent of the screen counted in pixels for this screen."""
+    said = SIZE_NOTE.search(line)
+    if not said or not SIZED_NEED.search(line):
+        return line
+    pixels = int(float(said.group(1)) * screen["width" if said.group(2) == "width" else "height"] / 100 + 0.5)
+    return SIZED_NEED.sub(lambda match: f"{match.group(1)}{max(FONT_PX[0], min(FONT_PX[1], pixels))}px", line, count=1)
+
+
+def example_plan(root, pool, asked):
+    """What a start from an example writes, nothing written yet: ({"files": {rel: bytes}, "lists", "listed", "after",
+    "added", "main": {"path", "state"}, "main_text"}, None), or (None, what is wrong: words, or {"error", "paths"})."""
+    if not isinstance(asked, dict):
+        return None, "not an object"
+    key, folder, screen = asked.get("key"), asked.get("folder"), asked.get("screen")
+    if not isinstance(screen, dict) or not all(isinstance(screen.get(side), int) and 1 <= screen.get(side) <= 4096 for side in ("width", "height")):
+        return None, "the screen: {width, height} in pixels"
+    one = example_files(pool, key)
+    if not one:
+        return None, f"{key}: no such example"
+    lists, listed, problem = component_lists(root, folder)
+    if problem:
+        return None, problem
+    files = {f"{folder}/{rel}": text.encode() for rel, text in one["files"].items()}
+    files.update({f"{folder}/{rel}": base64.b64decode(data) for rel, data in one["binary"].items()})
+    lines, main_text = [sized_for(line, screen) for line in one["lines"]], one["main"]
+    if not has_boards(root):
+        with open(os.path.join(PRISTINE, "display.c"), encoding="utf-8") as source:
+            display = source.read().replace("@WIDTH@", str(screen["width"])).replace("@HEIGHT@", str(screen["height"]))
+        files[f"{folder}/display.c"] = display.encode()
+        lines = [re.sub(r"^(dgx_ui_program\([^)]*)\)", r"\1 display.c)", line) for line in lines]
+        main_text = without_boards(main_text)
+    for rel in files:
+        real = os.path.realpath(os.path.join(root, rel))
+        parts = os.path.relpath(real, root).replace(os.sep, "/").split("/")
+        if not inside(root, real) or any(part.startswith(".") for part in parts) or any(part in NEVER_UNDER for part in parts[:-1]):
+            return None, f"{rel}: not a file of the project the builder writes"
+    in_way = sorted(rel for rel, data in files.items() if state_of(root, rel, data) == "changed")
+    if in_way:
+        return None, {"error": "in the way", "paths": in_way}
+    there = {line.strip() for line in without_comments(listed).split("\n")}
+    added = [line for line in lines if without_comments(line).strip() not in there]
+    return {"files": files, "lists": lists, "listed": listed, "after": with_lines(listed, added) if added else listed, "added": added,
+            "main": main_state(root), "main_text": main_text}, None
+
+
+def example_rels(root, pool, asked):
+    """The files a start from an example may write, for the journal."""
+    plan, _ = example_plan(root, pool, asked)
+    if not plan:
+        return []
+    return [*plan["files"], plan["lists"], WRITTEN, *([plan["main"]["path"]] if plan["main"]["path"] else [])]
+
+
+def start_example(root, pool, asked):
+    """An example written into the project in one request, as the builder's Start from this example asks it: {"key",
+    "folder", "screen"}. Its files into the folder, but one there of the same text; its lines at the end of the folder's
+    CMakeLists, but a line there already; a pristine main source given the example's, any other left and its text given
+    to paste; the sources written kept in the list. A file of the person's in the way stops it all. ({"written", "left",
+    "lines", "main": {"path", "did"}, "paste"}, None), or (None, what is wrong)."""
+    plan, problem = example_plan(root, pool, asked)
+    if problem:
+        return None, problem
+    written_now, left, kept = [], [], {}
+    for rel, data in plan["files"].items():
+        if state_of(root, rel, data) == "same":
+            left.append(rel)
+        else:
+            os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+            write_file(root, rel, data)
+            written_now.append(rel)
+        if rel.endswith(".c"):
+            kept[rel] = digest(data)
+    if plan["added"]:
+        write_file(root, plan["lists"], plan["after"].encode())
+    main, paste = plan["main"], None
+    if main["state"] == "pristine":
+        write_file(root, main["path"], plan["main_text"].encode())
+        kept[main["path"]] = digest(plan["main_text"].encode())
+        written_now.append(main["path"])
+        did = "written"
+    else:
+        did, paste = "left", plan["main_text"]
+    keep_written(root, kept)
+    return {"written": written_now, "left": left, "lines": plan["added"], "main": {"path": main["path"], "did": did}, "paste": paste}, None
+
+
 # the types of what editor/ holds, a fixed table: a guess of the system's (mimetypes reads the registry of Windows and
 # /etc/mime.types) that took .js for text/plain would keep the page's scripts from running
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -1749,7 +1851,8 @@ class Calls:
         if not self.from_own_page(request):
             return self.answer(request, 403, {"error": "a write from another page"})
         if path not in ("/project/file", "/project/binary", "/project/image", "/project/page", "/project/fonts", "/project/font",
-                        "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names", "/project/images", "/project/undo"):
+                        "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names", "/project/images", "/project/example",
+                        "/project/undo"):
             return self.answer(request, 404)
         length = request.headers.get("Content-Length", "")
         if not length.isdigit():
@@ -1772,14 +1875,15 @@ class Calls:
                 return self.answer(request, 400, {"error": problem})
             return self.answer(request, 200, {"dgxi": base64.b64encode(made).decode(), "length": len(made)})
         if path in ("/project/page", "/project/fonts", "/project/font", "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names",
-                    "/project/images"):
+                    "/project/images", "/project/example"):
             try:
                 asked = json.loads(data)
             except ValueError:
                 return self.answer(request, 400, {"error": "not JSON"})
             act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/font-size": set_font_size, "/project/font-remove": remove_font,
-                   "/project/appearance": new_appearance, "/project/names": new_names, "/project/images": new_images}[path]
-            rels = written_by(path, asked)
+                   "/project/appearance": new_appearance, "/project/names": new_names, "/project/images": new_images,
+                   "/project/example": lambda root, asked: start_example(root, self.examples, asked)}[path]
+            rels = example_rels(root, self.examples, asked) if path == "/project/example" else written_by(path, asked)
             try:
                 if rels is None:
                     made, problem = act(root, asked)
@@ -1789,7 +1893,7 @@ class Calls:
             except OSError as error:
                 return self.answer(request, 500, {"error": f"{error.filename or ''}: {error.strerror or error}"})
             if problem:
-                return self.answer(request, 400, {"error": problem})
+                return self.answer(request, 400, problem if isinstance(problem, dict) else {"error": problem})
             return self.answer(request, 200, made)
         if path == "/project/undo":
             try:

@@ -117,6 +117,14 @@ async function dgxUiServerHost(token, prefix = '') {
             if (!response.ok) throw await refused(response);
             return response.json();
         },
+        // an example started in the project, {key, folder, screen: {width, height}}: {written, left, lines, main, paste, undo};
+        // refused in its words, or, for files of the person's in the way, with them: an Error of .paths
+        async startExample(asked) {
+            const response = await call('/project/example', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
+            if (response.ok) return response.json();
+            const said = await response.json().catch(() => null);
+            throw Object.assign(new Error(said?.error ?? `${response.status} ${response.statusText}`), { paths: said?.paths ?? [] });
+        },
         // a write of a form taken back by the id its answer gave: the paths restored, or refused in its words (a file
         // changed since, a write the server no longer holds)
         async undo(id) {

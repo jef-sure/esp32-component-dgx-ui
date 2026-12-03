@@ -1,0 +1,1 @@
+{"dgx-ui": 1, "name": "second", "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "label", "text": "Second"}]}}

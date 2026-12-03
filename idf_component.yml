@@ -61,6 +61,7 @@ files:
     - "tools/dgx_ui_serve.py"
     - "tools/dgx_ui_mcp.py"
     - "tools/pristine/idf_sample_main.c"  # ESP-IDF's empty program, which the builder may write over
+    - "tools/pristine/display.c"  # the display the builder writes for a program with no boards
     - "tools/skills/dgx-ui-builder/SKILL.md"  # the skill dgx_ui_mcp.py --install copies for Claude Code
     # the builder of pages: its page, opened from the disk, its parts, and Vue and Pinia with their licences
     - "editor/README.md"
