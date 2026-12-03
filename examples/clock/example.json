@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 1,
+  "name": "Clock",
+  "say": "The time in large digits, the date, and a bar that fills with the seconds.",
+  "code": "One function, clock_tick, writes the time every second.",
+  "least": [320, 240]
+}

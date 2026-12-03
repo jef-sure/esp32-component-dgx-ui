@@ -1,0 +1,8 @@
+# Examples
+
+| Example | What it shows |
+| --- | --- |
+| [hello](hello) | the smallest program of dgx-ui, its tree in C, on a display set up by hand |
+| [thin_paint](thin_paint) | a value a task sends and a clock, the painter drawing only what changes |
+| [controls](controls) | every control of the library, in C |
+| [clock](clock) | a page of the builder's pool: the time in large digits, the date, a bar of the seconds |

@@ -1,0 +1,81 @@
+/*
+ * node test_pages.js <dgx-ui dir>: the page of every example of examples/ (a folder with an example.json), loaded by
+ * the preview's module as the builder's panel loads it, at 320 x 240, 480 x 320 and 800 x 480 of 16 bits: its names
+ * file when its call names one, its appearance and every page taken, verdict 0; every widget but a box shown, unless it
+ * starts hidden, and of an area; none outside the screen; the picture not of one colour. A clock's time, as the page is loaded and before the program sets
+ * any, reads as hours and minutes. With no example the check holds over nothing.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const root = path.resolve(process.argv[2] ?? path.join(__dirname, '..', '..'));
+const DgxUiPreview = require(path.join(root, 'editor', 'preview', 'dgx_ui_preview.js'));
+const description = require(path.join(root, 'editor', 'description.js'));
+const SCREENS = [[320, 240], [480, 320], [800, 480]];
+let failures = 0, checks = 0;
+const check = (held, what) => {
+    ++checks;
+    if (!held) console.error('  failed: ' + what), ++failures;
+    return held;
+};
+global.ImageData = class { constructor(data, width, height) { this.data = data, this.width = width, this.height = height; } };
+
+// the calls of a list, a word of each: dgx_ui_appearance(), dgx_ui_tree() with its NAMES
+function callsOf(text) {
+    const clean = text.replace(/#[^\n]*/g, '');
+    const words = (call) => [...clean.matchAll(new RegExp(`(?<![A-Za-z0-9_])${call}\\s*\\(([^)]*)\\)`, 'g'))].map((one) => one[1].trim().split(/\s+/));
+    return { appearances: words('dgx_ui_appearance').map((one) => one[0]),
+             trees: words('dgx_ui_tree').map((one) => ({ file: one[0], names: one.includes('NAMES') ? one[one.indexOf('NAMES') + 1] : null })) };
+}
+
+(async () => {
+    const pool = path.join(root, 'examples');
+    const keys = fs.readdirSync(pool).filter((key) => fs.existsSync(path.join(pool, key, 'example.json'))).sort();
+    const preview = await DgxUiPreview.create({ pageText: (name) => {
+        for (const key of keys) {
+            const file = path.join(pool, key, 'main', `${name}.json`);
+            if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
+        }
+        return null;
+    }, log: () => {} });
+    let now = 1000;
+    for (const key of keys) {
+        const main = path.join(pool, key, 'main');
+        const calls = callsOf(fs.readFileSync(path.join(main, 'CMakeLists.txt'), 'utf8'));
+        check(calls.trees.length > 0, `${key}: a page made by dgx_ui_tree()`);
+        for (const [width, height] of SCREENS) {
+            check(preview.screen(width, height, 16, 1) === 0, `${key}: the screen ${width}x${height}`);
+            for (const tree of calls.trees) {
+                const at = `${key}, ${tree.file}, ${width}x${height}`;
+                const names = tree.names ? fs.readFileSync(path.join(main, tree.names), 'utf8') : null;
+                preview.names(names);
+                const look = calls.appearances[0] ? fs.readFileSync(path.join(main, calls.appearances[0]), 'utf8') : null;
+                const appearance = look === null ? (preview.appearance(null), { code: 0 }) : preview.appearance(look, undefined);
+                check(appearance.code === 0, `${at}: the appearance taken: ${JSON.stringify(appearance)}`);
+                const text = fs.readFileSync(path.join(main, tree.file), 'utf8');
+                const verdict = preview.page(text);
+                if (!check(verdict.code === 0, `${at}: the page taken: ${JSON.stringify(verdict)}`)) continue;
+                preview.paint((now += 1000));
+                const doc = description.read(text).doc;
+                const all = description.widgets(doc);
+                check(preview.count() === all.length, `${at}: every widget laid`);
+                all.forEach(({ path: where, widget }, i) => {
+                    const box = preview.widget(i), kind = description.shown(description.valueOf(widget, 'kind'));
+                    const hidden = [description.shown(description.valueOf(widget, 'state'))].flat().includes('hidden');
+                    if (kind !== 'box' && !hidden) check(box?.shown, `${at}: ${kind} [${where}] shown: ${JSON.stringify(box)}`);
+                    if (!box || !box.shown) return;
+                    if (kind !== 'box') check(box.w > 0 && box.h > 0, `${at}: ${kind} [${where}] of an area: ${JSON.stringify(box)}`);
+                    check(box.x >= 0 && box.y >= 0 && box.x + box.w <= width && box.y + box.h <= height, `${at}: ${kind} [${where}] inside the screen: ${JSON.stringify(box)}`);
+                    const id = description.shown(description.valueOf(widget, 'id'));
+                    if (id === 'time') check(/^\d\d:\d\d$/.test(box.text), `${at}: the time before the program sets it: "${box.text}"`);
+                });
+                const frame = preview.frame(), colours = new Set();
+                for (let k = 0; k < frame.length; k += 4) colours.add((frame[k] << 16) | (frame[k + 1] << 8) | frame[k + 2]);
+                check(colours.size > 1, `${at}: not of one colour`);
+            }
+        }
+    }
+    console.log(`test_pages.js: ${checks - failures} of ${checks} checks of ${keys.length} example(s) held`);
+    process.exit(failures ? 1 : 0);
+})().catch((error) => (console.error(error), process.exit(1)));
