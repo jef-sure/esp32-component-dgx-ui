@@ -514,6 +514,36 @@ try:
     module.keep_written(str(own), {"main/gone.c": None})
     check(module.written(str(own)) == {"main/tiny.c": "x"}, "a path dropped by None")
 
+    # the main source and whether it is as the project was made: ESP-IDF's sample, with CRLF too; a printf added makes it
+    # the person's; the one source of SRCS by its name, none of two or a variable; boards' hello where its copy lies
+    made = work / "made"
+    (made / "main").mkdir(parents=True)
+    sample = (here.parent.parent / "tools" / "pristine" / "idf_sample_main.c").read_bytes()
+    lists = made / "main" / "CMakeLists.txt"
+    lists.write_text('idf_component_register(SRCS "main.c"\n                    INCLUDE_DIRS ".")\n')
+    (made / "main" / "main.c").write_bytes(sample)
+    check(module.main_state(str(made)) == {"path": "main/main.c", "state": "pristine"}, f"ESP-IDF's sample: pristine, {module.main_state(str(made))}")
+    (made / "main" / "main.c").write_bytes(sample.replace(b"\n", b"\r\n"))
+    check(module.main_state(str(made))["state"] == "pristine", "the sample of CRLF: pristine")
+    (made / "main" / "main.c").write_bytes(sample.replace(b"{\n", b'{\n    printf("hi\\n");\n'))
+    check(module.main_state(str(made))["state"] == "yours", "a printf added: the person's")
+    module.keep_written(str(made), {"main/main.c": module.digest((made / "main" / "main.c").read_bytes())})
+    check(module.main_state(str(made))["state"] == "ours", "as the builder wrote it: ours")
+    lists.write_text('idf_component_register(SRCS "my_panel.c" INCLUDE_DIRS ".")\n')
+    (made / "main" / "my_panel.c").write_bytes(sample)
+    check(module.main_state(str(made)) == {"path": "main/my_panel.c", "state": "pristine"}, "the source named after the project")
+    lists.write_text('idf_component_register(SRCS "a.c" "b.c")\n')
+    check(module.main_state(str(made)) == {"path": None, "state": "none"}, "two sources: none")
+    lists.write_text("idf_component_register(SRCS ${sources})\n")
+    check(module.main_state(str(made))["state"] == "none", "a variable: none")
+    lists.write_text('idf_component_register(SRCS "main.c")\n')
+    hello = b'#include "boards.h"\n\nvoid app_main(void)\n{\n    board_info();\n}\n'
+    (made / "main" / "main.c").write_bytes(hello)
+    check(module.main_state(str(made))["state"] == "yours", "boards' hello with no copy of boards: the person's")
+    (made / "managed_components" / "jef-sure__boards" / "examples" / "hello" / "main").mkdir(parents=True)
+    (made / "managed_components" / "jef-sure__boards" / "examples" / "hello" / "main" / "main.c").write_bytes(hello)
+    check(module.main_state(str(made))["state"] == "pristine", "boards' hello beside its copy: pristine")
+
     # a body shorter than its length, the connection's writing side closed: refused, nothing written
     def short_body(close):
         connection = socket.create_connection(("127.0.0.1", port), timeout=40)

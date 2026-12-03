@@ -649,6 +649,72 @@ def state_of(root, rel, data):
     return "ours" if written(root).get(rel) == digest(there) else "changed"
 
 
+# the main source of a project as it is made, which the builder may write over: ESP-IDF's empty program (kept here for a
+# server started outside an ESP-IDF shell, and read from $IDF_PATH where there is one) and boards' hello
+PRISTINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pristine")
+IDF_SAMPLE = "tools/templates/sample_project/main/main.c"
+BOARDS_HELLO = "managed_components/jef-sure__boards/examples/hello/main/main.c"
+SRCS_END = re.compile(r"[A-Z][A-Z_]+")  # the next keyword of idf_component_register()
+
+
+def main_source(root):
+    """The main source of the project: the one .c of SRCS of idf_component_register() in main/CMakeLists.txt, as
+    idf.py create-project names it after the project; None for none, several, or a variable."""
+    try:
+        with open(os.path.join(root, "main", "CMakeLists.txt"), encoding="utf-8") as source:
+            text = without_comments(source.read(LONGEST_BODY))
+    except (OSError, UnicodeDecodeError):
+        return None
+    calls = list(REGISTER.finditer(text))
+    if len(calls) != 1:
+        return None
+    words = call_words(text, calls[0].end())
+    if "SRCS" not in words:
+        return None
+    sources = []
+    for word in words[words.index("SRCS") + 1:]:
+        if SRCS_END.fullmatch(word):
+            break
+        sources.append(word)
+    if len(sources) != 1 or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.c", sources[0]):
+        return None
+    return f"main/{sources[0]}"
+
+
+def plain_text(data):
+    """A text compared aside from its line ends and the blanks at the end of its lines and of the whole."""
+    return "\n".join(line.rstrip() for line in data.decode("utf-8", "replace").replace("\r\n", "\n").split("\n")).strip()
+
+
+def pristine_texts(root):
+    """The texts of a main source as a project is made: the kept sample of ESP-IDF, that of $IDF_PATH, boards' hello."""
+    paths = [os.path.join(PRISTINE, "idf_sample_main.c"), os.path.join(root, BOARDS_HELLO)]
+    if os.environ.get("IDF_PATH"):
+        paths.append(os.path.join(os.environ["IDF_PATH"], IDF_SAMPLE))
+    texts = []
+    for path in paths:
+        try:
+            with open(path, "rb") as source:
+                texts.append(source.read(LONGEST_BODY))
+        except OSError:
+            pass
+    return texts
+
+
+def main_state(root):
+    """{"path", "state"}: the main source, and "pristine" while it is as the project was made, "ours" while it is as the
+    builder wrote it, "yours" when it is the person's, "none" with no one main source."""
+    rel = main_source(root)
+    path = os.path.join(root, rel) if rel else None
+    if not rel or not os.path.isfile(path) or os.path.islink(path):
+        return {"path": rel, "state": "none"}
+    with open(path, "rb") as source:
+        there = source.read(LONGEST_BODY)
+    if plain_text(there) in {plain_text(text) for text in pristine_texts(root)}:
+        return {"path": rel, "state": "pristine"}
+    return {"path": rel, "state": "ours" if state_of(root, rel, None) == "ours" else "yours"}
+
+
 class Journal:
     """What the builder's forms wrote to the disk, so that a write can be taken back: the last JOURNAL_KEPT writes, in the
     server's memory and gone with it. A write keeps the bytes each file had before it (None, a file not there) and the
