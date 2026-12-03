@@ -695,7 +695,7 @@ static void write_program(const char *directory, bool appearance_alone, bool hea
         for (int table = 0; table < TABLES; ++table) {
             if (tables[table].from_file) continue;
             const bool functions = table == T_ON_EVENT || table == T_TAKE;
-            if (!functions && table != T_VALUE && table != T_STYLE && table != T_PICTURE) continue;
+            if (!functions && table != T_VALUE && table != T_STYLE && table != T_PICTURE && table != T_LOOK) continue;
             for (int k = 0; k < tables[table].count; ++k) {
                 const entry_t *e = &tables[table].entries[k];
                 if (!e->ruled || !e->c) continue;
@@ -705,6 +705,7 @@ static void write_program(const char *directory, bool appearance_alone, bool hea
                 else if (table == T_TAKE) out(&o, "\nbool %s(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);", c);
                 else if (table == T_VALUE) out(&o, "\nextern int32_t %s;", c);
                 else if (table == T_STYLE) out(&o, "\nextern dgx_ui_text_style_t %s;", c);
+                else if (table == T_LOOK) out(&o, "\nextern const dgx_ui_look_t %s;", c);
                 else out(&o, "\nextern const dgx_ui_picture_t %s[];", c);
             }
         }

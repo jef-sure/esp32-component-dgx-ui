@@ -30,6 +30,8 @@ QUIT_MS = 4000
 # flash that cannot be written): Settings keeps the switch Key clicks turned on by its script, the knob then at the right
 # and the track in accent; on a flash it cannot have it starts with its first value, off, the knob in ink at the left
 RESTARTS = {"settings": ((230, 156), ("accent", "accent", "ink"))}
+# examples that show time passing, run longer: the ms of their run
+RUN_MS = {"dashboard": 8000}
 # what ESP-IDF itself logs of a flash file it cannot open for writing
 READ_ONLY_FLASH = ("linux_spiflash: Failed to open SPI FLASH emulation file", "partition: load_partitions returned")
 
@@ -161,7 +163,7 @@ def main():
             continue
         project = copy_example(source, work, ui, boards)
         script = project / "script.txt"
-        code, log, shot = build_and_run(project, boards, script_ms(script) if script.is_file() else QUIT_MS, script if script.is_file() else None)
+        code, log, shot = build_and_run(project, boards, script_ms(script) if script.is_file() else RUN_MS.get(key, QUIT_MS), script if script.is_file() else None)
         expected = (source / "expect.txt").read_text().splitlines() if (source / "expect.txt").is_file() else []
         problems = [what for what, held in (("the run ended with " + str(code), code == 0), ("an error in the log", not any(line.startswith("E (") for line in log.splitlines())),
                                              ("no picture", shot is not None), ("a picture of one colour", shot is None or not one_colour(shot)))

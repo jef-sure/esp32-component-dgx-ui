@@ -1,0 +1,45 @@
+{
+  "dgx-ui": 1,
+  "name": "dashboard",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "pad": 4,
+    "gap": 4,
+    "tick_ms": 1000,
+    "on_event": "dashboard_tick",
+    "children": [
+      {"kind": "frame", "look": "card", "flags": ["row"], "pad": 6, "gap": 6, "want": [0, "48%"], "children": [
+        {"kind": "box", "flags": ["column"], "want": ["30%", 0], "children": [
+          {"kind": "label", "style": "small", "text": "Power"},
+          {"kind": "label", "id": "power", "style": "mid", "text": "--", "text_size": 8},
+          {"kind": "label", "look": "unit", "style": "small", "text": "kW"}
+        ]},
+        {"kind": "own", "id": "graph", "look": "trace", "value": "graph_columns", "flags": ["rest"]}
+      ]},
+      {"kind": "box", "flags": ["row", "rest"], "gap": 4, "children": [
+        {"kind": "frame", "look": "card", "flags": ["column", "rest"], "pad": 6, "children": [
+          {"kind": "label", "style": "small", "text": "Voltage"},
+          {"kind": "label", "id": "voltage", "style": "large", "text": "--", "text_size": 8},
+          {"kind": "label", "look": "unit", "style": "small", "text": "V"},
+          {"kind": "box", "flags": ["rest"]},
+          {"kind": "own", "look": "level", "value": "voltage_level", "max": 100, "want": [0, 6]}
+        ]},
+        {"kind": "frame", "look": "card", "flags": ["column", "rest"], "pad": 6, "children": [
+          {"kind": "label", "style": "small", "text": "Current"},
+          {"kind": "label", "id": "current", "style": "large", "text": "--", "text_size": 8},
+          {"kind": "label", "look": "unit", "style": "small", "text": "A"},
+          {"kind": "box", "flags": ["rest"]},
+          {"kind": "own", "look": "level", "value": "current_level", "max": 100, "want": [0, 6]}
+        ]},
+        {"kind": "frame", "look": "card", "flags": ["column", "rest"], "pad": 6, "children": [
+          {"kind": "label", "style": "small", "text": "Today"},
+          {"kind": "label", "id": "today", "style": "large", "text": "--", "text_size": 8},
+          {"kind": "label", "look": "unit", "style": "small", "text": "kWh"},
+          {"kind": "box", "flags": ["rest"]},
+          {"kind": "own", "look": "level", "value": "today_level", "max": 100, "want": [0, 6]}
+        ]}
+      ]}
+    ]
+  }
+}

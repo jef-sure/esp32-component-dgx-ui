@@ -1,0 +1,16 @@
+{
+  "dgx-ui": 1,
+  "name": "dashboard_look",
+  "colors": {"paper": "#12161e", "ink": "#e8e8de", "fill": "#2c3c56", "border": "#44556a", "accent": "#f0a03c", "dim": "#9aa7b8"},
+  "styles": {
+    "text": {"fonts": ["text"]},
+    "small": {"fonts": ["small"]},
+    "mid": {"fonts": ["dashboard_mid"]},
+    "large": {"fonts": ["dashboard_large"]}
+  },
+  "looks": {
+    "unit": {"draw": "text", "params": {"ink": "dim", "paper": null}},
+    "card": {"draw": "frame", "fill": "paper", "params": {"border": "border", "width": 1}},
+    "level": {"draw": "level", "params": {"fill": "accent", "track": "fill", "from": "left"}}
+  }
+}

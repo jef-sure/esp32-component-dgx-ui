@@ -10,7 +10,6 @@
     "key": {"fonts": ["thermostat_mid"], "align": "center", "flags": ["middle"]}
   },
   "looks": {
-    "label": {"draw": "text", "params": {"ink": "ink", "paper": null}},
     "wanted": {"draw": "text", "params": {"ink": "accent", "paper": null}},
     "ring": {"draw": "ring", "params": {"fill": "accent", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true}},
     "switch": {"draw": "switch", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border"}},

@@ -309,7 +309,8 @@ for k in range(20):
 cases += [
     ("program_alone", '{"dgx-ui": 1, "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "slider", "value": "volume", "max": 9, '
                       '"on_event": "step", "tick_ms": 500}, {"kind": "label", "text": "x", "style": "small", "take": "take"}, '
-                      '{"kind": "icon", "picture": "dots", "value": "picked", "max": 1, "look": "picture"}]}}', True, []),
+                      '{"kind": "icon", "picture": "dots", "value": "picked", "max": 1, "look": "picture"}, {"kind": "input", "text_size": 4, "look": "mine"}]}}',
+     True, []),
     ("buffers", '{"dgx-ui": 1, "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "label", "text": "Hello", "text_size": 12}, '
                 '{"kind": "input", "text_size": 1}, {"kind": "button", "text": "Go", "on_event": "saved"}, {"kind": "label", "text": "a\\nb", "lines": 2}, '
                 '{"kind": "label", "text": "Last one", "text_size": 30, "style": "small"}]}}', False, []),

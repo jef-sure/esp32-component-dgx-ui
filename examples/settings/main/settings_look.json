@@ -8,7 +8,6 @@
     "title": {"fonts": ["text"], "align": "center", "flags": ["middle"]}
   },
   "looks": {
-    "label": {"draw": "text", "params": {"ink": "ink", "paper": null}},
     "bar": {"draw": "box", "fill": "fill"},
     "line": {"draw": "frame", "fill": "border", "params": {"border": "border", "width": 1}},
     "rows": {"draw": "scroll", "params": {"track": "paper", "knob": "border", "focused": "ink", "arrows": null, "width": 6}},

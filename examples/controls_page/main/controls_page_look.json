@@ -9,7 +9,6 @@
     "small": {"fonts": ["small"]}
   },
   "looks": {
-    "label": {"draw": "text", "params": {"ink": "ink", "paper": null}},
     "status": {"draw": "text", "params": {"ink": "dim", "paper": null}},
     "switch": {"draw": "switch", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border"}},
     "slider": {"draw": "slider", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border", "track_h": 6}},

@@ -2215,7 +2215,7 @@ files again when the program is built next, with no new configure.
 **A call with no `HEADERS` declares what it names of the program's by the rule.** `dgx_ui_tree()` and
 `dgx_ui_appearance()` make a third file beside the two, `dgx_ui_program/<files>.h`, which their `.h` includes: the
 handlers and the takes of the page, `void clock_tick(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what,
-void *ctx);`, its values, `extern int32_t volume;`, its styles and its pictures; the fonts of an appearance, by DGX's
+void *ctx);`, its values, `extern int32_t volume;`, its styles, its pictures and its own looks, `extern const dgx_ui_look_t trace;`; the fonts of an appearance, by DGX's
 `dgx_fonts.h` where the project's `dgx_font_need()` made one. So a page of handlers, values, ticks and fonts needs no
 header of the program's, and a program that includes the page's `.h` has its functions held to these declarations by
 the compiler. With `HEADERS` the third file is empty: the program's headers declare all of it, in their own way. A
