@@ -21,6 +21,31 @@ function dgxUiLeaveAsk(store, event) {
     return true;
 }
 
+// the word of a list nearest a word mistyped: at most two letters added, taken out or changed; the nearest first, else null
+function dgxUiNearestWord(word, words) {
+    const distance = (a, b) => {
+        let row = Array.from({ length: b.length + 1 }, (_, k) => k);
+        for (let i = 1; i <= a.length; ++i) {
+            const next = [i];
+            for (let j = 1; j <= b.length; ++j) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+            row = next;
+        }
+        return row[b.length];
+    };
+    let best = null, least = 3;
+    for (const one of words) {
+        const far = distance(String(word).toLowerCase(), one.toLowerCase());
+        if (far < least) best = one, least = far;
+    }
+    return best;
+}
+
+// the line and the column of a place in a text, both from 1; the place in units of the string, from 0
+function dgxUiLineColumn(text, offset) {
+    const before = text.slice(0, Math.max(0, offset)).split('\n');
+    return { line: before.length, column: before[before.length - 1].length + 1 };
+}
+
 const dgxUiBuilderStore = (() => {
     const description = window.DgxUiDescription;
     const { read, write, widgets, widgetAt, indexOf, pathOf, samePath, valueOf, shown, builderOf, unitOfByte, illFormedAt } = description;
@@ -830,7 +855,8 @@ const dgxUiBuilderStore = (() => {
                 const present = new Map(widget.entries.map(([key, value]) => [key.value, value]));
                 // a key a kind takes only with flags beside it (a box's offset and step: a scrolling box's) offered with them
                 const flags = shown(present.get('flags'));
-                const ofKind = format.keys.filter((entry) => entry.key !== 'children' && entry.kinds.includes(kind) &&
+                // a kind no kind of the format: its kind still chosen in its select, to be put right
+                const ofKind = format.keys.filter((entry) => entry.key !== 'children' && (entry.kinds.includes(kind) || (entry.key === 'kind' && !format.kinds.includes(kind))) &&
                                                   (entry.kind_flags?.[kind] ?? []).every((flag) => Array.isArray(flags) && flags.includes(flag)));
                 ofKind.sort((a, b) => description.WIDGET_ORDER.indexOf(a.key) - description.WIDGET_ORDER.indexOf(b.key));
                 const fields = ofKind.map((entry) => ({ key: entry.key, entry, kind, present: present.has(entry.key), value: shown(present.get(entry.key)),
@@ -1942,6 +1968,22 @@ const dgxUiBuilderStore = (() => {
             wrap() {
                 const path = this.selection;
                 return this.edit((doc) => description.wrap(doc, path));
+            },
+
+            // the kind of the widget the loader stopped at put right, as one step
+            mendKind(kind) {
+                const path = this.refusedPath;
+                if (!path || !this.raw.format?.kinds.includes(kind)) return false;
+                return this.edit((doc) => description.setKey(doc, path, 'kind', kind));
+            },
+
+            // where the page's text stops the loader or the reader: {line, column}, both from 1; null when it reads and is taken
+            refusedPlace() {
+                const file = this.files[this.current];
+                if (!file) return null;
+                if (this.readError) return dgxUiLineColumn(file.text, this.readError.at);
+                if (!(this.verdicts.page?.code > 0)) return null;
+                return dgxUiLineColumn(file.text, unitOfByte(file.text, this.verdicts.page.offset));
             },
 
             // the widget selected copied after itself, its children with it, with no "id": the copy selected

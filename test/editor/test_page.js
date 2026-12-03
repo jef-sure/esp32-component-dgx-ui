@@ -686,6 +686,25 @@ const { chrome, devtools } = require('./chrome');
         await evaluate(`${store}.undo()`);
         await until(`${store}.tree.length === 2`, 'the slider undone');
         await evaluate(`${store}.select([0])`);
+        /* a page refused: why in words with its line and column over the panel, the nearest kind offered and put right in one
+           press; the kind's select says the word is no kind; a text that does not read: no kind offered, Undo takes it back */
+        const good = await evaluate(`${store}.files[${store}.current].text`);
+        await evaluate(`${store}.setText('page', ${JSON.stringify(good.replace('"kind": "label"', '"kind": "lable"'))})`);
+        await until(`(document.querySelector('.dgx-ui-builder .refusal')?.textContent ?? '').includes('“lable” is not a kind of widget. The nearest kind is “label”.')`,
+                    'a kind mistyped: why, in words');
+        check(/Line \d+, column \d+:/.test(await evaluate(`document.querySelector('.dgx-ui-builder .refusal').textContent`)), 'where: a line and a column');
+        check(await evaluate(`(document.querySelector('.dgx-ui-builder footer .wrong')?.textContent ?? '').trim()`) === 'This page can’t be drawn', 'the foot says it short');
+        await evaluate(`${store}.select([0])`);
+        await until(`document.querySelector('.dgx-ui-builder .field[data-key="kind"] select')?.options[0]?.textContent === 'lable — not a kind'`,
+                    'the kind\'s select says the word is no kind, and stays usable');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .refusal button')].find((one) => one.textContent.trim() === 'Change it to label').click()`);
+        await until(`${store}.verdicts.page.code === 0 && !document.querySelector('.dgx-ui-builder .refusal')`, 'put right in one press: the page drawn');
+        await evaluate(`${store}.setText('page', '{')`);
+        await until(`!!document.querySelector('.dgx-ui-builder .refusal') && !document.querySelector('.dgx-ui-builder .refusal .primary')`,
+                    'a text that does not read: said, no kind offered');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .refusal button')].find((one) => one.textContent.trim() === 'Undo the last change').click()`);
+        await until(`${store}.verdicts.page.code === 0 && !${store}.readError && !document.querySelector('.dgx-ui-builder .refusal')`, 'Undo the last change: the page back');
+        await evaluate(`${store}.select([0])`);
         /* the properties in groups by what a person is doing, the code's folded saying what is set; every field labelled,
            the numbers of a pair by what they are */
         await evaluate(`${store}.setKey('id', 'title')`);

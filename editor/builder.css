@@ -113,7 +113,17 @@
 .dgx-ui-builder .opened { padding: 4px 8px; border: 1px solid var(--accent); border-radius: 4px; }
 .dgx-ui-builder .stage { position: relative; width: fit-content; margin: 0 auto; }
 .dgx-ui-builder .stage canvas { display: block; image-rendering: pixelated; border: 1px solid var(--line); cursor: crosshair; }
-.dgx-ui-builder .stage canvas.stale { opacity: 0.35; filter: grayscale(1); }
+.dgx-ui-builder .stage canvas.stale { opacity: 0.5; }
+/* a page that cannot be drawn: why, where and the ways out, over the panel */
+.dgx-ui-builder .refusal { max-width: 40em; margin: 0 auto 10px; padding: 8px 12px; border: 1px solid var(--line); border-left: 3px solid var(--wrong); border-radius: 4px; background: var(--back); }
+.dgx-ui-builder .refusal-heading { font-weight: 600; }
+.dgx-ui-builder .refusal p { margin: 4px 0; }
+.dgx-ui-builder .refusal .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.dgx-ui-builder .refusal .acts .primary { background: var(--accent); color: var(--back); border-color: var(--accent); font-weight: 600; }
+.dgx-ui-builder .refusal details { font-size: 12px; color: var(--muted); }
+.dgx-ui-builder .refusal code { overflow-wrap: anywhere; }
+.dgx-ui-builder .caption { margin: 6px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+.dgx-ui-builder select.wrong { border-color: var(--wrong); color: var(--wrong); }
 /* a line over the panel: a page with nothing in it, a font being made */
 .dgx-ui-builder .stage .on-panel {
     position: absolute; left: 8px; right: 8px; margin: 0; padding: 4px 8px; border-radius: 4px; font-size: 13px; pointer-events: none;

@@ -937,6 +937,21 @@ const boxOf = (store, widgetPath) => {
         check(!store.canAddNames && store.newNamesPlan('more').wrong !== null, 'a page with a names file: none begun');
     }
 
+    /* ---- a refused page: the nearest kind, the line and column, the kind put right in one step ---- */
+    {
+        const page = '{"dgx-ui": 1, "name": "one",\n "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "pictur"}]}}\n';
+        const { store, run } = await storeOf({ 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(one.json)\n'), 'main/one.json': bytes(page) },
+                                             'project', true);
+        const kinds = JSON.stringify(store.format.kinds);
+        check(run(`dgxUiNearestWord('pictur', ${kinds})`) === 'picture' && run(`dgxUiNearestWord('zzz', ${kinds})`) === null &&
+              run(`dgxUiNearestWord('Lable', ${kinds})`) === 'label', 'the nearest kind of a word mistyped, none of a word far from all');
+        check(JSON.stringify(run(`dgxUiLineColumn('a\\nbc', 3)`)) === '{"line":2,"column":2}', 'a place as a line and a column');
+        check(store.verdicts.page.code === 4 && same(store.refusedPath, [0]) && store.refusedPlace()?.line === 2, 'refused: KIND, the widget, line 2: ' +
+              JSON.stringify([store.verdicts.page, store.refusedPath, store.refusedPlace()]));
+        check(store.mendKind('picture') && store.verdicts.page.code === 0 && store.files['main/one.json'].text.includes('"kind": "picture"'), 'put right');
+        check(store.undo() && store.verdicts.page.code === 4, 'one step back');
+    }
+
     /* ---- the stand-ins of a page of 300 labels and a picture: one, laid once for a version, read again at no cost ---- */
     {
         const labels = Array.from({ length: 300 }, (_, k) => `{"kind": "label", "text": "${k}"}`).join(', ');

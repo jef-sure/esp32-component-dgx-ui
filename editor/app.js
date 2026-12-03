@@ -552,7 +552,29 @@ const dgxUiBuilderMount = (() => {
             const standIns = computed(() => (store.trying ? [] : store.standIns).map((one) => ({
                 ...one, style: { left: one.x * store.zoom + 'px', top: one.y * store.zoom + 'px', width: Math.max(40, one.width * store.zoom) + 'px' } })));
             const firstStep = (kind) => (store.select([]), store.addChild(kind));
-            return { ...words, canvas, section, pressed, moved, released, outline, stale, empty, making, standIns, firstStep, KEY_NAMES, STAND_IN_WORDS };
+            // a page that cannot be drawn: why in words, where as a line and a column, and the ways out; the loader's own words kept
+            const refusal = computed(() => {
+                const verdict = store.verdicts.page, place = store.refusedPlace();
+                if (!store.readError && !(verdict?.code > 0)) return null;
+                const code = store.readError ? null : LOAD_CODES[verdict.code];
+                const nearest = code === 'KIND' && verdict.name ? dgxUiNearestWord(verdict.name, store.format?.kinds ?? []) : null;
+                const reason = store.readError ? words.t(LONG_TEXTS.unread, words.t(store.readError.why), store.readError.byte)
+                    : code === 'KIND' && verdict.name ? words.t('“{0}” is not a kind of widget.', verdict.name) +
+                        (nearest ? ' ' + words.t('The nearest kind is “{0}”.', nearest) : '')
+                    : words.t(CODE_WORDS[code] ?? 'refused') + (verdict.name ? ` (“${verdict.name}”)` : '');
+                return { reason, nearest, place, loader: store.readError ? `${store.readError.why}, byte ${store.readError.byte}` : words.verdictText(verdict) };
+            });
+            const copied = ref(false);
+            const copyLoader = async () => {
+                try {
+                    await navigator.clipboard.writeText(refusal.value.loader);
+                    copied.value = true;
+                } catch {
+                    copied.value = false;
+                }
+            };
+            return { ...words, canvas, section, pressed, moved, released, outline, stale, empty, making, standIns, firstStep, refusal, copied, copyLoader,
+                     KEY_NAMES, STAND_IN_WORDS };
         },
         template: `
             <section class="pane panel" ref="section">
@@ -565,6 +587,16 @@ const dgxUiBuilderMount = (() => {
                 </div>
                 <p v-if="store.shown" class="opened">{{ t(LONG_TEXTS.opened, store.shown) }}
                     <button @click="store.openShown()">{{ t('Open it') }}</button> <button @click="store.back()">{{ t('Back') }}</button></p>
+                <div v-if="refusal" class="refusal" role="alert">
+                    <div class="refusal-heading">{{ t('This page can’t be drawn') }}</div>
+                    <p><span v-if="refusal.place">{{ t('Line {0}, column {1}:', refusal.place.line, refusal.place.column) }} </span>{{ refusal.reason }}</p>
+                    <p class="acts">
+                        <button v-if="refusal.nearest" class="primary" @click="store.mendKind(refusal.nearest)">{{ t('Change it to {0}', refusal.nearest) }}</button>
+                        <button @click="store.showText('page')">{{ t('Show it in the text') }}</button>
+                        <button @click="store.undo()" :disabled="!store.canUndo">{{ t('Undo the last change') }}</button></p>
+                    <details><summary>{{ t('The loader’s words') }}</summary>
+                        <code>{{ refusal.loader }}</code> <button @click="copyLoader">{{ copied ? t('Copied') : t('Copy') }}</button></details>
+                </div>
                 <div class="stage" :style="{ width: store.screen.width * store.zoom + 'px', height: store.screen.height * store.zoom + 'px' }">
                     <canvas ref="canvas" :class="{ stale }" :width="store.screen.width" :height="store.screen.height"
                             :style="{ width: store.screen.width * store.zoom + 'px', height: store.screen.height * store.zoom + 'px' }"
@@ -580,6 +612,7 @@ const dgxUiBuilderMount = (() => {
                     </div>
                     <p v-if="making.length" class="on-panel making">{{ t('the font {0} is being made…', making.join(', ')) }}</p>
                 </div>
+                <p v-if="refusal" class="caption">{{ t('The page as it was last drawn') }}</p>
                 <div v-if="store.events.length" class="events">
                     <div class="heading">{{ t('Events') }}</div>
                     <pre>{{ store.events.slice(-10).join('\\n') }}</pre>
@@ -772,9 +805,10 @@ const dgxUiBuilderMount = (() => {
                 <template v-if="!entry">
                     <code class="value">{{ one(field.value) }}</code>
                 </template>
-                <select v-else-if="entry.type === 'kind'" :id="control" :value="field.value" @change="store.setKey('kind', $event.target.value)">
+                <select v-else-if="entry.type === 'kind'" :id="control" :value="field.value" :class="{ wrong: !store.format.kinds.includes(field.value) }"
+                        @change="store.setKey('kind', $event.target.value)">
+                    <option v-if="!store.format.kinds.includes(field.value)" :value="field.value">{{ t('{0} — not a kind', String(field.value)) }}</option>
                     <option v-for="kind in store.format.kinds" :key="kind" :value="kind" :title="kind">{{ kindName(kind) }}</option>
-                    <option v-if="!store.format.kinds.includes(field.value)" :value="field.value">{{ field.value }}</option>
                 </select>
                 <span v-else-if="entry.type === 'words'" class="words">
                     <label v-for="word in offered(entry, field)" :key="word" :data-word="word" :title="wordHint(field, word)" :class="{ idle: idle(field, word) }">
@@ -1611,8 +1645,8 @@ const dgxUiBuilderMount = (() => {
                     <properties-pane></properties-pane>
                 </main>
                 <footer v-if="store.project">
-                    <span v-if="store.readError" class="wrong">{{ t(LONG_TEXTS.unread, t(store.readError.why), store.readError.byte) }}</span>
-                    <span v-else-if="pageVerdict" class="wrong">{{ t('Page') }}: {{ pageVerdict }}</span>
+                    <span v-if="store.readError" class="wrong" :title="t(LONG_TEXTS.unread, t(store.readError.why), store.readError.byte)">{{ t('This page can’t be drawn') }}</span>
+                    <span v-else-if="pageVerdict" class="wrong" :title="pageVerdict">{{ t('This page can’t be drawn') }}</span>
                     <span v-else-if="store.current" class="good">{{ t('Page taken') }}</span>
                     <span v-if="verdictText(store.verdicts.names)" class="wrong">{{ t('Names file') }}: {{ verdictText(store.verdicts.names) }}</span>
                     <span v-if="verdictText(store.verdicts.appearance)" class="wrong">
