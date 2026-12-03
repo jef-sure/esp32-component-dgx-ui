@@ -7,6 +7,7 @@ DGX_UI_LANGUAGES.ru = {
         'read at run time': 'читается программой при работе',
         'not saved': 'не сохранена',
         Widget: 'Виджет',
+        Spinner: 'Индикатор ожидания',
         'Import a PNG…': 'Загрузить PNG…',
         'A PNG is imported once the page has these:': 'PNG можно загрузить, когда у страницы будет вот что:',
         'the page names its pictures there': 'в нём страница называет свои картинки',

@@ -159,7 +159,9 @@ and you press them. Say:
 > the appearance main_time.
 
 The agent fills the forms one after another: the page, then the font, then the appearance. A form it filled is outlined
-and says "The agent filled this in: look it over and press…". Press the button under the form and tell the agent "done":
+and says "The agent filled this in: look it over and press…". The form of a font takes the place of the pane at the right,
+and the panel draws the page in the face it names; the form of an appearance stands in the tab "Appearance". Press the
+button under the form and tell the agent "done":
 
 1. "Make the page". The builder writes `main/home.json`, and the line `dgx_ui_tree(home.json)` in
    `main/CMakeLists.txt`. An empty dark page shows on the panel.
@@ -167,7 +169,7 @@ and says "The agent filled this in: look it over and press…". Press the button
 3. "Make an appearance". The builder writes `main/main_time.json` with colours and with a style `text`, which writes in
    the font `timer`.
 
-![The builder with the empty page home: at the left the form of a font the agent filled, on the panel a line on how to add a widget](../images/beginners-en-new-page.png)
+![The builder with the empty page home: at the right the form of a font the agent filled, on the panel the buttons of the first widget](../images/beginners-en-new-page.png)
 
 **Now the widgets.** Say:
 
@@ -177,7 +179,7 @@ and says "The agent filled this in: look it over and press…". Press the button
 
 The agent puts the widgets, looks at the picture of the page and checks where the digits came. The foot of the builder
 says what it did last. If something is not right, go on in plain words: "larger", "another colour". When the page suits
-you, save it: Ctrl+S.
+you, save it: Ctrl+S. A page not saved has a dot in the list of pages, and the builder asks before the tab is closed.
 
 While the font is made anew for new letters, "the font timer is being made…" stands over the panel, and the label may be
 missing.
@@ -190,7 +192,7 @@ that file itself.
 ![The page in the builder: the tree of widgets at the left, the digits 12:34 on the display, the label's properties at the right](../images/beginners-en-page.png)
 
 The panel shows the digits 12:34 in the upper third of the display, and nothing below. A click on the digits selects the
-label, and its properties show at the right: it must have "Name for the program" `time` and "Messages" `timer`. How this page is made is told
+label, and its properties show at the right: its group "For the program's code" says `name time` and `messages timer`. How this page is made is told
 [in the second part](#the-page-by-hand-step-6).
 
 `main/CMakeLists.txt` now reads:
@@ -371,34 +373,36 @@ The builder names the properties in words; the key of the file and what a proper
 name. While a field is edited, a line about it stands under it.
 
 **The page.** At the left, under "Pages", leave the name `home` and press "Make the page". An empty page shows on the
-panel, with a line on how to add a widget.
+panel, with the buttons of its first widget. The foot of the builder says what was written, with "Undo", which takes it
+back.
 
-**The font.** Under "Fonts" press "Add a font":
+**The font.** Under "Fonts" press "Add a font". Its form takes the place of the pane at the right, and the panel draws the
+page in the face as it is chosen:
 
 - the name `timer`;
 - in "Face" type `Condensed` and choose "DejaVu Sans · Condensed Bold" in the list;
 - for the size choose the unit "% of the width" and type 31.25: under the number the builder says it is 100 pixels;
 - "Letters besides" holds the digits already: they are what the program will write. Leave them.
 
-Press "Add the font" under the form.
+The form shows the lines it will write into `main/CMakeLists.txt`. Press "Add the font" under the form.
 
 ![The form of a font: the name timer, the face, the size in percent of the width, the edges, the letters besides](../images/beginners-en-font.png)
 
-**The appearance.** At the right, under "No appearance yet", type the name `main_time` and press "Make an appearance".
+**The appearance.** At the right, in the tab "Appearance", type the name `main_time` and press "Make an appearance".
 With no font yet, the builder asks for one first: the style `text` then takes it at once.
 
 **The style.** In the tab "Appearance", under "Styles", click `text`, set `align` to `center` and check `middle` in
-`flags`: the text then stands in the middle of its rectangle. Then go back to the tab "Properties".
+`flags`: the text then stands in the middle of its rectangle. Then go back to the tab "Widget".
 
-**The widgets.** The kind is chosen in the list under the tree "Widgets", and the button beside it says where the new
-widget goes: "Add into: Box" when a box is selected, "Add after: …" when another widget is. So before each one, click in
-the tree the box that is named.
+**The widgets.** "+ Add a widget" above the tree "Widgets" opens all the kinds at once, and its first line says where
+the new widget goes: into the box selected, or after it; for a box that has a place after it, both are offered, "Into"
+chosen. So before each one, click in the tree the box that is named. A box comes "in a column" already.
 
-1. Select the root, the kind "Box", "Add into". This is the upper part of the display: in "Layout" check "in a column",
-   and at the second number of "Size" press "%" and type 66.67.
+1. Select the root, "+ Add a widget", "Box". This is the upper part of the display: at "↕ tall" of "Size" press "%" and
+   type 66.67.
 2. Select this upper box and add one more box into it, with "take the rest" checked in "Layout".
-3. The upper box again, the kind "Label", "Add into": "Name for the program" `time`, "Text style" `text`, "Text" `12:34`,
-   "Text buffer, bytes" 10, "Messages" "a new name…" and `timer`.
+3. The upper box again, "Label" into it. In "Content": "Text" `12:34`, "Text style" `text`. Open the group "For the
+   program's code": "Name for the program" `time`, "Text buffer, bytes" 10, "Messages" "a new name…" and `timer`.
 4. The upper box again, add into it a box with "take the rest".
 5. The root, add into it a box with "take the rest". This is the lower third, empty for now.
 
@@ -421,12 +425,12 @@ Save: Ctrl+S.
         "flags": ["column"],
         "want": [0, "66.67%"],
         "children": [
-          {"kind": "box", "flags": ["rest"]},
+          {"kind": "box", "flags": ["column", "rest"]},
           {"kind": "label", "id": "time", "style": "text", "text": "12:34", "text_size": 10, "take": "timer"},
-          {"kind": "box", "flags": ["rest"]}
+          {"kind": "box", "flags": ["column", "rest"]}
         ]
       },
-      {"kind": "box", "flags": ["rest"]}
+      {"kind": "box", "flags": ["column", "rest"]}
     ]
   }
 }
@@ -529,8 +533,9 @@ What should come out is told in step 10.
 
 ## The Wi-Fi sign by hand (step 11)
 
-**The widget on the page.** In the builder select the first box of "take the rest", the one above the label, the kind
-"The program's own", "Add into". Give it:
+**The widget on the page.** In the builder select the first box of "take the rest", the one above the label, and in
+its "Layout" uncheck "in a column": the sign is then placed by both numbers of "Place". Add into it "The program's own".
+Give it:
 
 | Property | Key | Value |
 | --- | --- | --- |

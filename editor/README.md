@@ -48,18 +48,20 @@ The builder reads the project's own declarations:
 builder writes `<folder>/<name>.json`, a box of a column whose tree takes the name, and puts
 `dgx_ui_tree(<name>.json)` at the end of the component's `CMakeLists.txt`, with the `NAMES` and `APPEARANCE` of the
 page open when the same CMakeLists makes it. The form shows the file and the line before they are written. The new
-page opens with its box selected, and "Add" puts widgets into it.
+page opens with its box selected, and the panel offers its first widget: "Add a label", "Add a button", "All kinds…".
 
 A page goes into `main/` or `components/<name>/`, a folder whose CMakeLists calls `idf_component_register()`, and is
 made where the builder writes in place: a folder opened, or [from a terminal](#from-a-terminal); not where a save
-comes as a download. The builder changes a CMakeLists only so: this line, and those of [fonts](#fonts) and of an
-appearance made for a page. With no names file the page's names are taken for C by a rule, and its texts take the
+comes as a download. The builder changes a CMakeLists only so: this line, those of [fonts](#fonts), of an appearance
+and a names file begun for a page, and of a file of pictures' needs; each such write the foot says, and offers
+[Undo](#taking-a-write-back). With no names file the page's names are taken for C by a rule, and its texts take the
 style `<name>_style`, which the program defines ([project_include.cmake](../docs/en/api.md#project_includecmake)).
 
 ## Fonts
 
 "Fonts", under the pages, lists the fonts the project's CMakeLists need by `dgx_font_need()` of DGX, and how each
-stands: on the panel, being made, made by a build, or not made with the words of why. "Add a font" asks a name of
+stands: on the panel, being made, made by a build, or not made with the words of why. "Add a font" opens its form in
+place of the pane beside the panel, so that the tree and the panel stay in view. It asks a name of
 C, a face of this computer found by a filter of its family and style, [a size](#the-size-of-a-font), the edges (soft
 of 4 or 2 bits, or sharp of 1) and letters besides, those the program writes at run time. The builder puts at the end of
 the component's `CMakeLists.txt`
@@ -71,8 +73,16 @@ dgx_fonts_files()
 ```
 
 the face by its PostScript name, the texts of the pages drawn in the font
-([project_include.cmake](../docs/en/api.md#project_includecmake)), and `dgx_fonts_files()` where no CMakeLists of the project calls it yet. The build makes the same
-font; on another computer without the face it stops and names it.
+([project_include.cmake](../docs/en/api.md#project_includecmake)), and `dgx_fonts_files()` where no CMakeLists of the project calls it yet; the form
+shows these lines before they are written. The build makes the same font; on another computer without the face it
+stops and names it.
+
+While the form is open, the panel is the sample: [from a terminal](#from-a-terminal) the builder makes the font the
+form says under a name of its own, of the page's letters, a moment after each change, and draws the page with it as the
+first font of every style, the face and the size said under the panel. No file is touched; the page's own fonts come
+back when the form closes. "Remove" beside a font takes its need and its `dgx_ui_texts()` line out of its CMakeLists
+again, each found as a line of its own, `dgx_fonts_files()` kept; a font a style of an appearance names is kept, and
+the style is named.
 
 [From a terminal](#from-a-terminal), the builder makes such a font at once, by the maker of fonts of the project's
 own DGX, and draws it: a need of a face by its PostScript name and a size in pixels, of the letters of its texts as
@@ -88,8 +98,8 @@ the builder writes the need but makes no font: the build does.
 
 A font reaches a text through a style of the page's appearance: "Appearance", "Styles", its fonts, each a list of the
 project's fonts by face and size; one the project does not need is marked so, as the build would not find it. "Add a
-font…" of that list opens the form under Fonts, and the font added goes into the style. A page with no appearance gets
-one by "Make an appearance" in the side pane: `<folder>/look.json` of the painter's four colours and, when the project
+font…" of that list opens the form, and the font added goes into the style. A page with no appearance gets
+one by "Make an appearance" in the tab Appearance: `<folder>/look.json` of the painter's four colours and, when the project
 has a font, a style `text` of its first; with none, no style, and the texts keep the program's. Its call
 `dgx_ui_appearance(look.json)` put before the page's line, and `APPEARANCE look.json` at the end of the page's call,
 when the call is the page's only one and stands on one line. The program then takes the appearance's colours
@@ -231,22 +241,22 @@ done, and the panel shows the title so](../docs/images/builder-agent.png)
 
 | Part | What it does |
 | --- | --- |
-| Pages, fonts, widgets | the project's pages, and [New page](#a-new-page); its [fonts](#fonts), and Add a font; the widgets of the one open, as a tree in the order they are added, each by its kind in words, its id and its text. Under them: add a widget of a kind, the button saying where it goes ("Add into: Box", "Add after: Label"), delete, move up and down, wrap in a box. A widget added, or clicked in the tree or on the panel, shows its properties. |
-| The panel | the page drawn by the preview, zoomed 1 to 4 times: as large as the room beside it takes until a zoom is chosen. "Select": a click selects the widget under it, outlined over the panel. "Try": the finger and the six keys go to the page, as on the board, and the events are listed. A page of nothing but its box says on the panel how to add a widget; a font being made is said over the panel, as a text in it is not drawn until it is made. |
-| Properties | the keys of the selected widget, as the format has them for its kind, each by its name in words, its key and what it does in its title; what it does stands under it too while it is edited. Words as boxes to tick: the flags that work on the widget as it stands alone (`column` and `row` a box's, `relative` a slider's, `drag` and `repeat` a button's, `stretch` and `rest` of a widget in a column or a row), one said that works not there struck out. Numbers and pairs in their ranges, names to pick of the names file's tables, or a new one. An empty number removes its key. A number that may be a percent has a switch, points or %, chosen before the number is typed too; a pair given one number takes 0 for the other. The looks offered are those that draw the widget's kind, by their names, the others apart; `at` of a widget in a column or a row says which of its numbers the box uses. Under a `value` of a name, "On the panel": a number the panel shows the widget at, as if the program wrote it, never written into the page. |
-| The page | its file; Make an appearance where it has none, Add a font asked first while the project has no font, so that the appearance's style takes it; the call that makes the page and its names file under Details. |
-| Appearance | the appearance of the page open, by forms: [its colours, styles and looks](#the-appearance), drawn on the panel as they are set. |
-| Names | the names file of the page open, by forms: [its lines](#the-names-file), and the names the page uses that the file has not. |
+| Pages, fonts, widgets | the project's pages, a dot by one not saved, and [New page](#a-new-page); its [fonts](#fonts), Add a font and Remove; the widgets of the one open, as a tree in the order they are added, each by its kind in words, its id and its text. Above the tree: "+ Add a widget", which opens the thirteen kinds at once, grouped, and says where the widget goes, offering both places, into it and after it, for a box selected; and up, down, wrap in a box, copy (its children with it, no `id` in the copy) and delete. Every kind is added in a state that draws: a slider with a range and a height, a switch whose look shows its text, a list of three lines. A widget added, or clicked in the tree or on the panel, shows its properties. |
+| The panel | the page drawn by the preview, zoomed 1 to 4 times: as large as the room beside it takes until a zoom is chosen. Its bar holds the screen and the zoom. "Select": a click selects the widget under it, outlined over the panel; a widget that draws nothing yet, a picture with no file, an icon or own widget with no look, an empty box, is a dashed place that names its kind and what it lacks. "Try": the finger and the six keys go to the page, as on the board, the keys in a row that is always there, so that the panel never moves; the events are listed in words, the widget named as the tree names it. A page of nothing but its box offers its first widget on the panel; a font being made is said over the panel, as a text in it is not drawn until it is made. A page the loader refuses says over the panel why in words, its line and column, and the ways out: the nearest kind for a kind mistyped, the place in the text, Undo of the last change; the loader's own words under a fold, to copy. |
+| Widget | the keys of the selected widget, in groups by what a person is doing: Content, Layout, Look, and, folded, those for the program's code, its heading saying what is set in it. Each as the format has them for its kind, each by its name in words, its key and what it does in its title; what it does stands under it too while it is edited. Words as boxes to tick: the flags that work on the widget as it stands alone (`column` and `row` a box's, `relative` a slider's, `drag` and `repeat` a button's, `stretch` and `rest` of a widget in a column or a row), one said that works not there struck out. Numbers and pairs in their ranges, names to pick of the names file's tables, or a new one. An empty number removes its key. A number that may be a percent has a switch, points or %, chosen before the number is typed too; a pair given one number takes 0 for the other. The looks offered are those that draw the widget's kind, by their names, the others apart; `at` of a widget in a column or a row says which of its numbers the box uses. Under a `value` of a name, "On the panel": a number the panel shows the widget at, as if the program wrote it, never written into the page. |
+| Page | its file, the call that makes it, its names file and its appearance; Edit as text. |
+| Appearance | the appearance of the page open, by forms: [its colours, styles and looks](#the-appearance), drawn on the panel as they are set; Edit as text. A page with none: Make an appearance, Add a font asked first while the project has no font, so that the appearance's style takes it. |
+| Names | the names file of the page open, by forms: [its lines](#the-names-file), and the names the page uses that the file has not; Edit as text. A page with none: what a names file is for, and Begin a names file, which writes the file of every name the page uses by the rule and puts `NAMES` into the page's call, before its `APPEARANCE`. |
 | Texts | the page, its names file and its appearance as text, edited by hand; the loader's verdict in words, and the cursor put at the byte it stops at. |
 | Dialog | when the builder is served [with an agent](#with-an-agent): what the agent says and does, and what the person writes to it. |
 
-The screen the panel shows and its zoom are one button in the header, "320×480 · 16 bits · 2×", its fields under
-it. The stand-ins the preview draws, said at the foot, are in the person's words, the preview's own in their title.
+The screen the panel shows is a button at the right of the panel's bar, "320×480 · 16 bits", its fields opening under it
+over the panel; the zoom stands beside it. The stand-ins the preview draws, said at the foot, are in the person's words, the preview's own in their title.
 
 The keys: Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z, undo and redo, in the file of the part in use: the appearance in
 Appearance, the names file in Names, the text shown in Texts, the page elsewhere; every file keeps a history of its own. Ctrl+S saves; Delete
-deletes the selected widget; the arrows walk the tree. A refused page is greyed on the panel, and the widget holding the byte the loader stopped at is
-marked in the tree.
+deletes the selected widget; Ctrl+D copies it; Esc closes the palette and the form of a font; the arrows walk the tree.
+A refused page is faded on the panel as it was last drawn, and the widget holding the byte the loader stopped at is marked in the tree.
 
 While a button's action has opened another page on the panel, clicks select nothing: a bar names the page, with
 "Open it", the builder on its description, and "Back".
@@ -347,15 +357,19 @@ it takes, "Take it" and "Cancel"](../docs/images/builder-import.png)
   colours, as the board will. What DGX refuses, a picture of 37 colours at 4 bits, is said in DGX's words.
 - **Taken, written at the save.** The PNG files into `images/` beside the file of needs, `images/<name>.png`; the
   need at the end of that file, `<name> PNG images/<name>.png BITS <n>`, with `MASK` for a mask; and the line of the
-  page's names file, `picture <name> @<name>`. Never a CMakeLists. The name is a name of C, not of `dgx_`, and not a
+  page's names file, `picture <name> @<name>`. No CMakeLists at the save. The name is a name of C, not of `dgx_`, and not a
   need's the file has.
 - **The look.** A mask and a picture of 16 bits with soft edges are drawn by `soft_picture` alone. When widgets of the
   page show the picture by another look, the builder says how many and offers "Draw them by soft_picture": it sets
   their look and adds `look soft_picture` to the names file, as one step.
 - **After a build** the panel draws every picture DGX made by the project's needs, from `build/dgx_images/`, or
   `build/<board>/dgx_images/` of a preset, as it draws the fonts DGX made.
-- Refused in words: a project with no file of needs, a page with no names file, a name taken, and a project whose DGX
-  is not the registry's copy.
+- **Where the picture is chosen.** The row Picture of a widget ends its select with "Import a PNG…" and has under it a
+  place to drop a file. What the import lacks first is said there with the button that makes it: "Begin a names file",
+  and "Begin a file of pictures", which writes an empty `images.txt` beside the page and its call
+  `dgx_image_needs_file(images.txt)` at the end of the component's CMakeLists. The widget takes the picture once it is
+  taken. The same import stands at the foot of the Names tab.
+- Refused in words: a name taken, and a project whose DGX is not the registry's copy.
 
 ## Saving
 
@@ -374,6 +388,20 @@ for an appearance.
 The builder keeps of its own only the screen the page is made for, in the description's `"editor"` under
 `"dgx-ui-builder"`, beside what other tools keep there. The zoom and the language are the browser's, in its local
 storage.
+
+## Not lost, and taken back
+
+A page or other file not saved has a dot in the list of pages, Save says how many files it writes, and leaving or
+reloading the tab with any not saved, a PNG waiting for a save among them, asks first.
+
+### Taking a write back
+
+The forms that write to the disk at once, New page, Add a font, its size, Remove of a font, Make an appearance, Begin a
+names file and Begin a file of pictures, are written by the server of a terminal under a journal: the foot says what the
+last one wrote, with "Undo", which puts every file of it back as it was, a file it made removed, the bytes of its line
+ends kept. Undo is refused, naming the file, when that file was changed since, and nothing is put back. The server keeps
+its last 20 writes while it runs; the edits not saved of the other files stay as they were, and those of a file the
+write had made go with it, said. A folder opened from the disk has no Undo.
 
 ## In another page
 

@@ -62,11 +62,12 @@
 .dgx-ui-builder .node > .note { margin-left: 0.5em; }
 .dgx-ui-builder .node.refused { outline: 2px solid var(--wrong); outline-offset: -2px; color: var(--wrong); }
 .dgx-ui-builder .widgets:focus { outline: 1px dotted var(--accent); }
-/* the tree's buttons: a grid of fixed cells above the tree, which no word of a button moves */
+/* the tree's buttons above the tree: the same words always, so that they stand where they stood whatever is selected */
 .dgx-ui-builder .widgets { position: relative; }
 .dgx-ui-builder .add-button { display: block; width: 100%; margin: 2px 0 4px; padding: 4px 8px; border: 0; border-radius: 4px; background: var(--accent); color: var(--back); font-weight: 600; }
-.dgx-ui-builder .operations { display: grid; grid-template-columns: 2em 2em 1fr 1fr 1fr; gap: 4px; margin: 0 0 6px; }
-.dgx-ui-builder .operations button { min-width: 0; padding: 2px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dgx-ui-builder .operations { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+.dgx-ui-builder .operations button { flex: 1 1 auto; padding: 2px 4px; white-space: nowrap; }
+.dgx-ui-builder .operations button[aria-label] { flex: 0 0 2em; }
 .dgx-ui-builder .operations .delete { color: var(--wrong); }
 /* the palette of kinds, over the tree, under its button */
 .dgx-ui-builder .palette {
@@ -131,7 +132,7 @@
 }
 .dgx-ui-builder .stage .empty-page { top: 40%; text-align: center; pointer-events: auto; }
 .dgx-ui-builder .stage .empty-page p { margin: 0 0 6px; }
-.dgx-ui-builder .stage .empty-page button { margin: 0 3px; }
+.dgx-ui-builder .stage .empty-page button { margin: 0 3px; color: var(--text); background: var(--back); border: 1px solid var(--line); }
 /* a widget that draws nothing yet: a dashed place of its own, while widgets are selected */
 .dgx-ui-builder .stage .stand-in {
     position: absolute; height: 28px; padding: 0 8px; border: 1px dashed #8db2ff; border-radius: 2px; background: rgba(141, 178, 255, 0.10);
@@ -182,7 +183,7 @@
 .dgx-ui-builder .field .pair input { flex: 1 1 0; width: 0; min-width: 3.5em; }
 .dgx-ui-builder .field .percent { padding: 0 5px; }
 .dgx-ui-builder .field .pair .one { display: flex; gap: 2px; align-items: center; flex: 1 1 8.5em; min-width: 0; }
-.dgx-ui-builder .field .pair .one .axis { flex: none; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.dgx-ui-builder .field .pair .one .axis { flex: none; width: 5.4em; font-size: 11px; color: var(--muted); white-space: nowrap; }
 /* the groups of the properties: a heading of each, the code's folded with what is set in its line */
 .dgx-ui-builder .widget-tab .group { margin-top: 10px; }
 .dgx-ui-builder .widget-tab .group-heading, .dgx-ui-builder .widget-tab .group.code > summary {
@@ -215,6 +216,7 @@
 .dgx-ui-builder .font-form > header .close { padding: 0 8px; }
 .dgx-ui-builder .font-form label { display: flex; gap: 6px; align-items: center; }
 .dgx-ui-builder .font-form label > input[type=text], .dgx-ui-builder .font-form label > select { flex: 1; min-width: 0; }
+.dgx-ui-builder .font-form .font-size > select { flex: 0 0 auto; }
 .dgx-ui-builder .font-form select[size] { width: 100%; }
 .dgx-ui-builder .font-form .note { margin: 0; }
 .dgx-ui-builder .font-form > footer { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -232,6 +234,7 @@
 .dgx-ui-builder .asking .dialog { max-width: 36em; padding: 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--back); }
 
 .dgx-ui-builder .tabs { display: flex; gap: 4px; margin: 0 0 6px; }
+.dgx-ui-builder .tabs button { white-space: nowrap; padding: 3px 6px; font-size: 13px; }
 .dgx-ui-builder .appearance .color { display: flex; gap: 4px; align-items: center; padding: 1px 0; }
 .dgx-ui-builder .appearance .color.refused, .dgx-ui-builder .appearance .node.refused { outline: 2px solid var(--wrong); outline-offset: -2px; }
 .dgx-ui-builder .appearance .entry-name { width: 7em; flex: none; font-family: ui-monospace, monospace; font-size: 12px; }

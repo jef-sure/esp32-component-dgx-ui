@@ -57,7 +57,7 @@ const dgxUiBuilderMount = (() => {
                          lines: 'Several lines of text', hand_lines: 'Handwriting', button: 'Button', picture_button: 'Button with a picture',
                          switch: 'Switch', checkbox: 'Checkbox', radio: 'Radio button', slider: 'Slider', list: 'List', dropdown: 'Dropdown',
                          input: 'Input field', level: 'Level bar', ring: 'Ring scale', picture: 'Picture, 1 bit', indexed: 'Picture, 4 or 8 bits',
-                         rgb565: 'Picture, 16 bits', soft_picture: 'Picture with soft edges' };
+                         rgb565: 'Picture, 16 bits', soft_picture: 'Picture with soft edges', spinner: 'Spinner' };
     // the properties of a widget by their names for a person, the key of the file in the title; a key not here shows itself
     const FIELD_WORDS = { kind: 'Kind', id: 'Name for the program', flags: 'Layout and behaviour', state: 'At the start', look: 'Look',
                           style: 'Text style', text: 'Text', text_size: 'Text buffer, bytes', lines: 'Lines', value: 'Value', picture: 'Picture',
