@@ -1182,7 +1182,8 @@ const dgxUiBuilderStore = (() => {
             async drawThumbs() {
                 const host = this.raw.host;
                 if (!this.examples?.length || typeof host?.exampleFiles !== 'function') return false;
-                const key = `${this.screen.width}x${this.screen.height}x${this.screen.depth}x${this.screen.unit}|${this.examples.map((one) => one.key).join()}`;
+                // drawn again for another screen, another pool, or once fonts can be made
+                const key = `${this.screen.width}x${this.screen.height}x${this.screen.depth}x${this.screen.unit}|${this.examples.map((one) => one.key).join()}|${!!this.canMakeFonts}`;
                 if (this.raw.thumbsKey === key) return true;
                 this.raw.thumbsKey = key;
                 this.raw.side ??= Vue.markRaw(await window.DgxUiPreview.create({ pageText: () => null, log: () => {} }));
@@ -1198,37 +1199,38 @@ const dgxUiBuilderStore = (() => {
                         /* a picture the less */
                     }
                 }
+                // each example's fonts asked in a call of its own, as two examples may name a font alike and one font not
+                // made fails its call; kept by the example, given to the module before its picture is drawn
+                this.raw.exampleFonts = {};
                 if (this.canMakeFonts) {
-                    const asked = [];
-                    for (const { files } of all) {
+                    for (const { one, files } of all) {
+                        const asked = [];
                         const read = cmakeCalls('main/CMakeLists.txt', ['idf_component_register()', ...files.lines].join('\n'));
                         const letters = new Set(), walk = (node) => {
                             if (Array.isArray(node)) node.forEach(walk);
-                            else if (node && typeof node === 'object') for (const [name, value] of Object.entries(node)) name === 'text' && typeof value === 'string' ? [...value].forEach((c) => letters.add(c)) : walk(value);
+                            else if (node && typeof node === 'object') for (const [name, value] of Object.entries(node)) name === 'text' && typeof value === 'string' ? lettersOfText('', value).forEach((c) => letters.add(c)) : walk(value);
                         };
                         for (const [rel, text] of Object.entries(files.files)) if (rel.endsWith('.json')) try { walk(JSON.parse(text).tree); } catch { /* no page */ }
                         for (const need of read.fontNeeds.filter((one) => one.made === 'now')) {
                             const size = need.percent ? pixelsOf(need.percent, this.screen) : need.size;
                             asked.push({ name: need.name, size, bits: need.bits, postscript: need.postscript, letters: [...letters, ...need.letters].join('') || '0' });
                         }
-                    }
-                    try {
-                        const made = asked.length ? await host.makeFonts(asked) : { files: {} };
-                        this.raw.exampleFonts = {};
-                        for (const { name } of asked) {
-                            const encoded = made.files?.[`dgx_font_${name}`];
-                            if (!encoded) continue;
-                            const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
-                            side.font(`dgx_font_${name}`, bytes), (this.raw.exampleFonts[`dgx_font_${name}`] = bytes);
+                        try {
+                            const made = asked.length ? await host.makeFonts(asked) : { files: {} };
+                            for (const { name } of asked) {
+                                const encoded = made.files?.[`dgx_font_${name}`];
+                                if (encoded) (this.raw.exampleFonts[one.key] ??= {})[`dgx_font_${name}`] = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+                            }
+                        } catch {
+                            /* its picture drawn in the stand-in fonts */
                         }
-                    } catch {
-                        /* the pictures drawn in the stand-in fonts */
                     }
                 }
                 this.raw.thumbs = {};
                 let now = 1000;
                 for (const { one, files } of all) {
                     const look = files.lines.map((line) => /^dgx_ui_appearance\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
+                    for (const [name, bytes] of Object.entries(this.raw.exampleFonts[one.key] ?? {})) side.font(name, bytes);
                     side.names(null);
                     const looks = side.appearance(look ? files.files[look] ?? null : null, undefined);
                     const verdict = side.page(files.files[one.pages?.[0]] ?? '');
@@ -1308,7 +1310,7 @@ const dgxUiBuilderStore = (() => {
                 const { width, height, depth, unit } = this.screen;
                 preview.screen(width, height, depth, unit);
                 await this.drawThumbs();
-                for (const [name, bytes] of Object.entries(this.raw.exampleFonts ?? {})) preview.font(name, bytes);
+                for (const [name, bytes] of Object.entries(this.raw.exampleFonts?.[key] ?? {})) preview.font(name, bytes);
                 const look = files.lines.map((line) => /^dgx_ui_appearance\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
                 const page = about.pages?.[0] ?? Object.keys(files.files).find((rel) => rel.endsWith('.json') && rel !== look);
                 this.example = { ...about, ...files, page, look };

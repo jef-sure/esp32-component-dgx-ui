@@ -668,7 +668,7 @@ const dgxUiBuilderMount = (() => {
             };
             watch(() => store.thumbsDrawn, () => nextTick(paint));
             // drawn when the pool comes, and again for another screen
-            watch(() => [store.examples, store.screen.width, store.screen.height, store.screen.depth], () => store.drawThumbs());
+            watch(() => [store.examples, store.screen.width, store.screen.height, store.screen.depth, store.canMakeFonts], () => store.drawThumbs());
             onMounted(() => (store.drawThumbs(), paint()));
             return { ...words, section, folders, folder, plan, make, reaches };
         },

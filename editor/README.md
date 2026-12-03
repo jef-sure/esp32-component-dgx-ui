@@ -43,7 +43,8 @@ The builder reads the project's own declarations:
 
 ## A new page
 
-"New page", under the pages, makes one; a project of no page shows its form at once. It asks a name of C, of at most
+The card "A new page" of the gallery that "+ New page" opens ([A page from an example](#a-page-from-an-example)) makes
+one; a project of no page shows the gallery at once. It asks a name of C, of at most
 23 characters and not beginning with `dgx_`, and, where the project has more than one component, the folder. The
 builder writes `<folder>/<name>.json`, a box of a column whose tree takes the name, and puts
 `dgx_ui_tree(<name>.json)` at the end of the component's `CMakeLists.txt`, with the `NAMES` and `APPEARANCE` of the
@@ -56,6 +57,41 @@ comes as a download. The builder changes a CMakeLists only so: this line, those 
 and a names file begun for a page, and of a file of pictures' needs; each such write the foot says, and offers
 [Undo](#taking-a-write-back). With no names file the page's names are taken for C by a rule, and its texts take the
 style `<name>_style`, which the program defines ([project_include.cmake](../docs/en/api.md#project_includecmake)).
+
+## A page from an example
+
+"+ New page", under the pages, opens the gallery: the pages of the pool, each drawn by the preview at the project's
+screen, and an empty page. A project of no page opens it at once. The pool is the folder `examples/` of the project's
+copy of dgx-ui, each example a whole project that builds as it is ([the examples](../examples/README.md)); the server of
+a terminal takes another by `--examples DIR`. A folder opened from the disk has no pool, and the gallery says the
+examples need the builder's server.
+
+A page of the gallery clicked opens its sheet: the page in the panel, live, as it answers a touch on the board, what it
+is, what its program's part does, what it needs, and the files Start writes. "Start from this example" writes them, in
+one write that Undo takes back whole:
+
+- its files into the component's folder chosen: the pages, the appearance, the program's part, the pictures; a file
+  there of the same text is left, and a file of the person's in the way stops it all, named;
+- its lines at the end of the folder's `CMakeLists.txt`, a line there already left; a font's size counted for the
+  project's screen from the percent its comment says;
+- the main source, `app_main`, given the example's while it is as the project was made: ESP-IDF's empty program or
+  the hello of boards. A main source of the person's is left, and the Page tab gives its lines to paste.
+
+A project with no boards gets `display.c` beside the example, a screen of the project's size for the computer's window,
+and its `main.c` runs the loop of dgx-ui on it; a chip's display is the person's to set up there.
+
+### The program's part
+
+The Page tab lists the program's files: the main source, with whose it is, and each source a `dgx_ui_program()` line
+compiles, "The builder's" while it is as the builder wrote it, "Yours" once changed. The builder writes a source of its
+own again only while it is its own: after a save, the stubs of what the page now names and the source lacks are added
+at its end, and the foot says so. A source of the person's is never written: what it lacks stands under it, to copy.
+
+A page of no source of its own offers "Make main/<page>.c": its made header and a stub of each name the page asks the
+program to define, a handler, a value, a look of the program's own, and its `dgx_ui_program()` line.
+
+The server keeps the sources it wrote in `.dgx-ui/written.json` of the project, each by the hash of its text: the one
+folder of a dot it writes. A clone of the project with no such list takes every source for the person's.
 
 ## Fonts
 
@@ -143,6 +179,7 @@ takes a free one and says so, and there the zoom and the language the browser ke
 - Only this computer reaches it: it listens on 127.0.0.1 alone, and the project's calls carry the token of the link,
   which a browser never sends in an address.
 - It reads only what the builder reads: the project's CMakeLists and `CMakePresets.json`, the files its calls name,
+  the main source and the sources of its `dgx_ui_program()` lines, the pool of examples,
   the pages and appearances there, the PNG files the lines of the file of pictures' needs name, the fonts and the
   pictures DGX writes under `build/`, and the board's entry; of a build's `sdkconfig`, and of the project's
   `sdkconfig.<BOARD>` of its preset's board, only the six lines of the screen, `CONFIG_BOARD_DISPLAY_*` and
@@ -155,8 +192,12 @@ takes a free one and says so, and there the zoom and the language the browser ke
   ([A picture from a PNG file](#a-picture-from-a-png-file)); [a new page](#a-new-page), where no file is, with its
   line at the end of its component's `CMakeLists.txt`; a [font's](#fonts) need and `dgx_fonts_files()` at the end of
   it; an appearance for a page, where no file is, its call before the page's line and `APPEARANCE` in that call; the
-  [size](#the-size-of-a-font) in a font's need, and the comment that says its percent: the only changes of a CMakeLists
-  it makes. Never a file or folder whose name begins with a dot, nor, but for those
+  [size](#the-size-of-a-font) in a font's need, and the comment that says its percent; an
+  [example's](#a-page-from-an-example) files, its lines at the end of its component's `CMakeLists.txt`, and the main
+  source while it is as the project was made; [a program's part](#the-programs-part), `<page>.c` with its
+  `dgx_ui_program()` line, and stubs at the end of a source it wrote and nobody changed: the only changes of a CMakeLists
+  it makes. Never a file or folder whose name begins with a dot but its list of the sources it wrote,
+  `.dgx-ui/written.json`, nor, but for those
   lines, `CMakeLists.txt`, `CMakeCache.txt`, `CMake*.json`, `requirements.txt`, `sdkconfig*` or `dependencies.lock`, in any case of letters;
   nothing under `build/`, `managed_components/` or another folder of a build; nothing outside the project, links
   followed. A file it refuses is not saved, and the builder says why.

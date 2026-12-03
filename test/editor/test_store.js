@@ -930,7 +930,8 @@ const boxOf = (store, widgetPath) => {
         const asked = [];
         const extra = {
             examples: async () => [{ key: 'tiny', name: 'Tiny', say: 'a clock', code: 'one function', least: [240, 240], pages: ['tiny.json'], order: 1 }],
-            exampleFiles: async (key) => ({ files: Object.fromEntries(['tiny.c', 'tiny.json', 'tiny_look.json'].map((rel) => [rel, read(key, rel)])), binary: {},
+            // the page's text given a line's end, a letter no font is asked for
+            exampleFiles: async (key) => ({ files: Object.fromEntries(['tiny.c', 'tiny.json', 'tiny_look.json'].map((rel) => [rel, read(key, rel).replace('"00:00"', '"00:00\\n"')])), binary: {},
                                             lines: fs.readFileSync(path.join(pool, key, 'main', 'CMakeLists.txt'), 'utf8').split('\n').slice(1).filter(Boolean),
                                             main: read(key, 'main.c') }),
             startExample: async (one) => {
@@ -957,8 +958,10 @@ const boxOf = (store, widgetPath) => {
               'the picture of tiny of the screen\'s size');
         const colours = new Set();
         for (let k = 0; k < store.raw.thumbs.tiny.data.length; k += 4) colours.add(store.raw.thumbs.tiny.data.slice(k, k + 3).join());
-        check(colours.size > 1 && made.flat().some((one) => one.name === 'tiny_big' && one.size === 72 && one.letters.includes('0')),
-              'drawn, not of one colour, its font made for 30% of 240: ' + JSON.stringify([made, colours.size, store.raw.thumbs.tiny.verdicts]));
+        check(colours.size > 1 && made.flat().some((one) => one.name === 'tiny_big' && one.size === 72 && one.letters.includes('0')) &&
+              made.flat().every((one) => !/[\u0000-\u001f]/.test(one.letters)) &&
+              store.raw.exampleFonts.tiny?.dgx_font_tiny_big?.length > 0,
+              'drawn, not of one colour, its font made for 30% of 240 kept by the example: ' + JSON.stringify([made, colours.size, store.raw.thumbs.tiny.verdicts]));
         const before = JSON.stringify(Object.keys(store.files));
         check(await store.lookAt('tiny') && store.verdicts.page.code === 0 && store.trying && JSON.stringify(Object.keys(store.files)) === before,
               'an example looked at: drawn, tried, no file of the project touched: ' + JSON.stringify(store.verdicts.page));

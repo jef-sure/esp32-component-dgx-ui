@@ -24,7 +24,8 @@ The interface can be built in two ways:
   work without an agent, or who want to understand what the agent made.
 
 Both ways give the same result, so you can mix them: make the page with an agent, for example, and take the program from
-the second part.
+the second part. Either way can also start from a page of the builder's gallery that works as it is:
+[The page from an example](#the-page-from-an-example).
 
 ## What you need
 
@@ -366,6 +367,26 @@ python3 managed_components/jef-sure__boards/tools/boards_mcp.py --serve --port 8
 
 It prints a link. Open it in VS Code (Ctrl+Shift+P → "Browser: Open Integrated Browser") or in any browser, and go to the
 tab "pages".
+
+## The page from an example
+
+The builder's gallery holds pages that work as they are, each with its appearance, its fonts and its program's part.
+Started from one, the project builds and runs at once, and the page is yours to change from there.
+
+1. In the tab "pages", press "+ New page" under the pages. A project of no page shows the gallery at once.
+
+   ![The gallery: six pages drawn at the screen of the project, and a card for an empty page](../images/beginners-en-gallery.png)
+
+2. Click Clock. Its sheet shows the page live, what its program's part does, and the files Start writes.
+
+   ![The sheet of the example Clock: the page in the panel, and at the right what it is and what Start writes](../images/beginners-en-example.png)
+
+3. Press "Start from this example". The builder writes the page, its appearance, `main/clock.c` and their lines at
+   the end of `main/CMakeLists.txt`, and `main/main.c` too while it is as the project was made. "Undo" at the foot
+   takes it all back.
+4. Build and run it as steps 8 and 9 say.
+
+A main source of your own is not written over: the tab "Page" shows the lines to paste into it.
 
 ## The page by hand (step 6)
 
