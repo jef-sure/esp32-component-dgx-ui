@@ -94,7 +94,15 @@
     position: absolute; left: 8px; right: 8px; margin: 0; padding: 4px 8px; border-radius: 4px; font-size: 13px; pointer-events: none;
     color: #e6e8ec; background: rgba(20, 24, 32, 0.8);
 }
-.dgx-ui-builder .stage .empty-page { top: 40%; text-align: center; }
+.dgx-ui-builder .stage .empty-page { top: 40%; text-align: center; pointer-events: auto; }
+.dgx-ui-builder .stage .empty-page p { margin: 0 0 6px; }
+.dgx-ui-builder .stage .empty-page button { margin: 0 3px; }
+/* a widget that draws nothing yet: a dashed place of its own, while widgets are selected */
+.dgx-ui-builder .stage .stand-in {
+    position: absolute; height: 28px; padding: 0 8px; border: 1px dashed #8db2ff; border-radius: 2px; background: rgba(141, 178, 255, 0.10);
+    color: #c9d6f0; font-size: 12px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.dgx-ui-builder .stage .stand-in.here { border-style: solid; border-color: var(--accent); }
 .dgx-ui-builder .stage .making { top: 8px; left: auto; color: #ffd27a; }
 .dgx-ui-builder .outline {
     position: absolute; pointer-events: none; outline: 2px solid var(--accent); outline-offset: -1px; box-shadow: 0 0 0 1px var(--back);

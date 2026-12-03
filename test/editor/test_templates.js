@@ -47,7 +47,8 @@ if (!long) console.error('  app.js: LONG_TEXTS not found'), ++failures;
 else for (const text of Object.values(vm.runInNewContext(`(${long[1]})`))) texts.add(text);
 for (const block of [/const CODE_WORDS = \{([^}]*)\}/, /const KEY_NAMES = \[([^\]]*)\]/, /const KIND_WORDS = \{([^}]*)\}/, /const LOOK_WORDS = \{([^}]*)\}/,
                      /const ABSENT_WORDS = \{([^}]*)\}/, /const NULL_WORDS = \{([^}]*)\}/, /const FIELD_WORDS = \{([^}]*)\}/,
-                     /const FIELD_HINTS = \{([^}]*)\}/, /const FLAG_WORDS = \{([^}]*)\}/, /const FLAG_HINTS = \{([^}]*)\}/]) {
+                     /const FIELD_HINTS = \{([^}]*)\}/, /const FLAG_WORDS = \{([^}]*)\}/, /const FLAG_HINTS = \{([^}]*)\}/,
+                     /const STAND_IN_WORDS = \{([^}]*)\}/]) {
     const found = app.match(block);
     if (!found) console.error(`  app.js: ${block} not found`), ++failures;
     else for (const value of found[1].matchAll(/:\s*'((?:[^'\\]|\\.)+)'|\[?\s*'((?:[^'\\]|\\.)+)'/g)) texts.add(unquote(value[1] ?? value[2]));

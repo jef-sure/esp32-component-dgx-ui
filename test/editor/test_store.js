@@ -899,6 +899,21 @@ const boxOf = (store, widgetPath) => {
               'a names file that lacks the look checkbox: the switch\'s own look, not refused for it: ' + named.store.files['main/one.json'].text + JSON.stringify(named.store.verdicts.page));
     }
 
+    /* ---- the stand-ins of a page of 300 labels and a picture: one, laid once for a version, read again at no cost ---- */
+    {
+        const labels = Array.from({ length: 300 }, (_, k) => `{"kind": "label", "text": "${k}"}`).join(', ');
+        const big = `{"dgx-ui": 1, "name": "big", "tree": {"kind": "box", "flags": ["column", "scroll"], "children": [${labels}, {"kind": "picture"}]}}\n`;
+        const { store } = await storeOf({ 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(big.json)\n'), 'main/big.json': bytes(big) },
+                                        'project', true);
+        paint(store);
+        const started = performance.now(), first = store.standIns, took = performance.now() - started;
+        check(first.length === 1 && first[0].kind === 'picture' && first[0].why === 'picture' && same(first[0].path, [300]),
+              'one stand-in, the picture: ' + JSON.stringify(first));
+        check(took < 20, `laid in under 20 ms: ${took.toFixed(1)} ms`);
+        paint(store);
+        check(store.standIns === first, 'read again with the same version: the same list');
+    }
+
     /* ---- Undo of a write of a form: the server's id kept, the host asked to take it back, the project read again; the
        texts not saved of the other files kept; a host of no journal: no Undo ---- */
     {

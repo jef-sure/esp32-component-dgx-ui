@@ -45,9 +45,12 @@ const dgxUiBuilderStore = (() => {
     const SYNTAX = 1, NO_LOOK = 9;
     // what a widget is added with beside its kind, so that it draws at once: a text, a range and a height, a look that shows
     // the text of a switch; a look that the page's tables lack is taken out again, and a kind that has none gets null
+    // (the texts are the page's, not the builder's: of the language the board shows, the same whatever the builder speaks)
+    const STARTER_TEXTS = { label: 'Text', button: 'Button', switch: 'Switch', radio: 'Choice', list: 'One\nTwo\nThree' };
     const STARTERS = {
-        label: { text: 'Text' }, button: { text: 'Button' }, switch: { text: 'Switch', look: 'checkbox' }, radio: { text: 'Choice' },
-        slider: { max: 100, want: ['100%', 12] }, list: { text: 'One\nTwo\nThree', max: 2 }, dropdown: { text: 'One\nTwo\nThree', max: 2 },
+        label: { text: STARTER_TEXTS.label }, button: { text: STARTER_TEXTS.button }, switch: { text: STARTER_TEXTS.switch, look: 'checkbox' },
+        radio: { text: STARTER_TEXTS.radio }, slider: { max: 100, want: ['100%', 12] }, list: { text: STARTER_TEXTS.list, max: 2 },
+        dropdown: { text: STARTER_TEXTS.list, max: 2 },
         input: { text: '', text_size: 16, want: ['100%', 0] }, frame: { want: ['100%', 40] }, box: { flags: ['column'] }, picture: {},
         icon: { look: null }, own: { look: null },
     };
@@ -747,6 +750,33 @@ const dgxUiBuilderStore = (() => {
                     path, key: path.join('.'), depth: path.length, kind: kindOf(widget),
                     id: stringOf(valueOf(widget, 'id')), text: stringOf(valueOf(widget, 'text')),
                 }));
+            },
+            // the widgets that draw nothing yet, of a kind that may: where the last layout put each, the width of its parent,
+            // and what it lacks; laid again only when the page or the screen changed, not at every paint
+            standIns() {
+                const version = this.version, screen = this.screen, preview = this.raw.preview, doc = this.raw.doc;
+                this.drawn;
+                const key = `${version}|${screen.width}x${screen.height}`, kept = this.raw.standIns;
+                if (kept?.key === key) return kept.list;
+                if (!doc || !preview || this.raw.laid !== key || this.verdicts.page?.code !== 0 || this.shown !== '') return [];
+                const all = widgets(doc);
+                if (preview.count() !== all.length) return [];
+                const list = [];
+                all.forEach(({ path, widget }, i) => {
+                    const kind = kindOf(widget);
+                    if (!STAND_INS.includes(kind) || !path.length) return;
+                    const box = preview.widget(i);
+                    if (!box || (box.w > 0 && box.h > 0)) return;
+                    // what it lacks: its picture, its children, its look (STAND_IN_WORDS of app.js)
+                    const why = kind === 'picture' ? (valueOf(widget, 'picture') ? null : 'picture')
+                        : kind === 'box' ? (valueOf(widget, 'children')?.items?.length ? null : 'children')
+                        : stringOf(valueOf(widget, 'look')) ? null : 'look';
+                    if (!why) return;
+                    const parent = preview.widget(indexOf(doc, path.slice(0, -1)));
+                    list.push({ path, key: path.join('.'), kind, why, x: box.x, y: box.y, width: Math.max(box.w, parent?.w ?? 0) - (box.x - (parent?.x ?? 0)) });
+                });
+                this.raw.standIns = { key, list };
+                return list;
             },
             // the flags of the box the selected widget is in: its column or row decides which way at places it
             parentFlags() {
@@ -1715,6 +1745,7 @@ const dgxUiBuilderStore = (() => {
                 const preview = this.raw.preview;
                 if (!preview || !this.current || now < this.wakeAt) return false;
                 const drew = preview.paint(now);
+                this.raw.laid = `${this.version}|${this.screen.width}x${this.screen.height}`; // the layout of the page as it is now
                 this.wakeAt = now + Math.min(preview.wake(now), WAKE_MOST);
                 const events = preview.events();
                 if (events.length) {

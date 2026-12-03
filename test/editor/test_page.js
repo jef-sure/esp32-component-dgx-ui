@@ -618,8 +618,25 @@ const { chrome, devtools } = require('./chrome');
         await until(`document.querySelectorAll('.dgx-ui-builder header .screen-controls select').length === 3`, 'the screen\'s fields under its button');
         await evaluate(`document.querySelector('.dgx-ui-builder header .screen-button').click()`);
         await until(`!document.querySelector('.dgx-ui-builder header .screen-controls')`, 'and folded again');
-        await evaluate(`(${store}.setTab('names'), ${store}.addChild('label'))`);
-        await until(`!document.querySelector('.dgx-ui-builder .stage .empty-page') && ${store}.tab === 'properties'`, 'a widget added: the line gone, its properties shown');
+        check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .stage .empty-page button')].map((one) => one.textContent.trim()).join('|')`) ===
+              'Add a label|Add a button|All kinds…', 'the empty page offers its first step');
+        await evaluate(`${store}.setTab('names')`);
+        await evaluate(`document.querySelector('.dgx-ui-builder .stage .empty-page button').click()`);
+        await until(`!document.querySelector('.dgx-ui-builder .stage .empty-page') && ${store}.tab === 'properties' && ${store}.tree.length === 2`,
+                    'Add a label on the panel: the line gone, the label added, its properties shown');
+        /* a picture with no file chosen: a dashed place naming its kind and what it lacks, which selects it; none in Try */
+        await evaluate(`${store}.addChild('picture')`);
+        await until(`document.querySelectorAll('.dgx-ui-builder .stage .stand-in').length === 1`, 'a picture of no file: its stand-in');
+        check(await evaluate(`document.querySelector('.dgx-ui-builder .stage .stand-in').textContent.trim()`) === 'Picture · no picture chosen yet',
+              'the stand-in names its kind and what it lacks');
+        await evaluate(`${store}.select([0])`);
+        await evaluate(`document.querySelector('.dgx-ui-builder .stage .stand-in').click()`);
+        await until(`${store}.selection.join() === '1'`, 'a click on the stand-in selects the picture');
+        await evaluate(`${store}.setTrying(true)`);
+        await until(`!document.querySelector('.dgx-ui-builder .stage .stand-in')`, 'in Try: the page as the board draws it, no stand-in');
+        await evaluate(`(${store}.setTrying(false), ${store}.remove())`);
+        await until(`${store}.tree.length === 2 && !document.querySelector('.dgx-ui-builder .stage .stand-in')`, 'the picture removed');
+        await evaluate(`${store}.select([0])`);
         check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .widgets .node')].map((one) => one.textContent.trim()).join('|') === 'Box|Label "Text"'`),
               'the tree in words: the kinds, the text');
         check(await addText() === 'Add after: Label', 'Add says where: after the label selected: ' + await addText());

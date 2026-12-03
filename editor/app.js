@@ -29,6 +29,8 @@ const dgxUiBuilderMount = (() => {
     // a list shows the name and, after it, the word the file holds
     const KIND_WORDS = { box: 'Box', frame: 'Frame', label: 'Label', picture: 'Picture', icon: 'Icon', list: 'List', switch: 'Switch',
                          slider: 'Slider', button: 'Button', input: 'Input field', dropdown: 'Dropdown', own: 'The program\'s own', radio: 'Radio button' };
+    // what a widget that draws nothing lacks, said on its stand-in (store.js standIns)
+    const STAND_IN_WORDS = { picture: 'no picture chosen yet', children: 'an empty box', look: 'no look yet' };
     const LOOK_WORDS = { box: 'Plain box', frame: 'Frame', nine: 'Frame of nine pictures', scroll: 'Scrolling box', text: 'One line of text',
                          lines: 'Several lines of text', hand_lines: 'Handwriting', button: 'Button', picture_button: 'Button with a picture',
                          switch: 'Switch', checkbox: 'Checkbox', radio: 'Radio button', slider: 'Slider', list: 'List', dropdown: 'Dropdown',
@@ -489,7 +491,11 @@ const dgxUiBuilderMount = (() => {
                          width: pixels(Math.max(1, box.w * zoom)), height: pixels(Math.max(1, box.h * zoom)) };
             });
             const stale = computed(() => !store.verdicts.page || store.verdicts.page.code !== 0);
-            return { ...words, canvas, section, pressed, moved, released, outline, stale, empty, making, KEY_NAMES };
+            // the widgets that draw nothing yet, each a dashed place on the panel naming its kind and what it lacks
+            const standIns = computed(() => (store.trying ? [] : store.standIns).map((one) => ({
+                ...one, style: { left: one.x * store.zoom + 'px', top: one.y * store.zoom + 'px', width: Math.max(40, one.width * store.zoom) + 'px' } })));
+            const firstStep = (kind) => (store.select([]), store.addChild(kind));
+            return { ...words, canvas, section, pressed, moved, released, outline, stale, empty, making, standIns, firstStep, KEY_NAMES, STAND_IN_WORDS };
         },
         template: `
             <section class="pane panel" ref="section">
@@ -507,7 +513,14 @@ const dgxUiBuilderMount = (() => {
                             :style="{ width: store.screen.width * store.zoom + 'px', height: store.screen.height * store.zoom + 'px' }"
                             @pointerdown="pressed" @pointermove="moved" @pointerup="released"></canvas>
                     <div v-if="outline && !store.trying" class="outline" :style="outline"></div>
-                    <p v-if="empty" class="on-panel empty-page">{{ t('The page is empty. At the left choose a kind, Label or Button for example, and press Add.') }}</p>
+                    <button v-for="one in standIns" :key="one.key" class="stand-in" :class="{ here: one.key === store.selection.join('.') }" :style="one.style"
+                            @click="store.select(one.path), store.setTab('properties')">{{ kindName(one.kind) }} · {{ t(STAND_IN_WORDS[one.why]) }}</button>
+                    <div v-if="empty" class="on-panel empty-page">
+                        <p>{{ t('The page is empty. Its first widget:') }}</p>
+                        <button @click="firstStep('label')">{{ t('Add a label') }}</button>
+                        <button @click="firstStep('button')">{{ t('Add a button') }}</button>
+                        <button @click="store.select([])">{{ t('All kinds…') }}</button>
+                    </div>
                     <p v-if="making.length" class="on-panel making">{{ t('the font {0} is being made…', making.join(', ')) }}</p>
                 </div>
                 <div v-if="store.events.length" class="events">
