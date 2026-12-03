@@ -5,7 +5,8 @@
  * starts hidden, and of an area; none outside the screen; the picture not of one colour. What a box of "scroll" holds is
  * held across the screen alone, as it lies below the window when it is scrolled out; at 320 x 240 the box has more than
  * it shows, or it would not be there. A clock's time, as the page is loaded and before the program sets any, reads as
- * hours and minutes. With no example the check holds over nothing.
+ * hours and minutes. Every file of an example that git knows is in the package, a line of "include" of
+ * idf_component.yml, but those of an example HELD_OUT. With no example the check holds over nothing.
  */
 'use strict';
 const fs = require('fs');
@@ -15,6 +16,8 @@ const root = path.resolve(process.argv[2] ?? path.join(__dirname, '..', '..'));
 const DgxUiPreview = require(path.join(root, 'editor', 'preview', 'dgx_ui_preview.js'));
 const description = require(path.join(root, 'editor', 'description.js'));
 const SCREENS = [[320, 240], [480, 320], [800, 480]];
+// examples kept out of the package, and why: their files must not be in it
+const HELD_OUT = { weather: 'it reads the sensors by calls boards has not released yet' };
 let failures = 0, checks = 0;
 const check = (held, what) => {
     ++checks;
@@ -31,9 +34,30 @@ function callsOf(text) {
     return { appearances: words('dgx_ui_appearance').map(withNames), trees: words('dgx_ui_tree').map(withNames) };
 }
 
+// the files of the package: the lines of "include" of the manifest, each a glob of the component manager's
+function packaged(manifest) {
+    const lines = [], block = manifest.split(/\n(?=\s*include:)/)[1] ?? '';
+    for (const line of block.split('\n').slice(1)) {
+        const one = /^\s*-\s*"([^"]+)"/.exec(line);
+        if (one) lines.push(one[1]);
+        else if (/^\s*[a-z_]+:/.test(line)) break;
+    }
+    const pattern = (glob) => new RegExp('^' + glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\u0001').replace(/\*/g, '[^/]*').replace(/\u0001/g, '(?:.*/)?') + '$');
+    const patterns = lines.map(pattern);
+    return (file) => patterns.some((one) => one.test(file));
+}
+
 (async () => {
     const pool = path.join(root, 'examples');
     const keys = fs.readdirSync(pool).filter((key) => fs.existsSync(path.join(pool, key, 'example.json'))).sort();
+    // what git knows of each example, against the package
+    const inPackage = packaged(fs.readFileSync(path.join(root, 'idf_component.yml'), 'utf8'));
+    const known = require('child_process').execFileSync('git', ['-C', root, 'ls-files', '-z', 'examples'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+    for (const key of keys) {
+        const files = known.filter((file) => file.startsWith(`examples/${key}/`));
+        if (HELD_OUT[key]) for (const file of files) check(!inPackage(file), `${key}, held out as ${HELD_OUT[key]}: ${file} not in the package`);
+        else for (const file of files) check(inPackage(file), `${key}: ${file} in the package, a line of "include" of idf_component.yml`);
+    }
     const preview = await DgxUiPreview.create({ pageText: (name) => {
         for (const key of keys) {
             const file = path.join(pool, key, 'main', `${name}.json`);

@@ -114,7 +114,8 @@ files:
     - "examples/hello/main/CMakeLists.txt"
     - "examples/hello/main/idf_component.yml"
     - "examples/hello/main/main.c"
-    # the pool of the builder's examples, each a whole project of boards and dgx-ui from the registry, every file named
+    # the pool of the builder's examples, each a whole project of boards and dgx-ui from the registry, every file named;
+    # weather stays out until boards has released the sensor calls it reads by
     - "examples/README.md"
     - "examples/clock/.gitignore"
     - "examples/clock/CMakeLists.txt"
@@ -138,6 +139,7 @@ files:
     - "examples/controls_page/main/controls_page.c"
     - "examples/controls_page/main/controls_page.json"
     - "examples/controls_page/main/controls_page_look.json"
+    - "examples/controls_page/script.txt"
     - "examples/settings/.gitignore"
     - "examples/settings/CMakeLists.txt"
     - "examples/settings/README.md"
@@ -149,6 +151,7 @@ files:
     - "examples/settings/main/settings.c"
     - "examples/settings/main/settings.json"
     - "examples/settings/main/settings_look.json"
+    - "examples/settings/script.txt"
     - "examples/thermostat/.gitignore"
     - "examples/thermostat/CMakeLists.txt"
     - "examples/thermostat/README.md"
@@ -160,6 +163,7 @@ files:
     - "examples/thermostat/main/thermostat.c"
     - "examples/thermostat/main/thermostat.json"
     - "examples/thermostat/main/thermostat_look.json"
+    - "examples/thermostat/script.txt"
     - "examples/dashboard/.gitignore"
     - "examples/dashboard/CMakeLists.txt"
     - "examples/dashboard/README.md"
@@ -192,6 +196,7 @@ files:
     - "examples/menu/main/art/music.png"
     - "examples/menu/main/art/timer.png"
     - "examples/menu/main/art/settings.png"
+    - "examples/menu/script.txt"
     - "README.md"
     - "README-ru.md"
     - "docs/en/*.md"

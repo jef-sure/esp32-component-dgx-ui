@@ -16,6 +16,8 @@ idf.py build && build/host_cyd_s028r/thermostat.elf
 
 That runs it on the computer, in a window with the display of the CYD. `idf.py --preset cyd_s028r build flash monitor`
 builds and flashes the board itself.
+With `DGX_HOST_SCRIPT=script.txt` before it, the program on the computer is given the touches of `script.txt`, with
+no one at it.
 
 - `room` is yours to set, from a sensor or from the net: `room_tick` shows it as it is.
 - The ring is a widget of the program's own kind, `own`, of the library's look `ring`, its value `wanted` within 10

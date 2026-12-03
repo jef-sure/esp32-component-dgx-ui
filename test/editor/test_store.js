@@ -987,11 +987,13 @@ const boxOf = (store, widgetPath) => {
     {
         const page = '{"dgx-ui": 1, "name": "home", "tree": {"kind": "box", "flags": ["column"], "children": [' +
                      '{"kind": "button", "text": "Back", "on_event": "back"}, {"kind": "label", "text": "a", "tick_ms": 100, "on_event": "tiny_tick"}, ' +
-                     '{"kind": "slider", "value": "level"}]}}\n';
+                     '{"kind": "slider", "value": "level"}, {"kind": "own", "look": "trace"}, {"kind": "own", "look": "level"}]}}\n';
         const { store, run } = await storeOf({ 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(home.json)\n'), 'main/home.json': bytes(page) },
                                              'project', true);
-        check(JSON.stringify(store.programNames) === '[{"table":"on_event","name":"tiny_tick"},{"table":"value","name":"level"}]',
-              'the program\'s names, the library\'s back left out: ' + JSON.stringify(store.programNames));
+        check(JSON.stringify(store.programNames) === '[{"table":"on_event","name":"tiny_tick"},{"table":"value","name":"level"},{"table":"look","name":"trace"}]',
+              'the program\'s names, the library\'s back and look level left out, its own look trace in: ' + JSON.stringify(store.programNames));
+        check(run(`dgxUiStub('look', 'trace')`).includes('const dgx_ui_look_t trace = {.draw = dgx_ui_draw_box') && store.programText.includes('#include "dgx_ui_paint.h"'),
+              'the stub of a look of the program\'s own, and the header of its draw');
         check(run(`dgxUiStub('value', 'level')`) === 'int32_t level;\n' && run(`dgxUiStub('on_event', 'tiny_tick')`).startsWith('void tiny_tick(dgx_ui_t *ui, int i,'),
               'the stubs of a value and a function');
         check(store.programText.startsWith('#include "home.h"') && store.programText.includes('int32_t level;'), 'the text of the page\'s own source');

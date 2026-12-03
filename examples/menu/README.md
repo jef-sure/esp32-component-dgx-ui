@@ -16,6 +16,8 @@ idf.py build && build/host_cyd_s028r/menu.elf
 
 That runs it on the computer, in a window with the display of the CYD. `idf.py --preset cyd_s028r build flash monitor`
 builds and flashes the board itself.
+With `DGX_HOST_SCRIPT=script.txt` before it, the program on the computer is given the touches of `script.txt`, with
+no one at it.
 
 - The page Light is a tree of its own, `light` in `menu.c`, built by `menu_started` before the first page is drawn:
   the field `.started` of `main.c`. The button Light names it as its `"ctx"`, and its action `page` opens it.

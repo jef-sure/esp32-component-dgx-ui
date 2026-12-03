@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-test_built.py <work dir> <dgx-ui dir> <boards dir> [<key> ...]: each example of examples/ (those named, else every one
-with an example.json) built for the computer showing the CYD and run, in an ESP-IDF shell.
+test_built.py [--pictures <dir>] <work dir> <dgx-ui dir> <boards dir> [<key> ...]: each example of examples/ (those
+named, else every one with an example.json) built for the computer showing the CYD and run, in an ESP-IDF shell. With
+--pictures, the picture of each that passes is written there as example-<key>.png, the documents' picture of it: of
+Weather the one with a sensor.
 
 The example is copied into the work dir, its components taken from the folders given (dgx-ui and boards by
 override_path), the board chosen by boards' board_select.py host --as cyd_s028r, the program built and run with no
@@ -26,8 +28,10 @@ import json
 import os
 import pathlib
 import shutil
+import struct
 import subprocess
 import sys
+import zlib
 
 BOARD = "cyd_s028r"
 # idf.py by the Python of ESP-IDF, as the shell its activate script set up names them; else as found on the PATH
@@ -130,6 +134,16 @@ def pixels_of(ppm):
     return int(parts[1]), data[at + 1:]
 
 
+def write_png(ppm, png):
+    """A picture of PPM written as a PNG of 8 bits a colour, with no library but Python's."""
+    width, pixels = pixels_of(ppm)
+    height = len(pixels) // (3 * width)
+    rows = b"".join(b"\0" + pixels[3 * width * row:3 * width * (row + 1)] for row in range(height))
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    png.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) +
+                    chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+
 def one_colour(ppm):
     """Whether a picture of PPM is of one colour."""
     _, pixels = pixels_of(ppm)
@@ -200,11 +214,14 @@ def restarts(source, project, key):
 
 
 def main():
-    if len(sys.argv) < 4:
+    args = sys.argv[1:]
+    pictures = pathlib.Path(args[1]) if args[:1] == ["--pictures"] and len(args) > 1 else None
+    args = args[2:] if pictures else args
+    if len(args) < 3:
         sys.exit(__doc__)
-    work, ui, boards = sys.argv[1], pathlib.Path(sys.argv[2]), sys.argv[3]
+    work, ui, boards = args[0], pathlib.Path(args[1]), args[2]
     pool = ui / "examples"
-    keys = sys.argv[4:] or sorted(folder.name for folder in pool.iterdir() if (folder / "example.json").is_file())
+    keys = args[3:] or sorted(folder.name for folder in pool.iterdir() if (folder / "example.json").is_file())
     failures = []
     for key in keys:
         source = pool / key
@@ -226,6 +243,9 @@ def main():
             problems = cut(source, project, key, script)
         if not problems and key in SENSORS:
             problems = with_a_sensor(project, key)
+        if not problems and pictures:
+            pictures.mkdir(parents=True, exist_ok=True)
+            write_png(project / (f"{key}-scd40.ppm" if key in SENSORS else f"{key}.ppm"), pictures / f"example-{key}.png")
         print(f"{key}: {'ok' if not problems else '; '.join(problems)}")
         if problems:
             failures.append(key)

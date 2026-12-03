@@ -16,6 +16,8 @@ idf.py build && build/host_cyd_s028r/controls_page.elf
 
 That runs it on the computer, in a window with the display of the CYD. `idf.py --preset cyd_s028r build flash monitor`
 builds and flashes the board itself.
+With `DGX_HOST_SCRIPT=script.txt` before it, the program on the computer is given the touches of `script.txt`, with
+no one at it.
 
 - The three choices are radio buttons of one place, `mode`, drawn by the look `choice`: as buttons, the chosen one in
   the colour `accent`.

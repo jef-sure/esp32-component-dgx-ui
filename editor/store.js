@@ -49,6 +49,7 @@ function dgxUiLineColumn(text, offset) {
 // what the program defines for a name a page uses, empty, to fill in: a function told of the widget's events, one given
 // its messages, a value's variable
 function dgxUiStub(table, name) {
+    if (table === 'look') return `/* the look of the program's own the page names: a box until its draw is yours */\nconst dgx_ui_look_t ${name} = {.draw = dgx_ui_draw_box, .fill = DGX_UI_PAPER};\n`;
     if (table === 'on_event') return `void ${name}(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)\n{\n}\n`;
     if (table === 'take') return `bool ${name}(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)\n{\n    return false;\n}\n`;
     return `int32_t ${name};\n`;
@@ -845,6 +846,15 @@ const dgxUiBuilderStore = (() => {
                 for (const table of ['on_event', 'take', 'value'])
                     for (const name of Array.isArray(tables[table]) ? tables[table] : [])
                         if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !(table === 'on_event' && ['back', 'page', 'command'].includes(name))) names.push({ table, name });
+                // a look the page names by the rule that is neither the library's nor its appearance's: the program's own
+                if (this.page && !this.page.names) {
+                    const library = this.raw.namesFormat?.bare?.look ?? [], made = this.page.appearance && this.files[this.page.appearance];
+                    let theirs = [];
+                    try { theirs = made && !made.missing ? Object.keys(JSON.parse(made.text).looks ?? {}) : []; } catch { /* an appearance not read: its looks unknown */ }
+                    for (const name of Array.isArray(tables.look) ? tables.look : [])
+                        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !library.includes(name) && !theirs.includes(name) && !names.some((one) => one.name === name))
+                            names.push({ table: 'look', name });
+                }
                 return names;
             },
             // the source of the open page's own part, <folder>/<page>.c, and whose it is: {path, whose: 'ours' | 'yours' | null}
@@ -861,7 +871,8 @@ const dgxUiBuilderStore = (() => {
             // the text of a page's own source as Make main/<page>.c writes it: its made header, and a stub of each name
             programText() {
                 const page = this.current?.split('/').pop().replace(/\.json$/, '') ?? '';
-                return `#include "${page}.h" /* made from ${page}.json: declares what the page names of the program's */\n\n` +
+                return `#include "${page}.h" /* made from ${page}.json: declares what the page names of the program's */\n` +
+                    (this.programNames.some((one) => one.table === 'look') ? '#include "dgx_ui_paint.h"\n' : '') + '\n' +
                     this.programNames.map((one) => dgxUiStub(one.table, one.name)).join('\n');
             },
             // the stubs the page's source lacks, as the person adds them

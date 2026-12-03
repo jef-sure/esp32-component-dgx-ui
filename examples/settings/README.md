@@ -16,6 +16,8 @@ idf.py build && build/host_cyd_s028r/settings.elf
 
 That runs it on the computer, in a window with the display of the CYD. `idf.py --preset cyd_s028r build flash monitor`
 builds and flashes the board itself.
+With `DGX_HOST_SCRIPT=script.txt` before it, the program on the computer is given the touches of `script.txt`, with
+no one at it.
 
 - The values are kept by NVS, in its namespace `settings`. On the computer boards keeps the flash in the build
   directory, `flash.bin`, between runs; removing the file erases it.
