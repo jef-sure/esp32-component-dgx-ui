@@ -620,7 +620,7 @@ const { chrome, devtools } = require('./chrome');
         await until(`!document.querySelector('.dgx-ui-builder header .screen-controls')`, 'and folded again');
         await evaluate(`(${store}.setTab('names'), ${store}.addChild('label'))`);
         await until(`!document.querySelector('.dgx-ui-builder .stage .empty-page') && ${store}.tab === 'properties'`, 'a widget added: the line gone, its properties shown');
-        check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .widgets .node')].map((one) => one.textContent.trim()).join('|') === 'Box|Label "label"'`),
+        check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .widgets .node')].map((one) => one.textContent.trim()).join('|') === 'Box|Label "Text"'`),
               'the tree in words: the kinds, the text');
         check(await addText() === 'Add after: Label', 'Add says where: after the label selected: ' + await addText());
         const flagWords = await evaluate(`JSON.stringify([...document.querySelectorAll('.dgx-ui-builder .field[data-key="flags"] label')].map((one) => one.dataset.word))`);

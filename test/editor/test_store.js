@@ -875,6 +875,30 @@ const boxOf = (store, widgetPath) => {
               'the names file and appearance of the page open: ' + store.newPagePlan('b', 'main').call);
     }
 
+    /* ---- every kind added draws at once, or is one of the kinds a stand-in shows; a page with a names file that lacks the
+       look of a starter: the kind's own look ---- */
+    {
+        const column = '{"dgx-ui": 1, "name": "one", "tree": {"kind": "box", "flags": ["column"]}}\n';
+        const { store, run } = await storeOf({ 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(one.json)\n'), 'main/one.json': bytes(column) },
+                                             'project', true);
+        const standIns = run('dgxUiBuilderStore.STAND_INS');
+        for (const kind of store.format.kinds) {
+            store.setText('page', column);
+            store.select([]);
+            check(store.addChild(kind) && same(store.selection, [0]), `${kind}: added`);
+            const box = boxOf(store, [0]);
+            check(store.verdicts.page.code === 0, `${kind}: taken: ` + JSON.stringify(store.verdicts.page) + ' ' + store.files['main/one.json'].text);
+            check((box?.w > 0 && box?.h > 0) || standIns.includes(kind), `${kind}: drawn, ${JSON.stringify(box)}, or a stand-in`);
+        }
+        store.setText('page', column), store.select([]), store.addChild('switch');
+        check(/"look": "checkbox"/.test(store.files['main/one.json'].text), 'a switch: the look that shows its text');
+        const named = await storeOf({ 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(one.json NAMES vocab.txt)\n'), 'main/one.json': bytes(column),
+                                      'main/vocab.txt': bytes('look box\n') }, 'project', true);
+        named.store.select([]);
+        check(named.store.addChild('switch') && !/"look": "checkbox"/.test(named.store.files['main/one.json'].text) && named.store.verdicts.page.code !== 8,
+              'a names file that lacks the look checkbox: the switch\'s own look, not refused for it: ' + named.store.files['main/one.json'].text + JSON.stringify(named.store.verdicts.page));
+    }
+
     /* ---- Undo of a write of a form: the server's id kept, the host asked to take it back, the project read again; the
        texts not saved of the other files kept; a host of no journal: no Undo ---- */
     {

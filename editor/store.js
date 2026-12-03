@@ -43,6 +43,16 @@ const dgxUiBuilderStore = (() => {
     const LOAD_CODES = ['OK', 'SYNTAX', 'VERSION', 'KEY', 'KIND', 'FIELD', 'RANGE', 'NAME_BAD', 'UNKNOWN', 'NO_LOOK', 'NO_STYLE', 'TOO_DEEP',
                         'MEMORY', 'NODES', 'ID', 'MISSING'];
     const SYNTAX = 1, NO_LOOK = 9;
+    // what a widget is added with beside its kind, so that it draws at once: a text, a range and a height, a look that shows
+    // the text of a switch; a look that the page's tables lack is taken out again, and a kind that has none gets null
+    const STARTERS = {
+        label: { text: 'Text' }, button: { text: 'Button' }, switch: { text: 'Switch', look: 'checkbox' }, radio: { text: 'Choice' },
+        slider: { max: 100, want: ['100%', 12] }, list: { text: 'One\nTwo\nThree', max: 2 }, dropdown: { text: 'One\nTwo\nThree', max: 2 },
+        input: { text: '', text_size: 16, want: ['100%', 0] }, frame: { want: ['100%', 40] }, box: { flags: ['column'] }, picture: {},
+        icon: { look: null }, own: { look: null },
+    };
+    // the kinds that may draw nothing until the person gives them more: shown on the panel by a stand-in
+    const STAND_INS = ['box', 'picture', 'icon', 'own'];
     const CALLS = { dgx_ui_tree: ['PREFIX', 'NAMES', 'APPEARANCE'], dgx_ui_names: ['PREFIX', 'APPEARANCE'], dgx_ui_appearance: ['PREFIX', 'NAMES'],
                     dgx_image_needs_file: [] };
     const IMAGES_INDEX = 'dgx_images-files.txt';
@@ -1796,10 +1806,16 @@ const dgxUiBuilderStore = (() => {
                     if (!this.selection.length) return false;
                     parent = this.selection.slice(0, -1), at = this.selection[this.selection.length - 1] + 1;
                 }
-                const extra = format.keys.find((entry) => entry.key === 'text')?.kinds.includes(kind) ? { text: kind } : {};
+                const takes = (key) => format.keys.find((entry) => entry.key === key)?.kinds.includes(kind);
+                const extra = Object.fromEntries(Object.entries(STARTERS[kind] ?? (takes('text') ? { text: kind } : {})).filter(([key]) => takes(key)));
                 if (!this.edit((doc) => description.addChild(doc, parent, kind, extra, at))) return false;
                 this.setTab('properties'); // the widget added shown with its properties
                 this.makeFontsNow();
+                // a look of the starter's that the page's names or appearance have not: the kind's own, in the same step
+                if (this.verdicts.page.code > 0 && samePath(this.refusedPath, this.selection) && typeof extra.look === 'string') {
+                    description.removeKey(doc, this.selection, 'look');
+                    this.rewrite();
+                }
                 if (this.verdicts.page.code === NO_LOOK && samePath(this.refusedPath, this.selection)) {
                     description.setKey(doc, this.selection, 'look', null);
                     this.rewrite();
@@ -2682,5 +2698,5 @@ const dgxUiBuilderStore = (() => {
             },
         },
     });
-    return Object.assign(store, { SCREENS, ZOOMS, DEPTHS, LOAD_CODES, cmakeCalls, sizedNeed, textsInFont, stylesFonts, fontsNamed, readProject, joinPath, pictureBits, pictureKind, pictureName, pageCall });
+    return Object.assign(store, { SCREENS, ZOOMS, DEPTHS, LOAD_CODES, STARTERS, STAND_INS, cmakeCalls, sizedNeed, textsInFont, stylesFonts, fontsNamed, readProject, joinPath, pictureBits, pictureKind, pictureName, pageCall });
 })();
