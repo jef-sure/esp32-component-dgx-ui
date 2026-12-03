@@ -55,6 +55,7 @@ const dgxUiBuilderMount = (() => {
     const STAND_IN_WORDS = { picture: 'no picture chosen yet', children: 'an empty box', look: 'no look yet' };
     const LOOK_WORDS = { box: 'Plain box', frame: 'Frame', nine: 'Frame of nine pictures', scroll: 'Scrolling box', text: 'One line of text',
                          lines: 'Several lines of text', hand_lines: 'Handwriting', button: 'Button', picture_button: 'Button with a picture',
+                         choice: 'Radio or switch as a button',
                          switch: 'Switch', checkbox: 'Checkbox', radio: 'Radio button', slider: 'Slider', list: 'List', dropdown: 'Dropdown',
                          input: 'Input field', level: 'Level bar', ring: 'Ring scale', picture: 'Picture, 1 bit', indexed: 'Picture, 4 or 8 bits',
                          rgb565: 'Picture, 16 bits', soft_picture: 'Picture with soft edges', spinner: 'Spinner' };

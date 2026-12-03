@@ -307,6 +307,7 @@ DGX_UI_LANGUAGES.ru = {
         'Radio button': 'Радиокнопка',
         Checkbox: 'Флажок',
         'Button with a picture': 'Кнопка с картинкой',
+        'Radio or switch as a button': 'Радиокнопка или переключатель в виде кнопки',
         'Level bar': 'Шкала уровня',
         'Ring scale': 'Кольцевая шкала',
         'Frame of nine pictures': 'Рамка из девяти картинок',

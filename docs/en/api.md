@@ -1171,6 +1171,7 @@ Their colours are indices of the table: by default 0 the paper, 1 the ink, 2 a f
 | `dgx_ui_look_dropdown` | a dropdown: a flat face with the option chosen and an arrow pointing down | `dgx_ui_dropdown_look_t` |
 | `dgx_ui_look_input` | a field: its text in one line, at the top or with `DGX_UI_STYLE_MIDDLE` in the middle of its height, and, focused, a caret after it | `dgx_ui_input_look_t` |
 | `dgx_ui_look_picture_button` | a button, a switch or a radio button with a picture of 1 bit on the button's face, pressed and framed as a button | `dgx_ui_button_look_t` |
+| `dgx_ui_look_choice` | a radio button or a switch drawn as a button with its text, pressed and framed as a button; the one chosen, a switch on, on the face `chosen` with its text in `chosen_ink`. Radios of one place side by side, each with `DGX_UI_REST`, are a row of choices of which one stands out | `dgx_ui_choice_look_t` |
 | `dgx_ui_look_level` | a level bar, on a widget of `DGX_UI_OWN`: the value of its place as the filled part of its box from one edge, its colour by bands of value | `dgx_ui_level_look_t` |
 | `dgx_ui_look_ring` | a ring scale, on a widget of `DGX_UI_OWN`: the value of its place as an arc of a ring, coloured by bands of value, widgets inside it | `dgx_ui_ring_look_t` |
 | `dgx_ui_look_spinner` | a spinner, on a widget of `DGX_UI_OWN`: an arc of a ring that turns by itself while the widget is shown, widgets inside it | `dgx_ui_spinner_look_t` |
@@ -1205,6 +1206,7 @@ have the signature of `dgx_ui_look_t::draw`, and each takes the parameters of it
 | `dgx_ui_draw_list` | `dgx_ui_look_list` | `dgx_ui_list_look_t` |
 | `dgx_ui_draw_dropdown` | `dgx_ui_look_dropdown` | `dgx_ui_dropdown_look_t` |
 | `dgx_ui_draw_picture_button` | `dgx_ui_look_picture_button` | `dgx_ui_button_look_t` |
+| `dgx_ui_draw_choice` | `dgx_ui_look_choice` | `dgx_ui_choice_look_t` |
 | `dgx_ui_draw_level` | `dgx_ui_look_level` | `dgx_ui_level_look_t` |
 | `dgx_ui_draw_ring` | `dgx_ui_look_ring` | `dgx_ui_ring_look_t` |
 | `dgx_ui_draw_spinner` | `dgx_ui_look_spinner` | `dgx_ui_spinner_look_t` |
@@ -1235,6 +1237,14 @@ typedef struct dgx_ui_button_look_t {
     uint8_t shadow;                           /* right of the face and below it */
     uint8_t depth;                            /* of the shadow, in points; 0: a flat button */
 } dgx_ui_button_look_t;
+
+typedef struct dgx_ui_choice_look_t {
+    uint8_t face, pressed, focused, disabled; /* as a button's */
+    uint8_t ink, ink_disabled;                /* the text */
+    uint8_t shadow;                           /* right of the face and below it */
+    uint8_t depth;                            /* of the shadow, in points; 0: a flat button */
+    uint8_t chosen, chosen_ink;               /* the face and the text of a radio chosen, of a switch on */
+} dgx_ui_choice_look_t;
 
 typedef struct dgx_ui_switch_look_t {
     uint8_t track, fill, knob, focused; /* the track off and filled on, the knob, the border of the knob while it has the focus (DGX_UI_PAPER: none shown) */
@@ -1978,6 +1988,7 @@ may be `null`, the colour under the widget (`DGX_UI_PAPER`); `bands` is a list o
 | `"hand_lines"` | `ink`; `paper`° |
 | `"button"` | `face`; `pressed`; `focused`°; `disabled`; `ink`; `ink_disabled`; `shadow`; `depth` 0…255 |
 | `"picture_button"` | `face`; `pressed`; `focused`°; `disabled`; `ink`; `ink_disabled`; `shadow`; `depth` 0…255 |
+| `"choice"` | `face`; `pressed`; `focused`°; `disabled`; `ink`; `ink_disabled`; `shadow`; `depth` 0…255; `chosen`; `chosen_ink` |
 | `"input"` | `ink`; `caret`; `paper`°; `secret` true/false; `blink_ms` 0…65535 |
 | `"switch"` | `track`; `fill`; `knob`; `focused`°; `disabled` |
 | `"slider"` | `track`; `fill`; `knob`; `focused`°; `disabled`; `track_h` 0…255 |
@@ -2079,7 +2090,7 @@ carry a behaviour. What a field holds: `DGX_UI_FIELD_COLOR`,
 `DGX_UI_FIELD_BIT`, `DGX_UI_FIELD_BANDS`, `DGX_UI_FIELD_PICTURE`, a pointer to the program's pictures,
 `DGX_UI_FIELD_PART`, true or false for a pointer to a part of the library or `NULL` (a ring's soft edges), and for a
 style and a variant `DGX_UI_FIELD_FONT`, `DGX_UI_FIELD_HAND` and `DGX_UI_FIELD_VARIANTS`. The library's own: `dgx_ui_params_box`, `dgx_ui_params_frame`, `dgx_ui_params_text`,
-`dgx_ui_params_lines`, `dgx_ui_params_hand_lines`, `dgx_ui_params_button`, `dgx_ui_params_picture_button`,
+`dgx_ui_params_lines`, `dgx_ui_params_hand_lines`, `dgx_ui_params_button`, `dgx_ui_params_picture_button`, `dgx_ui_params_choice`,
 `dgx_ui_params_input`, `dgx_ui_params_switch`, `dgx_ui_params_slider`, `dgx_ui_params_list`,
 `dgx_ui_params_dropdown`, `dgx_ui_params_picture`, `dgx_ui_params_rgb565`, `dgx_ui_params_indexed`, `dgx_ui_params_soft_picture`,
 `dgx_ui_params_radio`, `dgx_ui_params_checkbox`, `dgx_ui_params_level`, `dgx_ui_params_ring`, `dgx_ui_params_spinner`, `dgx_ui_params_nine`, `dgx_ui_params_scroll`, and

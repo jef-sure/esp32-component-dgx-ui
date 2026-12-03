@@ -1186,6 +1186,7 @@ static const dgx_ui_widget_t title_w = DGX_UI_LABEL("Settings", &st_title, .want
 | `dgx_ui_look_dropdown` | выпадающий список: плоская кнопка с выбранным вариантом и стрелкой вниз | `dgx_ui_dropdown_look_t` |
 | `dgx_ui_look_input` | поле ввода: текст в одну строку, у верхнего края или с `DGX_UI_STYLE_MIDDLE` посередине высоты, и, когда оно в фокусе, курсор после него | `dgx_ui_input_look_t` |
 | `dgx_ui_look_picture_button` | кнопка, переключатель или радиокнопка с картинкой в 1 бит на лицевой стороне кнопки; нажимается и получает рамку, как кнопка | `dgx_ui_button_look_t` |
+| `dgx_ui_look_choice` | радиокнопка или переключатель в виде кнопки со своим текстом; нажимается и получает рамку, как кнопка. У выбранной радиокнопки и включённого переключателя лицевая сторона цвета `chosen`, а текст цвета `chosen_ink`. Радиокнопки одного места рядом, каждая с `DGX_UI_REST`, — это ряд вариантов, из которых выделен один | `dgx_ui_choice_look_t` |
 | `dgx_ui_look_level` | полоса уровня на виджете вида `DGX_UI_OWN`: значение его места в виде закрашенной части прямоугольника от одного края, цвет по диапазонам значения | `dgx_ui_level_look_t` |
 | `dgx_ui_look_ring` | кольцевая шкала на виджете вида `DGX_UI_OWN`: значение его места в виде дуги кольца, цвет по диапазонам значения, внутри кольца — виджеты | `dgx_ui_ring_look_t` |
 | `dgx_ui_look_spinner` | индикатор ожидания на виджете вида `DGX_UI_OWN`: дуга кольца, которая сама идёт по кругу, пока виджет показан; внутри кольца — виджеты | `dgx_ui_spinner_look_t` |
@@ -1220,6 +1221,7 @@ static const dgx_ui_widget_t title_w = DGX_UI_LABEL("Settings", &st_title, .want
 | `dgx_ui_draw_list` | `dgx_ui_look_list` | `dgx_ui_list_look_t` |
 | `dgx_ui_draw_dropdown` | `dgx_ui_look_dropdown` | `dgx_ui_dropdown_look_t` |
 | `dgx_ui_draw_picture_button` | `dgx_ui_look_picture_button` | `dgx_ui_button_look_t` |
+| `dgx_ui_draw_choice` | `dgx_ui_look_choice` | `dgx_ui_choice_look_t` |
 | `dgx_ui_draw_level` | `dgx_ui_look_level` | `dgx_ui_level_look_t` |
 | `dgx_ui_draw_ring` | `dgx_ui_look_ring` | `dgx_ui_ring_look_t` |
 | `dgx_ui_draw_spinner` | `dgx_ui_look_spinner` | `dgx_ui_spinner_look_t` |
@@ -1250,6 +1252,14 @@ typedef struct dgx_ui_button_look_t {
     uint8_t shadow;                           /* right of the face and below it */
     uint8_t depth;                            /* of the shadow, in points; 0: a flat button */
 } dgx_ui_button_look_t;
+
+typedef struct dgx_ui_choice_look_t {
+    uint8_t face, pressed, focused, disabled; /* as a button's */
+    uint8_t ink, ink_disabled;                /* the text */
+    uint8_t shadow;                           /* right of the face and below it */
+    uint8_t depth;                            /* of the shadow, in points; 0: a flat button */
+    uint8_t chosen, chosen_ink;               /* the face and the text of a radio chosen, of a switch on */
+} dgx_ui_choice_look_t;
 
 typedef struct dgx_ui_switch_look_t {
     uint8_t track, fill, knob, focused; /* the track off and filled on, the knob, the border of the knob while it has the focus (DGX_UI_PAPER: none shown) */
@@ -2002,6 +2012,7 @@ typedef struct dgx_ui_load_error_t { int code; int offset; char name[24]; } dgx_
 | `"hand_lines"` | `ink`; `paper`° |
 | `"button"` | `face`; `pressed`; `focused`°; `disabled`; `ink`; `ink_disabled`; `shadow`; `depth` 0…255 |
 | `"picture_button"` | `face`; `pressed`; `focused`°; `disabled`; `ink`; `ink_disabled`; `shadow`; `depth` 0…255 |
+| `"choice"` | `face`; `pressed`; `focused`°; `disabled`; `ink`; `ink_disabled`; `shadow`; `depth` 0…255; `chosen`; `chosen_ink` |
 | `"input"` | `ink`; `caret`; `paper`°; `secret` да/нет; `blink_ms` 0…65535 |
 | `"switch"` | `track`; `fill`; `knob`; `focused`°; `disabled` |
 | `"slider"` | `track`; `fill`; `knob`; `focused`°; `disabled`; `track_h` 0…255 |
@@ -2104,7 +2115,7 @@ static const dgx_ui_params_t dial_described = DGX_UI_PARAMS(dial_params_t, 1u <<
 `DGX_UI_FIELD_PART` — истина или ложь: указатель на часть библиотеки или `NULL` (мягкие края кольца), а у стиля и
 варианта шрифта — `DGX_UI_FIELD_FONT`, `DGX_UI_FIELD_HAND` и `DGX_UI_FIELD_VARIANTS`. Описания самой библиотеки: `dgx_ui_params_box`, `dgx_ui_params_frame`,
 `dgx_ui_params_text`, `dgx_ui_params_lines`, `dgx_ui_params_hand_lines`, `dgx_ui_params_button`,
-`dgx_ui_params_picture_button`, `dgx_ui_params_input`, `dgx_ui_params_switch`, `dgx_ui_params_slider`,
+`dgx_ui_params_picture_button`, `dgx_ui_params_choice`, `dgx_ui_params_input`, `dgx_ui_params_switch`, `dgx_ui_params_slider`,
 `dgx_ui_params_list`, `dgx_ui_params_dropdown`, `dgx_ui_params_picture`, `dgx_ui_params_rgb565`,
 `dgx_ui_params_indexed`, `dgx_ui_params_soft_picture`, `dgx_ui_params_radio`, `dgx_ui_params_checkbox`, `dgx_ui_params_level`,
 `dgx_ui_params_ring`, `dgx_ui_params_spinner`, `dgx_ui_params_nine`, `dgx_ui_params_scroll`, а для стиля и варианта шрифта — `dgx_ui_params_text_style` и `dgx_ui_params_font_variant`.

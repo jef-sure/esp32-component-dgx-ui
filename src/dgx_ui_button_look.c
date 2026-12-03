@@ -5,7 +5,8 @@
  *  paper shows above and left of it. The box is cut into the face, the shadow's strips and the paper's corners, so
  *  every pixel of it is written once in any state; the text, the variant 0 of the text box's style, is a field of
  *  DGX in the middle of the face, its paper the face. Focused, a frame of a point round the face in the colour
- *  `focused`, moving with the face; the inside drawn the same under the clip less the frame.
+ *  `focused`, moving with the face; the inside drawn the same under the clip less the frame. A choice is a radio or a
+ *  switch drawn the same, its face and text another pair while it is chosen or on.
  *
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
@@ -88,6 +89,23 @@ bool dgx_ui_draw_button(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     dgx_ui_draw_button_face(look, paint, ui, i, draw_face);
     return false;
 }
+
+/* a radio or a switch as a button with its text: the button's face, on the one chosen and a switch on `chosen` with its
+   text in `chosen_ink` */
+bool dgx_ui_draw_choice(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
+{
+    const dgx_ui_choice_look_t *p  = look->params;
+    const bool                  on = dgx_ui_shown(dgx_ui_node(ui, i)) != 0;
+    const dgx_ui_button_look_t  as = {.face = on ? p->chosen : p->face, .pressed = p->pressed, .focused = p->focused, .disabled = p->disabled,
+                                      .ink = on ? p->chosen_ink : p->ink, .ink_disabled = p->ink_disabled, .shadow = p->shadow, .depth = p->depth};
+    const dgx_ui_look_t button = {.draw = look->draw, .params = &as, .fill = look->fill};
+    dgx_ui_draw_button_face(&button, paint, ui, i, draw_face);
+    return false;
+}
+
+static const dgx_ui_choice_look_t choice_default = {
+    .face = 2, .pressed = 3, .focused = 1, .disabled = 0, .ink = 1, .ink_disabled = 2, .shadow = 0, .depth = 1, .chosen = 3, .chosen_ink = 0};
+const dgx_ui_look_t dgx_ui_look_choice = {.draw = dgx_ui_draw_choice, .params = &choice_default, .fill = DGX_UI_PAPER};
 
 static const dgx_ui_button_look_t button_default = {
     .face = 2, .pressed = 3, .focused = 1, .disabled = 0, .ink = 1, .ink_disabled = 2, .shadow = 0, .depth = 1};

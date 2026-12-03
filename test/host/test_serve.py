@@ -614,7 +614,9 @@ try:
     check(response.status == 200 and json.loads(response.read())["sources"][1] == {"path": "main/home.c", "whose": "ours"}, "GET /project/code")
     connection.close()
     stop(code_process)
-    check(server_module().examples_of(str(work / "none")) == [] and server_module().examples_of(str(here.parent.parent / "examples")) == [],
+    (work / "programs" / "one" / "main").mkdir(parents=True)
+    (work / "programs" / "one" / "CMakeLists.txt").write_text("project(one)\n")
+    check(server_module().examples_of(str(work / "none")) == [] and server_module().examples_of(str(work / "programs")) == [],
           "a pool not there, and the folder of programs that hold no example.json: no example")
 
     # whose a file of the program is: new where none is, ours while it is as the builder wrote it, a line end of another

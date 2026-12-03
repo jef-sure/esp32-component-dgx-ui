@@ -25,6 +25,11 @@ static const dgx_ui_field_t button_fields[] = {COLOR(dgx_ui_button_look_t, face)
                                                UNDER(dgx_ui_button_look_t, focused),  COLOR(dgx_ui_button_look_t, disabled),
                                                COLOR(dgx_ui_button_look_t, ink),     COLOR(dgx_ui_button_look_t, ink_disabled),
                                                COLOR(dgx_ui_button_look_t, shadow),   BYTE(dgx_ui_button_look_t, depth)};
+static const dgx_ui_field_t choice_fields[] = {COLOR(dgx_ui_choice_look_t, face),    COLOR(dgx_ui_choice_look_t, pressed),
+                                               UNDER(dgx_ui_choice_look_t, focused), COLOR(dgx_ui_choice_look_t, disabled),
+                                               COLOR(dgx_ui_choice_look_t, ink),     COLOR(dgx_ui_choice_look_t, ink_disabled),
+                                               COLOR(dgx_ui_choice_look_t, shadow),  BYTE(dgx_ui_choice_look_t, depth),
+                                               COLOR(dgx_ui_choice_look_t, chosen),  COLOR(dgx_ui_choice_look_t, chosen_ink)};
 static const dgx_ui_field_t input_fields[]  = {COLOR(dgx_ui_input_look_t, ink), COLOR(dgx_ui_input_look_t, caret), UNDER(dgx_ui_input_look_t, paper),
                                                DGX_UI_BOOL_FIELD(dgx_ui_input_look_t, secret), DGX_UI_NUMBER_FIELD(dgx_ui_input_look_t, blink_ms, 0, UINT16_MAX)};
 static const dgx_ui_field_t switch_fields[] = {COLOR(dgx_ui_switch_look_t, track), COLOR(dgx_ui_switch_look_t, fill), COLOR(dgx_ui_switch_look_t, knob),
@@ -80,6 +85,7 @@ const dgx_ui_params_t dgx_ui_params_lines          = DGX_UI_PARAMS(dgx_ui_text_l
 const dgx_ui_params_t dgx_ui_params_hand_lines     = DGX_UI_PARAMS(dgx_ui_text_look_t, 1u << DGX_UI_LABEL, text_fields);
 const dgx_ui_params_t dgx_ui_params_button         = DGX_UI_PARAMS(dgx_ui_button_look_t, 1u << DGX_UI_BUTTON | 1u << DGX_UI_DROPDOWN, button_fields);
 const dgx_ui_params_t dgx_ui_params_picture_button = DGX_UI_PARAMS(dgx_ui_button_look_t, 1u << DGX_UI_BUTTON | 1u << DGX_UI_SWITCH | 1u << DGX_UI_RADIO, button_fields);
+const dgx_ui_params_t dgx_ui_params_choice         = DGX_UI_PARAMS(dgx_ui_choice_look_t, 1u << DGX_UI_RADIO | 1u << DGX_UI_SWITCH, choice_fields);
 const dgx_ui_params_t dgx_ui_params_input          = DGX_UI_PARAMS(dgx_ui_input_look_t, 1u << DGX_UI_INPUT, input_fields);
 const dgx_ui_params_t dgx_ui_params_switch         = DGX_UI_PARAMS(dgx_ui_switch_look_t, 1u << DGX_UI_SWITCH, switch_fields);
 const dgx_ui_params_t dgx_ui_params_slider         = DGX_UI_PARAMS(dgx_ui_slider_look_t, 1u << DGX_UI_SLIDER, slider_fields);

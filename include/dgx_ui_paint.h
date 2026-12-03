@@ -312,6 +312,16 @@ typedef struct dgx_ui_button_look_t {
     uint8_t depth;                            ///< of the shadow, in points of the style; 0: a flat button
 } dgx_ui_button_look_t;
 
+/** Parameters of a choice: a radio button or a switch drawn as a button with its text, a button's parameters and the
+ * face and the text of the one chosen, of a switch on. */
+typedef struct dgx_ui_choice_look_t {
+    uint8_t face, pressed, focused, disabled; ///< as a button's: the face, pressed, the frame of the focus, disabled
+    uint8_t ink, ink_disabled;                ///< the text, the variant 0 of its style, in the middle of the face
+    uint8_t shadow;                           ///< under the face, right and below
+    uint8_t depth;                            ///< of the shadow, in points of the style; 0: a flat button
+    uint8_t chosen, chosen_ink;               ///< the face and the text of a radio chosen, of a switch on
+} dgx_ui_choice_look_t;
+
 /** Parameters of a switch: a track with a knob at its left end (0) or its right end (1), a point wider toward the
  * middle while a finger is on it. */
 typedef struct dgx_ui_switch_look_t {
@@ -587,6 +597,10 @@ extern const dgx_ui_behavior_t dgx_ui_scroll_behavior;
  *   min and max; a radio its first while not chosen and its second while chosen. With no picture, or one of 4 or 8 bits
  *   or of RGB565 (told once in the log), the face is plain; a text beside the picture is not drawn. A program that
  *   names it not carries none of it;
+ * - dgx_ui_look_choice: RADIO and SWITCH drawn as a button with its text, of dgx_ui_choice_look_t: the button's face over
+ *   its shadow, pressed onto it, the focus a frame round the face, the text in the middle; a radio chosen, a switch on,
+ *   on its face `chosen` with its text in `chosen_ink`. Radios of one place side by side, each with `rest`, are a row
+ *   of choices of which one stands out. A program that names it not carries none of it;
  * - dgx_ui_look_picture: PICTURE and ICON of a dgx_image_t of 1 bit (of 4 and 8 bits, dgx_ui_look_indexed below),
  *   in the middle of the box, the rest of it paper; an ICON of a value outside min..max shows none;
  * - dgx_ui_look_rgb565: PICTURE and ICON of RGB565, by a virtual screen over its pixels kept by the paint
@@ -609,7 +623,7 @@ extern const dgx_ui_behavior_t dgx_ui_scroll_behavior;
  */
 extern const dgx_ui_look_t dgx_ui_look_button, dgx_ui_look_input, dgx_ui_look_switch, dgx_ui_look_slider, dgx_ui_look_list,
     dgx_ui_look_dropdown, dgx_ui_look_picture, dgx_ui_look_rgb565, dgx_ui_look_indexed, dgx_ui_look_radio, dgx_ui_look_checkbox,
-    dgx_ui_look_picture_button;
+    dgx_ui_look_picture_button, dgx_ui_look_choice;
 
 /**
  * @brief The action command, the on_event() of a button of DGX_UI_BUTTON() and of DGX_UI_ACTION_NAME(command): the widget
@@ -709,6 +723,7 @@ bool dgx_ui_draw_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
 bool dgx_ui_draw_hand_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 bool dgx_ui_draw_button(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 bool dgx_ui_draw_picture_button(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
+bool dgx_ui_draw_choice(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 bool dgx_ui_draw_input(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 bool dgx_ui_draw_switch(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 bool dgx_ui_draw_slider(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
