@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 6,
+  "name": "Menu with pages",
+  "say": "Six large buttons. One opens a second page, and its \"back\" returns.",
+  "code": "The second page is a tree of its own, built at the start. The page opens it and closes it by the library's own actions, with no function of the program.",
+  "least": [320, 240]
+}

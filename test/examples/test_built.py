@@ -13,6 +13,10 @@ An example of RESTARTS is run again after it, in the same build, as the board st
 boards keeps in the build directory between runs is the one the run before left, and after the last restart the same
 flash made read-only, which NVS cannot take. A pixel of the picture after each run is held to a colour of the
 example's appearance.
+
+An example of CUTS is run again with the first steps of its script alone, and a pixel of that picture and one of the
+whole run's held to colours of its appearance: where the whole run comes back to the picture it began with, the cut
+one shows that the way went somewhere.
 """
 import json
 import os
@@ -30,6 +34,10 @@ QUIT_MS = 4000
 # flash that cannot be written): Settings keeps the switch Key clicks turned on by its script, the knob then at the right
 # and the track in accent; on a flash it cannot have it starts with its first value, off, the knob in ink at the left
 RESTARTS = {"settings": ((230, 156), ("accent", "accent", "ink"))}
+# (the steps of the script kept, a point of the screen lying down, its colour after them, its colour after the whole
+# script): Menu after the tile Light and the switch Ceiling shows that page, the edge of the knob of the switch off in
+# ink; after < it is back on the six tiles, the point on the face of the tile Climate
+CUTS = {"menu": (4, (228, 72), "ink", "fill")}
 # examples that show time passing, run longer: the ms of their run
 RUN_MS = {"dashboard": 8000}
 # what ESP-IDF itself logs of a flash file it cannot open for writing
@@ -129,6 +137,20 @@ def shows(ppm, point, colour):
     return all(abs(pixels[at + k] - int(colour[1 + 2 * k:3 + 2 * k], 16)) <= 12 for k in range(3))
 
 
+def cut(source, project, key, script):
+    """The problems of an example of CUTS: the whole run's picture, then a run of the first steps of its script."""
+    steps, point, after_cut, after_all = CUTS[key]
+    colours = json.loads(next((source / "main").glob("*_look.json")).read_text())["colors"]
+    problems = [] if shows(project / f"{key}.ppm", point, colours[after_all]) else [f"the whole script: {point} not {after_all}"]
+    lines = [line for line in script.read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    part = project / "script-cut.txt"
+    part.write_text("\n".join(lines[:steps]) + "\n")
+    code, log, shot = run(project, script_ms(part), part, f"{key}-cut.ppm")
+    errors = [line for line in log.splitlines() if line.startswith("E (")]
+    return problems + [f"the cut script: {what}" for what, held in (("the run ended with " + str(code), code == 0), ("an error in the log", not errors),
+                                                                    (f"{point} not {after_cut}", shot is not None and shows(shot, point, colours[after_cut]))) if not held]
+
+
 def restarts(source, project, key):
     """The problems of an example of RESTARTS: its first picture, then two starts again, the last on its flash read-only."""
     point, names = RESTARTS[key]
@@ -170,6 +192,8 @@ def main():
                     if not held] + [f"not in the log: {line}" for line in expected if line and line not in log]
         if not problems and key in RESTARTS:
             problems = restarts(source, project, key)
+        if not problems and key in CUTS:
+            problems = cut(source, project, key, script)
         print(f"{key}: {'ok' if not problems else '; '.join(problems)}")
         if problems:
             failures.append(key)

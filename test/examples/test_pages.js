@@ -23,12 +23,12 @@ const check = (held, what) => {
 };
 global.ImageData = class { constructor(data, width, height) { this.data = data, this.width = width, this.height = height; } };
 
-// the calls of a list, a word of each: dgx_ui_appearance(), dgx_ui_tree() with its NAMES
+// the calls of a list, a word of each: dgx_ui_appearance() and dgx_ui_tree(), each with its NAMES
 function callsOf(text) {
     const clean = text.replace(/#[^\n]*/g, '');
     const words = (call) => [...clean.matchAll(new RegExp(`(?<![A-Za-z0-9_])${call}\\s*\\(([^)]*)\\)`, 'g'))].map((one) => one[1].trim().split(/\s+/));
-    return { appearances: words('dgx_ui_appearance').map((one) => one[0]),
-             trees: words('dgx_ui_tree').map((one) => ({ file: one[0], names: one.includes('NAMES') ? one[one.indexOf('NAMES') + 1] : null })) };
+    const withNames = (one) => ({ file: one[0], names: one.includes('NAMES') ? one[one.indexOf('NAMES') + 1] : null });
+    return { appearances: words('dgx_ui_appearance').map(withNames), trees: words('dgx_ui_tree').map(withNames) };
 }
 
 (async () => {
@@ -52,8 +52,11 @@ function callsOf(text) {
                 const at = `${key}, ${tree.file}, ${width}x${height}`;
                 const names = tree.names ? fs.readFileSync(path.join(main, tree.names), 'utf8') : null;
                 preview.names(names);
-                const look = calls.appearances[0] ? fs.readFileSync(path.join(main, calls.appearances[0]), 'utf8') : null;
-                const appearance = look === null ? (preview.appearance(null), { code: 0 }) : preview.appearance(look, undefined);
+                // the appearance on its own names file, or by the rule when its call names none, as the builder loads it
+                const made = calls.appearances[0];
+                const look = made ? fs.readFileSync(path.join(main, made.file), 'utf8') : null;
+                const appearance = look === null ? (preview.appearance(null), { code: 0 })
+                    : preview.appearance(look, made.names ? fs.readFileSync(path.join(main, made.names), 'utf8') : null);
                 check(appearance.code === 0, `${at}: the appearance taken: ${JSON.stringify(appearance)}`);
                 const text = fs.readFileSync(path.join(main, tree.file), 'utf8');
                 const verdict = preview.page(text);

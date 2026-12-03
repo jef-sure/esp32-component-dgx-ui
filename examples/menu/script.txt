@@ -1,0 +1,9 @@
+# Touches for a run on the computer showing the CYD (DGX_HOST_SCRIPT): ms after the window was made, in pixels of the
+# CYD's glass upright (240 x 320); a point x, y of the screen lying down (320 x 240) is 239 - y, x. The tile Light opens
+# its page, the switch Ceiling is turned off, and < goes back to the six tiles.
+500 mouse down 179 160
+600 mouse up
+1500 mouse down 167 268
+1600 mouse up
+2500 mouse down 219 24
+2600 mouse up

@@ -1,0 +1,7 @@
+# the pictures of the tiles, each a PNG of 32 x 32 in one colour on a transparent ground, made one bit by DGX
+clock     PNG art/clock.png    BITS 1
+light     PNG art/light.png    BITS 1
+climate   PNG art/climate.png  BITS 1
+music     PNG art/music.png    BITS 1
+timer     PNG art/timer.png    BITS 1
+settings  PNG art/settings.png BITS 1

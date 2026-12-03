@@ -1,0 +1,14 @@
+# what the two pages name of the program's: the tiles' pictures, by the files DGX makes of images.txt; the actions
+# that open the page Light and go back; the page Light, a tree of menu.c; the values of its controls
+picture   clock          @clock
+picture   light          @light
+picture   climate        @climate
+picture   music          @music
+picture   timer          @timer
+picture   settings       @settings
+on_event  page
+on_event  back
+ctx       light          &light          page
+value     ceiling        &ceiling
+value     ceiling_level  &ceiling_level
+value     scene          &scene

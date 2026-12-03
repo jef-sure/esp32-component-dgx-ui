@@ -1,0 +1,28 @@
+{
+  "dgx-ui": 1,
+  "name": "light",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "children": [
+      {"kind": "box", "look": "bar", "flags": ["row"], "want": [0, 40], "children": [
+        {"kind": "button", "look": "back", "style": "title", "text": "<", "on_event": "back", "want": [48, 40]},
+        {"kind": "label", "style": "title", "text": "Light", "flags": ["rest", "stretch"]}
+      ]},
+      {"kind": "box", "flags": ["column", "rest"], "pad": 12, "gap": 6, "children": [
+        {"kind": "box", "flags": ["row"], "want": [0, 40], "children": [
+          {"kind": "label", "text": "Ceiling", "flags": ["rest", "stretch"]},
+          {"kind": "switch", "value": "ceiling", "max": 1, "want": [80, 40]}
+        ]},
+        {"kind": "label", "text": "Brightness", "want": [0, 24]},
+        {"kind": "slider", "value": "ceiling_level", "max": 100, "step": 5, "want": ["100%", 32]},
+        {"kind": "box", "flags": ["rest"]},
+        {"kind": "box", "flags": ["row"], "gap": 4, "want": [0, 40], "children": [
+          {"kind": "radio", "look": "choice", "style": "centre", "text": "Day", "value": "scene", "step": 0, "flags": ["rest"], "want": [0, 40]},
+          {"kind": "radio", "look": "choice", "style": "centre", "text": "Evening", "value": "scene", "step": 1, "flags": ["rest"], "want": [0, 40]},
+          {"kind": "radio", "look": "choice", "style": "centre", "text": "Night", "value": "scene", "step": 2, "flags": ["rest"], "want": [0, 40]}
+        ]}
+      ]}
+    ]
+  }
+}

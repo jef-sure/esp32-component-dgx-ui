@@ -1,0 +1,40 @@
+{
+  "dgx-ui": 1,
+  "name": "menu",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "pad": 8,
+    "gap": 8,
+    "children": [
+      {"kind": "box", "flags": ["row", "rest"], "gap": 8, "children": [
+          {"kind": "box", "flags": ["column", "rest"], "gap": 2, "children": [
+            {"kind": "button", "look": "tile", "picture": "clock", "flags": ["rest", "stretch"]},
+            {"kind": "label", "style": "centre", "text": "Clock"}
+          ]},
+          {"kind": "box", "flags": ["column", "rest"], "gap": 2, "children": [
+            {"kind": "button", "look": "tile", "picture": "light", "flags": ["rest", "stretch"], "on_event": "page", "ctx": "light"},
+            {"kind": "label", "style": "centre", "text": "Light"}
+          ]},
+          {"kind": "box", "flags": ["column", "rest"], "gap": 2, "children": [
+            {"kind": "button", "look": "tile", "picture": "climate", "flags": ["rest", "stretch"]},
+            {"kind": "label", "style": "centre", "text": "Climate"}
+          ]}
+      ]},
+      {"kind": "box", "flags": ["row", "rest"], "gap": 8, "children": [
+          {"kind": "box", "flags": ["column", "rest"], "gap": 2, "children": [
+            {"kind": "button", "look": "tile", "picture": "music", "flags": ["rest", "stretch"]},
+            {"kind": "label", "style": "centre", "text": "Music"}
+          ]},
+          {"kind": "box", "flags": ["column", "rest"], "gap": 2, "children": [
+            {"kind": "button", "look": "tile", "picture": "timer", "flags": ["rest", "stretch"]},
+            {"kind": "label", "style": "centre", "text": "Timer"}
+          ]},
+          {"kind": "box", "flags": ["column", "rest"], "gap": 2, "children": [
+            {"kind": "button", "look": "tile", "picture": "settings", "flags": ["rest", "stretch"]},
+            {"kind": "label", "style": "centre", "text": "Settings"}
+          ]}
+      ]}
+    ]
+  }
+}

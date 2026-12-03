@@ -10,3 +10,4 @@
 | [settings](settings) | a page of the builder's pool: rows that scroll, their values kept in flash over a restart |
 | [thermostat](thermostat) | a page of the builder's pool: a ring of the temperature wanted, the room's inside it, + and - beside it |
 | [dashboard](dashboard) | a page of the builder's pool: four numbers at a glance, the first with a graph drawn by a look of the program's own |
+| [menu](menu) | a page of the builder's pool: six buttons of pictures, one opening a second page with no code |
