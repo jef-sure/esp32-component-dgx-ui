@@ -798,6 +798,9 @@ const dgxUiBuilderStore = (() => {
             palette: false, // the kinds to add, shown at once
             sampling: null, // the page drawn in the font the form says: {face, size}; null, in the page's own fonts
             importFor: null, // the widget a PNG is imported for, by its path: given the picture when it is taken
+            choosing: false, // the gallery open by New page in a project that has pages; with none it is open by itself
+            newPageName: 'home', newPageFolder: 'main', // the empty page of the gallery: its name and its component
+            thumbsDrawn: 0, // the pictures of the gallery drawn so far, in raw.thumbs by the example's key
             examples: null, // the pool of examples, [{key, name, say, code, needs, least, pages}]; null: a host with none
             example: null, // the example on the panel, not written: its about, files, lines, main, page, look
             startRefused: [], // the files of the person's that keep the example looked at from being started
@@ -822,6 +825,10 @@ const dgxUiBuilderStore = (() => {
             canSizeFont: (state) => !!state.raw.host && (!!state.raw.host.sizeFont || (!!state.raw.host.inPlace && !state.raw.host.addFont)),
             canAddFont: (state) => !!state.project?.components.length && !!state.raw.host && (!!state.raw.host.addFont || !!state.raw.host.inPlace),
             canMakeFonts: (state) => typeof state.raw.host?.makeFonts === 'function',
+            // the gallery stands in place of the panel: a project of no page, or New page pressed; not while an example is looked at
+            gallery() {
+                return !!this.project && (this.choosing || !this.project.pages.length) && !this.example;
+            },
             // whether the example looked at can be started: a host that starts one, and a screen it was made for
             canStart() {
                 const least = this.example?.least;
@@ -1100,6 +1107,86 @@ const dgxUiBuilderStore = (() => {
 
             // ---- the pool of examples: looked at on the panel, started from, the program's files after ----
 
+            // the gallery opened: the examples and an empty page, its name one no page has, or the one given
+            openGallery(given = null) {
+                const folders = this.project?.components ?? [];
+                const folder = given?.folder ?? (folders.includes(this.newPageFolder) ? this.newPageFolder : folders[0] ?? 'main');
+                let name = given?.name;
+                if (!name) {
+                    const taken = new Set((this.project?.pages ?? []).map((page) => page.path));
+                    name = 'home';
+                    for (let k = 2; taken.has(`${folder}/${name}.json`); ++k) name = `page${k}`;
+                }
+                this.newPageName = name, this.newPageFolder = folder, this.choosing = true, this.palette = false;
+                if (this.example) this.leaveExample();
+                this.drawThumbs();
+            },
+
+            closeGallery() {
+                this.choosing = false;
+                if (this.proposal?.kind === 'page') this.proposal = null;
+            },
+
+            // a picture of each example of the pool for the gallery, drawn by a second module beside the panel's for the
+            // screen of the project: its appearance and its page, its fonts made in one call where the server makes fonts
+            async drawThumbs() {
+                const host = this.raw.host;
+                if (!this.examples?.length || typeof host?.exampleFiles !== 'function') return false;
+                const key = `${this.screen.width}x${this.screen.height}x${this.screen.depth}x${this.screen.unit}|${this.examples.map((one) => one.key).join()}`;
+                if (this.raw.thumbsKey === key) return true;
+                this.raw.thumbsKey = key;
+                this.raw.side ??= Vue.markRaw(await window.DgxUiPreview.create({ pageText: () => null, log: () => {} }));
+                const side = this.raw.side, { width, height, depth, unit } = this.screen;
+                side.screen(width, height, depth, unit);
+                this.raw.exampleFiles ??= {};
+                const all = [];
+                for (const one of this.examples) {
+                    try {
+                        this.raw.exampleFiles[one.key] ??= await host.exampleFiles(one.key);
+                        all.push({ one, files: this.raw.exampleFiles[one.key] });
+                    } catch {
+                        /* a picture the less */
+                    }
+                }
+                if (this.canMakeFonts) {
+                    const asked = [];
+                    for (const { files } of all) {
+                        const read = cmakeCalls('main/CMakeLists.txt', ['idf_component_register()', ...files.lines].join('\n'));
+                        const letters = new Set(), walk = (node) => {
+                            if (Array.isArray(node)) node.forEach(walk);
+                            else if (node && typeof node === 'object') for (const [name, value] of Object.entries(node)) name === 'text' && typeof value === 'string' ? [...value].forEach((c) => letters.add(c)) : walk(value);
+                        };
+                        for (const [rel, text] of Object.entries(files.files)) if (rel.endsWith('.json')) try { walk(JSON.parse(text).tree); } catch { /* no page */ }
+                        for (const need of read.fontNeeds.filter((one) => one.made === 'now')) {
+                            const size = need.percent ? pixelsOf(need.percent, this.screen) : need.size;
+                            asked.push({ name: need.name, size, bits: need.bits, postscript: need.postscript, letters: [...letters, ...need.letters].join('') || '0' });
+                        }
+                    }
+                    try {
+                        const made = asked.length ? await host.makeFonts(asked) : { files: {} };
+                        for (const { name } of asked) {
+                            const encoded = made.files?.[`dgx_font_${name}`];
+                            if (encoded) side.font(`dgx_font_${name}`, Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)));
+                        }
+                    } catch {
+                        /* the pictures drawn in the stand-in fonts */
+                    }
+                }
+                this.raw.thumbs = {};
+                let now = 1000;
+                for (const { one, files } of all) {
+                    const look = files.lines.map((line) => /^dgx_ui_appearance\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
+                    side.names(null);
+                    const looks = side.appearance(look ? files.files[look] ?? null : null, undefined);
+                    const verdict = side.page(files.files[one.pages?.[0]] ?? '');
+                    side.paint((now += 1000));
+                    const frame = side.frame();
+                    if (frame) this.raw.thumbs[one.key] = { width, height, data: new Uint8ClampedArray(frame), verdicts: [looks?.code ?? null, verdict.code] };
+                    this.thumbsDrawn++;
+                }
+                return true;
+            },
+
             async loadExamples() {
                 const host = this.raw.host;
                 if (typeof host?.examples !== 'function') return void (this.examples = null);
@@ -1242,6 +1329,7 @@ const dgxUiBuilderStore = (() => {
                                           appearance: plan.appearance && `${folder}/${plan.appearance}`, from: made.from });
                 this.files[plan.path] = fileState(new TextEncoder().encode(text), 'page');
                 if (this.proposal?.kind === 'page') this.proposal = null;
+                this.choosing = false;
                 this.choose(plan.path);
                 this.say('{0} made, and {1} at the end of {2}', [plan.path, made.call, plan.lists]);
                 this.wrote(made);
@@ -3011,6 +3099,7 @@ const dgxUiBuilderStore = (() => {
                     if (!folders.includes(folder)) return { error: `${folder}: not a component of the project: ${folders.join(', ')}` };
                     const plan = this.newPagePlan(name, folder);
                     if (plan.wrong) return { error: english(plan.wrong) };
+                    this.openGallery({ name, folder });
                     return offer({ name, folder }, { writes: [plan.path, `${plan.call} at the end of ${plan.lists}`] });
                 }
                 if (kind === 'font') {

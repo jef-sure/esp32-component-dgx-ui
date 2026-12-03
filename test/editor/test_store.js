@@ -947,8 +947,18 @@ const boxOf = (store, widgetPath) => {
                 return ['main/CMakeLists.txt', 'main/tiny.json'];
             },
         };
+        const fontFile = fs.readFileSync(path.join(fontDirectory, 'DejaVuSansBook32.dgxf')).toString('base64'), made = [];
+        extra.makeFonts = async (fonts) => (made.push(fonts), { files: Object.fromEntries(fonts.map((one) => [`dgx_font_${one.name}`, fontFile])) });
         const { store } = await storeOf(files, 'project', true, extra);
         check(store.examples?.length === 1 && store.examples[0].key === 'tiny' && store.code?.main.state === 'pristine', 'the pool read, the main source pristine');
+        check(store.gallery, 'a project of no page: the gallery');
+        store.setScreen({ width: 320, height: 240, depth: 16, unit: 1 });
+        check(await store.drawThumbs() && store.raw.thumbs.tiny?.width === 320 && store.raw.thumbs.tiny.height === 240 && store.thumbsDrawn > 0,
+              'the picture of tiny of the screen\'s size');
+        const colours = new Set();
+        for (let k = 0; k < store.raw.thumbs.tiny.data.length; k += 4) colours.add(store.raw.thumbs.tiny.data.slice(k, k + 3).join());
+        check(colours.size > 1 && made.flat().some((one) => one.name === 'tiny_big' && one.size === 72 && one.letters.includes('0')),
+              'drawn, not of one colour, its font made for 30% of 240: ' + JSON.stringify([made, colours.size, store.raw.thumbs.tiny.verdicts]));
         const before = JSON.stringify(Object.keys(store.files));
         check(await store.lookAt('tiny') && store.verdicts.page.code === 0 && store.trying && JSON.stringify(Object.keys(store.files)) === before,
               'an example looked at: drawn, tried, no file of the project touched: ' + JSON.stringify(store.verdicts.page));

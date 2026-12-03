@@ -65,6 +65,14 @@ for (const call of store.matchAll(/\bwhy: '((?:[^'\\]|\\.)+)'/g)) texts.add(unqu
 for (const call of store.matchAll(/wrong(?: =|:) \['((?:[^'\\]|\\.)+)'/g)) texts.add(unquote(call[1]));
 const description = fs.readFileSync(path.join(EDITOR, 'description.js'), 'utf8');
 for (const call of description.matchAll(/\b(?:fail\(|why: )'((?:[^'\\]|\\.)+)'/g)) texts.add(unquote(call[1]));
+/* the pool's examples: their name, what they show and what their program's part is, as the gallery and the sheet say them */
+const pool = path.join(EDITOR, '..', 'examples');
+for (const key of fs.existsSync(pool) ? fs.readdirSync(pool) : []) {
+    const about = path.join(pool, key, 'example.json');
+    if (!fs.existsSync(about)) continue;
+    const said = JSON.parse(fs.readFileSync(about, 'utf8'));
+    for (const field of ['name', 'say', 'code']) if (typeof said[field] === 'string') texts.add(said[field]);
+}
 /* a text of values alone reads the same in every language */
 for (const text of [...texts]) if (/^[{}0-9 ]*$/.test(text)) texts.delete(text);
 if (texts.size < 80) console.error(`  only ${texts.size} texts found: the patterns above no longer match the sources`), ++failures;

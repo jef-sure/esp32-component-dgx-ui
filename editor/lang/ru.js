@@ -7,6 +7,15 @@ DGX_UI_LANGUAGES.ru = {
         'read at run time': 'читается программой при работе',
         'not saved': 'не сохранена',
         Widget: 'Виджет',
+        '+ New page': '+ Новая страница',
+        'A new page': 'Новая страница',
+        'Start from an example that works, or from an empty page.': 'Начните с работающего примера или с пустой страницы.',
+        'Examples need the builder’s server.': 'Для примеров нужен сервер построителя.',
+        'Needs a sensor on the board': 'Нужен датчик на плате',
+        'Made for screens of {0} × {1} and more': 'Сделан для экранов от {0} × {1}',
+        'An empty page': 'Пустая страница',
+        'A box that takes the whole screen. You add the widgets.': 'Контейнер на весь экран. Виджеты добавляете вы.',
+        'No page yet. The first one starts from an example, or empty: at the right.': 'Страниц пока нет. Первую можно начать с примера или пустой: справа.',
         'The page {0} is taken back with its unsaved changes.': 'Страница {0} отменена вместе с несохранёнными правками.',
         'the examples not read: {0}': 'примеры не прочитаны: {0}',
         '{0}: {1}': '{0}: {1}',
@@ -194,11 +203,8 @@ DGX_UI_LANGUAGES.ru = {
             'Главная страница этого проекта — страница jef-sure/boards, и построитель открывается в ней: python3 {0}/tools/boards_mcp.py --serve или MCP-сервер boards у вашего агента.',
         'The page of jef-sure/boards is this project\'s main one, and holds this builder: the boards MCP server of your agent, or tools/boards_mcp.py --serve of jef-sure/boards.':
             'Главная страница этого проекта — страница jef-sure/boards, и построитель открывается в ней: MCP-сервер boards у вашего агента или tools/boards_mcp.py --serve из jef-sure/boards.',
-        'No page yet. A page is a file of widgets; a line dgx_ui_tree() in a CMakeLists makes C of it. Name the first one: the builder writes both the file and the line.':
-            'Страниц пока нет. Страница — это файл с виджетами; в код на C её превращает строка dgx_ui_tree() в CMakeLists. Дайте первой странице имя — построитель запишет и файл, и строку.',
         'A new page goes into the folder of a component, main/ or components/<name>/, whose CMakeLists calls idf_component_register(), and is made where the builder writes files in place: open the project\'s folder, or serve it.':
             'Новая страница кладётся в папку компонента — main/ или components/<имя>/, — чей CMakeLists вызывает idf_component_register(), и создаётся там, где построитель пишет файлы на месте: откройте папку проекта или запустите сервер построителя.',
-        'New page': 'Новая страница',
         "The widget's ctx is given to its on_event with each event: with no on_event nothing reads it. Remove it, or give the widget an on_event.":
             'ctx виджета передаётся его on_event с каждым событием: без on_event его никто не читает. Уберите его или задайте on_event.',
         'The project did not open: {0}': 'Проект не открылся: {0}',

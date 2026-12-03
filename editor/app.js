@@ -192,8 +192,7 @@ const dgxUiBuilderMount = (() => {
                     'or the boards MCP server of your agent.',
         boards: 'The page of jef-sure/boards is this project\'s main one, and holds this builder: the boards MCP server of your agent, or ' +
                 'tools/boards_mcp.py --serve of jef-sure/boards.',
-        noPages: 'No page yet. A page is a file of widgets; a line dgx_ui_tree() in a CMakeLists makes C of it. Name the first one: ' +
-                 'the builder writes both the file and the line.',
+        noPages: 'No page yet. The first one starts from an example, or empty: at the right.',
         noComponent: 'A new page goes into the folder of a component, main/ or components/<name>/, whose CMakeLists calls ' +
                      'idf_component_register(), and is made where the builder writes files in place: open the project\'s folder, or serve it.',
     };
@@ -294,20 +293,6 @@ const dgxUiBuilderMount = (() => {
             };
             const isSelected = (item) => item.key === store.selection.join('.');
             const isRefused = (item) => store.refusedPath !== null && item.key === store.refusedPath.join('.');
-            // New page: open by itself while the project has none
-            const adding = ref(false), pageName = ref('home'), pageFolder = ref('main');
-            const folders = computed(() => store.project?.components ?? []);
-            const folder = computed(() => (folders.value.includes(pageFolder.value) ? pageFolder.value : folders.value[0] ?? ''));
-            const plan = computed(() => store.newPagePlan(pageName.value.trim(), folder.value));
-            const startAdding = () => {
-                const taken = new Set(store.project.pages.map((page) => page.path));
-                let name = 'home';
-                for (let k = 2; taken.has(`${folder.value}/${name}.json`); ++k) name = `page${k}`;
-                pageName.value = name, adding.value = true;
-            };
-            const make = async () => {
-                if (!plan.value.wrong && (await store.newPage(pageName.value.trim(), folder.value))) adding.value = false;
-            };
             // the size of a need changed: the one open, its size as typed
             const sizing = ref(null), sizeTyped = ref({ value: 16, unit: 'px' });
             const sizePlan = computed(() => store.sizePlan(sizeTyped.value));
@@ -322,16 +307,7 @@ const dgxUiBuilderMount = (() => {
             const stale = computed(() => store.project.fontNeeds.filter((need) => store.sizeHere(need) !== null));
             const { t } = words;
             const fontState = (need) => store.fontsNow[need.name] ?? { state: need.made === 'now' ? 'making' : 'build', said: '' };
-            // a form the agent filled: the page's or a font's, opened with its values for the person to press its button
-            watch(() => store.proposal?.n, async (n) => {
-                const proposal = store.proposal;
-                if (!n || !proposal) return;
-                if (proposal.kind !== 'page') return;
-                pageFolder.value = proposal.values.folder, pageName.value = proposal.values.name, adding.value = true;
-                await nextTick();
-                showInPane(document.querySelector('.dgx-ui-builder .tree .proposed'));
-            });
-            return { ...words, label, selectedItem, canInto, canAfter, into, goesInto, paletteKinds, pick, PALETTE_WORDS, KIND_ICONS, onKey, isSelected, isRefused, adding, pageName, pageFolder, folders, plan, startAdding, make,
+            return { ...words, label, selectedItem, canInto, canAfter, into, goesInto, paletteKinds, pick, PALETTE_WORDS, KIND_ICONS, onKey, isSelected, isRefused,
                      fontState, sizing, sizeTyped, sizePlan, startSizing, applySize, sizeSaid, stale };
         },
         template: `
@@ -343,18 +319,8 @@ const dgxUiBuilderMount = (() => {
                         {{ page.path }}<span v-if="store.dirtyPaths.includes(page.path)" class="dot" :title="t('not saved')"></span>
                     </button>
                     <p v-if="!store.project.pages.length" class="note">{{ t(store.canAddPage ? LONG_TEXTS.noPages : LONG_TEXTS.noComponent) }}</p>
-                    <div v-if="store.canAddPage && (adding || !store.project.pages.length)" class="new-page" :class="{ proposed: store.proposal?.kind === 'page' }">
-                        <p v-if="store.proposal?.kind === 'page'" class="proposed-note">{{ t('The agent filled this in: look it over and press {0}.', t('Make the page')) }}</p>
-                        <label>{{ t('Name') }} <input type="text" v-model="pageName" spellcheck="false" @keydown.enter="make"
-                                                       @keydown.escape="adding = false"></label>
-                        <label v-if="folders.length > 1">{{ t('Component') }} <select v-model="pageFolder">
-                            <option v-for="one in folders" :key="one" :value="one">{{ one }}/</option></select></label>
-                        <p v-if="plan.wrong" class="wrong">{{ t(plan.wrong[0], ...plan.wrong.slice(1)) }}</p>
-                        <p v-else class="note">{{ t('{0}, and {1} at the end of {2}', plan.path, plan.call, plan.lists) }}</p>
-                        <button @click="make" :disabled="!!plan.wrong">{{ t('Make the page') }}</button>
-                        <button v-if="store.project.pages.length" @click="(adding = false), (store.proposal = null)">{{ t('Cancel') }}</button>
-                    </div>
-                    <button v-else-if="store.canAddPage" class="new-page-button" @click="startAdding">{{ t('New page') }}</button>
+                    <button v-if="store.canAddPage && store.project.pages.length" class="new-page-button" :class="{ here: store.gallery }"
+                            @click="store.openGallery()">{{ t('+ New page') }}</button>
                 </details>
                 <details open class="fonts">
                     <summary>{{ t('Fonts') }} <span class="note">{{ store.project.fontNeeds.length }}</span></summary>
@@ -661,6 +627,68 @@ const dgxUiBuilderMount = (() => {
                 <footer>
                     <button class="primary" @click="add" :disabled="!plan || !!plan.wrong">{{ t('Add the font') }}</button>
                     <button @click="store.closeFontForm()">{{ t('Cancel') }}</button></footer>
+            </section>
+        `,
+    };
+
+    // ---- the gallery: a new page from an example of the pool, or empty ----
+
+    const Gallery = {
+        setup() {
+            const words = useWords(), store = words.store;
+            const section = ref(null);
+            const folders = computed(() => store.project?.components ?? []);
+            const folder = computed(() => (folders.value.includes(store.newPageFolder) ? store.newPageFolder : folders.value[0] ?? ''));
+            const plan = computed(() => store.newPagePlan(store.newPageName.trim(), folder.value));
+            const make = async () => {
+                if (!plan.value.wrong) await store.newPage(store.newPageName.trim(), folder.value);
+            };
+            const reaches = (one) => !Array.isArray(one.least) || (store.screen.width >= one.least[0] && store.screen.height >= one.least[1]);
+            // each picture into its canvas as it is drawn
+            const paint = () => {
+                for (const canvas of section.value?.querySelectorAll('canvas[data-key]') ?? []) {
+                    const thumb = store.raw.thumbs?.[canvas.dataset.key];
+                    if (thumb && canvas.width === thumb.width && canvas.height === thumb.height)
+                        canvas.getContext('2d').putImageData(new ImageData(thumb.data, thumb.width, thumb.height), 0, 0);
+                }
+            };
+            watch(() => store.thumbsDrawn, () => nextTick(paint));
+            // drawn when the pool comes, and again for another screen
+            watch(() => [store.examples, store.screen.width, store.screen.height, store.screen.depth], () => store.drawThumbs());
+            onMounted(() => (store.drawThumbs(), paint()));
+            return { ...words, section, folders, folder, plan, make, reaches };
+        },
+        template: `
+            <section class="pane gallery" ref="section">
+                <div class="gallery-head"><span class="heading">{{ t('A new page') }}</span>
+                    <span class="note">{{ t('Start from an example that works, or from an empty page.') }}</span>
+                    <button v-if="store.project.pages.length" class="close" :title="t('Close (Esc)')" :aria-label="t('Close (Esc)')" @click="store.closeGallery()">×</button></div>
+                <p v-if="store.examples === null" class="note">{{ t('Examples need the builder’s server.') }}</p>
+                <div class="cards">
+                    <div v-for="one in store.examples ?? []" :key="one.key" class="card" :data-key="one.key">
+                        <canvas :data-key="one.key" :width="store.screen.width" :height="store.screen.height" aria-hidden="true"></canvas>
+                        <button v-if="reaches(one)" class="card-name" @click="store.lookAt(one.key)">{{ t(one.name) }}</button>
+                        <span v-else class="card-name">{{ t(one.name) }}</span>
+                        <p class="note">{{ t(one.say) }}</p>
+                        <p v-if="one.needs?.includes('sensor')" class="note needs">{{ t('Needs a sensor on the board') }}</p>
+                        <p v-if="!reaches(one)" class="note">{{ t('Made for screens of {0} × {1} and more', one.least[0], one.least[1]) }}</p>
+                    </div>
+                    <div v-if="store.canAddPage" class="card empty">
+                        <div class="empty-picture" :style="{ aspectRatio: store.screen.width + ' / ' + store.screen.height }"></div>
+                        <span class="card-name">{{ t('An empty page') }}</span>
+                        <p class="note">{{ t('A box that takes the whole screen. You add the widgets.') }}</p>
+                        <div class="new-page" :class="{ proposed: store.proposal?.kind === 'page' }">
+                            <p v-if="store.proposal?.kind === 'page'" class="proposed-note">{{ t('The agent filled this in: look it over and press {0}.', t('Make the page')) }}</p>
+                            <label>{{ t('Name') }} <input type="text" v-model="store.newPageName" spellcheck="false" @keydown.enter="make"></label>
+                            <label v-if="folders.length > 1">{{ t('Component') }} <select v-model="store.newPageFolder">
+                                <option v-for="one in folders" :key="one" :value="one">{{ one }}/</option></select></label>
+                            <p v-if="plan.wrong" class="wrong">{{ t(plan.wrong[0], ...plan.wrong.slice(1)) }}</p>
+                            <p v-else class="note">{{ t('{0}, and {1} at the end of {2}', plan.path, plan.call, plan.lists) }}</p>
+                            <button @click="make" :disabled="!!plan.wrong">{{ t('Make the page') }}</button>
+                        </div>
+                    </div>
+                    <p v-else class="note">{{ t(LONG_TEXTS.noComponent) }}</p>
+                </div>
             </section>
         `,
     };
@@ -1623,7 +1651,7 @@ const dgxUiBuilderMount = (() => {
     // ---- the whole ----
 
     const DgxUiBuilder = {
-        components: { TreePane, CanvasPane, TextPane, PropertiesPane },
+        components: { TreePane, CanvasPane, TextPane, PropertiesPane, Gallery },
         props: { host: { type: Object, default: null } },
         setup(props) {
             const words = useWords(), store = words.store;
@@ -1654,6 +1682,8 @@ const dgxUiBuilderMount = (() => {
                     store.palette = false;
                     return;
                 }
+                if (event.key === 'Escape' && store.example) return void store.leaveExample();
+                if (event.key === 'Escape' && store.choosing && store.project?.pages.length) return void store.closeGallery();
                 if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
                 if (command && key === 'd' && store.view === 'page' && store.current) event.preventDefault(), store.copy();
                 else if (command && key === 'z' && !event.shiftKey) event.preventDefault(), store.undo();
@@ -1693,12 +1723,15 @@ const dgxUiBuilderMount = (() => {
                     <p>{{ t(LONG_TEXTS.start) }}</p>
                     <p>{{ t(LONG_TEXTS.local) }}</p>
                 </div>
-                <main v-else>
+                <main v-else :class="{ choosing: store.gallery }">
                     <tree-pane></tree-pane>
-                    <text-pane v-if="store.view === 'text'"></text-pane>
-                    <canvas-pane v-else-if="store.current"></canvas-pane>
-                    <section v-else class="pane"></section>
-                    <properties-pane></properties-pane>
+                    <gallery v-if="store.gallery"></gallery>
+                    <template v-else>
+                        <text-pane v-if="store.view === 'text'"></text-pane>
+                        <canvas-pane v-else-if="store.current || store.example"></canvas-pane>
+                        <section v-else class="pane"></section>
+                        <properties-pane></properties-pane>
+                    </template>
                 </main>
                 <footer v-if="store.project">
                     <span v-if="store.readError" class="wrong" :title="t(LONG_TEXTS.unread, t(store.readError.why), store.readError.byte)">{{ t('This page can’t be drawn') }}</span>

@@ -587,7 +587,7 @@ const { chrome, devtools } = require('./chrome');
         };
         sum(dgxCopy);
         fs.writeFileSync(path.join(dgxCopy, 'CHECKSUMS.json'), JSON.stringify({ version: '1.0', algorithm: 'sha256', files: sums }));
-        server = spawn('python3', [path.join(ROOT, 'tools', 'dgx_ui_serve.py'), '--project', empty, '--port', '0'],
+        server = spawn('python3', [path.join(ROOT, 'tools', 'dgx_ui_serve.py'), '--project', empty, '--port', '0', '--examples', path.join(ROOT, 'test', 'host', 'examples')],
                        { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, XDG_CACHE_HOME: path.join(folder, 'cache') } });
         const emptyLink = await new Promise((done, fail) => {
             let out = '';
@@ -603,6 +603,17 @@ const { chrome, devtools } = require('./chrome');
         await until(`typeof dgxUiBuilderStore === 'function' && ${store}.ready && ${store}.project?.name === 'empty' && !!document.querySelector('.dgx-ui-builder .new-page input')`,
                     'a project of no page: the form of New page open', 20000);
         check(await evaluate(`document.querySelector('.dgx-ui-builder .pages').textContent.includes('No page yet')`), 'no page yet, said');
+        /* a project of no page opens on the gallery: the examples of the pool, each a button by its name and its page drawn,
+           and an empty page last; an example looked at stands on the panel, tried, until Esc gives the gallery back */
+        await until(`[...document.querySelectorAll('.dgx-ui-builder .gallery .card')].map((one) => one.querySelector('.card-name').textContent.trim()).join('|') === 'Tiny|Second|An empty page' &&
+                     !document.querySelector('.dgx-ui-builder .properties')`, 'the gallery: two examples and an empty page, no properties');
+        check(await evaluate(`document.querySelector('.dgx-ui-builder .gallery .card .card-name').tagName === 'BUTTON'`), 'an example\'s name is its button');
+        await until(`${store}.thumbsDrawn >= 2`, 'the pictures of the examples drawn', 30000);
+        await evaluate(`document.querySelector('.dgx-ui-builder .gallery .card .card-name').click()`);
+        await until(`${store}.example?.key === 'tiny' && !document.querySelector('.dgx-ui-builder .gallery') && !!document.querySelector('.dgx-ui-builder .stage canvas')`,
+                    'an example on the panel');
+        await evaluate(`document.querySelector('.dgx-ui-builder .stage canvas').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+        await until(`!${store}.example && !!document.querySelector('.dgx-ui-builder .gallery')`, 'Esc: the gallery again');
         await evaluate(`(() => { const input = document.querySelector('.dgx-ui-builder .new-page input');
                                  input.value = 'menu', input.dispatchEvent(new Event('input')); })()`);
         await until(`document.querySelector('.dgx-ui-builder .new-page .note').textContent.includes('dgx_ui_tree(menu.json)')`, 'what it makes, said before');

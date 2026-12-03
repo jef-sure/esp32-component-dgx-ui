@@ -49,6 +49,18 @@
 
 .dgx-ui-builder main { flex: 1; display: grid; grid-template-columns: clamp(220px, 18vw, 300px) minmax(0, 1fr) clamp(320px, 26vw, 480px); min-height: 0; }
 .dgx-ui-builder .pane { overflow: auto; padding: 8px; min-height: 0; }
+.dgx-ui-builder main.choosing { grid-template-columns: clamp(220px, 18vw, 300px) minmax(0, 1fr); }
+/* the gallery: the examples as cards, each its page drawn for the project's screen, the empty page last */
+.dgx-ui-builder .gallery-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.dgx-ui-builder .gallery-head .close { margin-left: auto; padding: 0 8px; }
+.dgx-ui-builder .gallery .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+.dgx-ui-builder .gallery .card { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--back); }
+.dgx-ui-builder .gallery .card canvas { width: 100%; height: auto; border-radius: 3px; image-rendering: pixelated; background: #12161e; }
+.dgx-ui-builder .gallery .card .empty-picture { width: 100%; border: 1px dashed var(--line); border-radius: 3px; background: #12161e; }
+.dgx-ui-builder .gallery .card-name { align-self: flex-start; padding: 0; border: 0; background: none; font-weight: 600; font-size: 14px; color: var(--text); }
+.dgx-ui-builder .gallery button.card-name { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.dgx-ui-builder .gallery .card .note { margin: 0; }
+.dgx-ui-builder .gallery .card .needs { color: var(--text); }
 .dgx-ui-builder .pane.tree { border-right: 1px solid var(--line); }
 .dgx-ui-builder .pane.properties { border-left: 1px solid var(--line); }
 .dgx-ui-builder summary { cursor: pointer; font-weight: 600; }
