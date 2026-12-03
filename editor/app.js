@@ -332,7 +332,7 @@ const dgxUiBuilderMount = (() => {
                     <summary>{{ t('Pages') }} <span class="note">{{ store.project.pages.length }}</span></summary>
                     <button v-for="page in store.project.pages" :key="page.path" class="node" :class="{ here: page.path === store.current }"
                             :title="page.from ? t('made by {0}', page.from) : t('read at run time')" @click="store.choose(page.path)">
-                        {{ page.path }}<span v-if="store.dirty.includes(page.path)" class="note"> {{ t('edited') }}</span>
+                        {{ page.path }}<span v-if="store.dirtyPaths.includes(page.path)" class="dot" :title="t('not saved')"></span>
                     </button>
                     <p v-if="!store.project.pages.length" class="note">{{ t(store.canAddPage ? LONG_TEXTS.noPages : LONG_TEXTS.noComponent) }}</p>
                     <div v-if="store.canAddPage && (adding || !store.project.pages.length)" class="new-page" :class="{ proposed: store.proposal?.kind === 'page' }">
@@ -1421,8 +1421,9 @@ const dgxUiBuilderMount = (() => {
                 else if (command && (key === 'y' || (key === 'z' && event.shiftKey))) event.preventDefault(), store.redo();
                 else if (event.key === 'Delete' && store.view === 'page' && store.current) event.preventDefault(), store.remove();
             };
-            onMounted(() => document.addEventListener('keydown', onKey));
-            onUnmounted(() => document.removeEventListener('keydown', onKey));
+            const onLeave = (event) => dgxUiLeaveAsk(store, event);
+            onMounted(() => (document.addEventListener('keydown', onKey), window.addEventListener('beforeunload', onLeave)));
+            onUnmounted(() => (document.removeEventListener('keydown', onKey), window.removeEventListener('beforeunload', onLeave)));
             const pageVerdict = computed(() => (store.readError ? null : words.verdictText(store.verdicts.page)));
             const languages = Object.entries(DGX_UI_LANGUAGES).map(([code, language]) => ({ code, title: language.title }));
             const screenOpen = ref(false); // the fields of the screen and the zoom, under their button
@@ -1460,8 +1461,9 @@ const dgxUiBuilderMount = (() => {
                             </span>
                             <button @click="store.undo()" :disabled="!store.canUndo" :title="t('Undo') + ' (Ctrl+Z)'">↶</button>
                             <button @click="store.redo()" :disabled="!store.canRedo" :title="t('Redo') + ' (Ctrl+Y)'">↷</button>
-                            <button @click="store.save(true)" :disabled="!store.dirty.length" :title="'Ctrl+S'">
-                                {{ t('Save') }}<span v-if="store.dirty.length"> ({{ store.dirty.length }})</span></button>
+                            <button class="save" @click="store.save(true)" :disabled="!store.dirtyPaths.length" :title="store.dirtyPaths.join('\\n') + '\\nCtrl+S'">
+                                {{ store.dirtyPaths.length === 1 ? t('Save {0} file', 1) : store.dirtyPaths.length ? t('Save {0} files', store.dirtyPaths.length)
+                                   : t('Save') }}</button>
                         </template>
                         <select v-if="store.languageSelector" :value="store.language" @change="store.setLanguage($event.target.value)" :aria-label="t('Language')">
                             <option v-for="one in languages" :key="one.code" :value="one.code">{{ one.title }}</option></select>

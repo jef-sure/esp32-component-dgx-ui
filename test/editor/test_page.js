@@ -72,11 +72,16 @@ const { chrome, devtools } = require('./chrome');
         const errors = [];
         protocol.listen((said) => {
             if (said.sessionId !== sessionId) return;
+            // the question of a page left with files not saved: answered "leave"
+            if (said.method === 'Page.javascriptDialogOpening' && said.params.type === 'beforeunload')
+                send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
             const thrown = said.params?.exceptionDetails;
             if (said.method === 'Runtime.exceptionThrown') errors.push(thrown.exception?.description ?? thrown.text);
             if (said.method === 'Runtime.consoleAPICalled' && (said.params.type === 'error' || said.params.type === 'warning'))
                 errors.push(said.params.args.map((arg) => arg.value ?? arg.description).join(' '));
-            if (said.method === 'Log.entryAdded' && said.params.entry.level === 'error' && !/favicon/.test(said.params.entry.url ?? ''))
+            // the browser's own word when the page asks before a leave it made with no click of a person: the test's navigation
+            if (said.method === 'Log.entryAdded' && said.params.entry.level === 'error' && !/favicon/.test(said.params.entry.url ?? '') &&
+                !said.params.entry.text.startsWith("Blocked attempt to show a 'beforeunload' confirmation panel"))
                 errors.push(`${said.params.entry.text} ${(said.params.entry.url ?? '').replace(/#.*|\?.*/, '')}`);
         });
         await send('Runtime.enable'), await send('Page.enable'), await send('Log.enable');
@@ -488,8 +493,15 @@ const { chrome, devtools } = require('./chrome');
                                              return (await host.read('main/none.json')) === null && (await host.list('nothing')) === null &&
                                                     (await host.list('main')).some((entry) => entry.name === 'home.json'); })()`),
               'a file and a folder not there: null, as the host of the disk gives them');
+        /* nothing edited: leaving asks nothing; a page edited: its dot, Save names the count, leaving asks first */
+        const leaving = `(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; })()`;
+        check(!(await evaluate(leaving)), 'nothing edited: leaving asks nothing');
         await evaluate(`(${store}.select([0]), ${store}.setPair('want', '0', '48'))`);
+        await until(`!!document.querySelector('.dgx-ui-builder .pages .node.here .dot') &&
+                     document.querySelector('.dgx-ui-builder header button.save').textContent.trim() === 'Save 1 file'`, 'the page edited: its dot, Save 1 file');
+        check(await evaluate(leaving), 'a page edited: leaving asks first');
         await evaluate(`${store}.setColor('accent', '#123456')`);
+        await until(`document.querySelector('.dgx-ui-builder header button.save').textContent.trim() === 'Save 2 files'`, 'and its appearance: Save 2 files');
         await evaluate(`${store}.save(true)`);
         await until(`!!document.querySelector('.dgx-ui-builder .asking')`, 'the word asked before writing in the builder\'s form');
         await evaluate(`document.querySelector('.dgx-ui-builder .asking button').click()`);
@@ -500,6 +512,7 @@ const { chrome, devtools } = require('./chrome');
         check(fs.readFileSync(path.join(project, 'main', 'look.json'), 'utf8') === await evaluate(`${store}.files['main/look.json'].text`) &&
               fs.readFileSync(path.join(project, 'main', 'look.json'), 'utf8').includes('"accent": "#123456"'), 'the appearance saved with it, in its form');
         check(await evaluate(`!${store}.dirty.length && ${store}.raw.host.inPlace`), 'nothing edited after, written in place');
+        check(!(await evaluate(leaving)) && await evaluate(`!document.querySelector('.dgx-ui-builder .pages .dot')`), 'saved: no dot, leaving asks nothing');
         /* a names file a call names, not on the disk yet: made of the names its page misses, written by the server */
         await evaluate(`(${store}.choose('main/other.json'), ${store}.setTab('names'))`);
         await until(`${store}.files['main/fresh.txt']?.missing && document.querySelectorAll('.dgx-ui-builder .names .missing').length >= 3`,

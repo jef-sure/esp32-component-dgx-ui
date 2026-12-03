@@ -13,6 +13,14 @@
 // component's folder and puts its dgx_ui_tree() at the end of the component's CMakeLists.
 'use strict';
 
+// a tab left, closed or reloaded with files not saved: the browser asks first
+function dgxUiLeaveAsk(store, event) {
+    if (!store.dirtyPaths.length) return false;
+    event.preventDefault();
+    event.returnValue = '';
+    return true;
+}
+
 const dgxUiBuilderStore = (() => {
     const description = window.DgxUiDescription;
     const { read, write, widgets, widgetAt, indexOf, pathOf, samePath, valueOf, shown, builderOf, unitOfByte, illFormedAt } = description;
@@ -686,6 +694,7 @@ const dgxUiBuilderStore = (() => {
             namesMissing: [], // the names the page uses that its names file has not, as the module gives them
             agent: false, // an agent beside the builder: its dialog shown
             agentMessages: [], // the dialog: {from: 'person' | 'agent', text}
+            pendingCount: 0, // the pictures' PNG files waiting for a save in raw.pending: their count, which a getter can watch
             lastWrite: null, // the last write of a form to the disk, the server's journal's: {id, said}, taken back by undoWrite()
             proposal: null, // a form the agent filled: {n, kind: 'page' | 'font' | 'appearance', values, why}; the person presses its button
             agentWhys: [], // the whys of the agent's edits, the last ten: said at the foot where the dialog is the hosting page's
@@ -716,6 +725,11 @@ const dgxUiBuilderStore = (() => {
             canAddPage: (state) => !!state.project?.components.length && !!state.raw.host && (!!state.raw.host.addPage || !!state.raw.host.inPlace),
             holding: (state) => state.raw.format?.keys.find((entry) => entry.key === 'children')?.kinds ?? [],
             dirty: (state) => Object.keys(state.files).filter((path) => state.files[path].text !== (state.files[path].saved ?? '')),
+            // every file not saved: a text edited, and a picture's PNG imported and not yet written
+            dirtyPaths() {
+                this.pendingCount;
+                return [...new Set([...this.dirty, ...Object.keys(this.raw.pending)])];
+            },
             tree() {
                 this.version;
                 if (!this.raw.doc) return [];
@@ -928,7 +942,7 @@ const dgxUiBuilderStore = (() => {
                 }
                 this.files = files, this.project = project, this.current = null, this.reformatted = {}, this.said = [], this.asking = null;
                 this.raw.histories = new Map(), this.raw.links = new Map(), this.raw.doc = null, this.pick = [], this.version++;
-                this.raw.pending = {}, this.importing = null;
+                this.raw.pending = {}, this.pendingCount = 0, this.importing = null;
                 await this.giveFonts();
                 await this.givePictures();
                 this.fontsNow = {}, this.raw.fontKeys = {};
@@ -1420,6 +1434,7 @@ const dgxUiBuilderStore = (() => {
                 const before = file.missing ? '' : file.text;
                 file.text = before + (before && !before.endsWith('\n') ? '\n' : '') + words.join(' ') + '\n', file.missing = false;
                 one.files.forEach((png, k) => (this.raw.pending[joinPath(folder, pngs[k])] = png.bytes));
+                this.pendingCount = Object.keys(this.raw.pending).length;
                 this.say('picture {0}: its PNG, its need and its name written at a save', [one.name]);
                 this.importing = null; // the preview keeps its bytes until the next build gives the board's
                 return true;
@@ -2640,6 +2655,7 @@ const dgxUiBuilderStore = (() => {
                     try {
                         await this.raw.host.writeBinary(path, bytes);
                         delete this.raw.pending[path];
+                        this.pendingCount = Object.keys(this.raw.pending).length;
                         done.push(path);
                         this.say('saved {0}', [path]);
                     } catch (error) {

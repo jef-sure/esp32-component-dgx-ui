@@ -131,7 +131,7 @@ const pictureBitsOf = (one) => (one.colors <= 2 - (one.transparent ? 1 : 0) ? 1 
 
     /* a picture imported, taken, saved */
     {
-        const { store, written, binary } = await storeOf(PROJECT, true);
+        const { store, written, binary, run } = await storeOf(PROJECT, true);
         check(store.canImport(), 'the import offered with the server\'s writer');
         store.choose('main/page.json');
         check(store.verdicts.page.code > 0 && store.verdicts.page.name === 'logo', 'before the import the page misses its picture: ' + JSON.stringify(store.verdicts.page));
@@ -161,7 +161,15 @@ const pictureBitsOf = (one) => (one.colors <= 2 - (one.transparent ? 1 : 0) ? 1 
         check(await store.importAccept(), 'taken: ' + JSON.stringify(store.said));
         check(store.files['main/names.txt'].text.includes('picture logo @logo'), 'the names file\'s line');
         check(store.files['main/images.txt'].text === '# the pictures\nlogo PNG images/logo.png BITS 4\n', 'the need\'s line: ' + store.files['main/images.txt'].text);
+        check(store.dirtyPaths.includes('main/images/logo.png') && !store.dirty.includes('main/images/logo.png'), 'the PNG waits among the files not saved');
+        const texts = ['main/names.txt', 'main/images.txt'].map((path) => [path, store.files[path].saved]);
+        for (const [path] of texts) store.files[path].saved = store.files[path].text;
+        const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+        check(store.dirtyPaths.join() === 'main/images/logo.png' && run('dgxUiLeaveAsk')(store, event) && event.defaultPrevented,
+              'only a picture not saved: leaving asks first');
+        for (const [path, saved] of texts) store.files[path].saved = saved;
         const saved = await store.save(true, true);
+        check(!store.dirtyPaths.length, 'all saved: nothing waits');
         check(binary.length === 1 && binary[0][0] === 'main/images/logo.png' && binary[0][1] === logo.bytes && saved[0] === 'main/images/logo.png',
               'the PNG written first, as bytes: ' + JSON.stringify(saved));
         check(written['main/names.txt']?.includes('picture logo @logo') && written['main/images.txt']?.includes('logo PNG images/logo.png BITS 4'),
