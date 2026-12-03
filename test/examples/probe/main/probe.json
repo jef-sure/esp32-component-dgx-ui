@@ -1,0 +1,16 @@
+{
+  "dgx-ui": 1,
+  "name": "probe",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "on_event": "probe_root",
+    "children": [
+      {"kind": "label", "text": "probe", "want": [0, 40], "tick_ms": 50, "on_event": "probe_tick"},
+      {"kind": "button", "text": "Second", "want": [0, 60], "on_event": "page", "ctx": "second"},
+      {"kind": "own", "look": "frame", "want": [0, 60], "on_event": "probe_tile", "children": [
+        {"kind": "label", "text": "Tile", "want": [0, 60]}
+      ]}
+    ]
+  }
+}

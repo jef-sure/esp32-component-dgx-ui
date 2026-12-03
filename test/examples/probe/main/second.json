@@ -1,0 +1,10 @@
+{
+  "dgx-ui": 1,
+  "name": "second",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "on_event": "second_root",
+    "children": [{"kind": "button", "text": "Back", "want": [0, 60], "on_event": "back"}]
+  }
+}
