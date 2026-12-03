@@ -15,10 +15,16 @@ At the end the display shows this:
 
 ![A clock: the time in large digits at a third of the display's height, a Wi-Fi sign in the upper left corner](../images/beginners-window.png)
 
-Most steps from step 5 on are told in two ways. **With an agent** you say in words what you want, and a model, Claude
-Code for example, prepares the page and the code. **Without an agent** you do the same with the mouse and by editing
-files. The result is the same, so you can change from one to the other: make the page with an agent and take the program
-from here.
+The interface can be built in two ways:
+
+- **With an agent**: the simple way, and the guide begins with it ([part 1](#part-1-with-an-agent)). You say in words
+  what you want, and a model, Claude Code for example, prepares the page and the code. The buttons of the builder, the
+  saving, the build and the flash stay yours.
+- **By hand**: the same with the mouse and by editing files ([part 2](#part-2-by-hand)). This part is for those who
+  work without an agent, or who want to understand what the agent made.
+
+Both ways give the same result, so you can mix them: make the page with an agent, for example, and take the program from
+the second part.
 
 ## What you need
 
@@ -34,7 +40,7 @@ from here.
   `jc3248w535`. Wi-Fi needs a chip with both Wi-Fi and Bluetooth LE: an ESP32-S2 or an ESP32-P4 will not do. The steps
   before the ninth need no board: they run in the window on the computer.
 - For the steps with Wi-Fi, a phone with the application ESP BLE Provisioning (Google Play, App Store).
-- For the way with an agent, Claude Code or another agent that works with MCP.
+- For part 1, Claude Code or another agent that works with MCP.
 
 Three components do the work, all from the ESP Component Registry:
 
@@ -43,6 +49,8 @@ Three components do the work, all from the ESP Component Registry:
 | `jef-sure/boards` | knows the hardware: starts the display and the touch panel of the board chosen |
 | `jef-sure/dgx-ui` | draws pages of widgets; the graphics library `jef-sure/dgx` comes with it |
 | `jef-sure/board-setup` | Wi-Fi from a phone, the time from the network and a page of settings |
+
+Steps 1 to 4 are the same in both ways.
 
 ## 1. Make the project
 
@@ -80,7 +88,7 @@ python3 managed_components/jef-sure__boards/tools/board_select.py host --as jc32
 The project now has two targets: the board `jc3248w535`, and the computer `host_jc3248w535`, which shows the board's
 display in a window. The second is the current one, and we begin with it.
 
-If you have not chosen a board yet, the editor of boards, which step 5 opens, helps to find one:
+If you have not chosen a board yet, the editor of boards helps to find one:
 [Getting started with boards](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/getting-started.md).
 
 ## 4. Open the project in VS Code
@@ -103,14 +111,23 @@ build/host_jc3248w535/my_ui_project.elf
 
 A window of 320 x 480 opens: a white display with a blue band at the top. It is the program of the example.
 
-## 5. Open the builder of pages
+# Part 1. With an agent
 
-The builder is the tab "pages" of the editor of boards. It reads and writes the files of the project, and draws a page as
-the board will draw it.
+You write to the agent in its chat, the chat of Claude Code in VS Code for example. Keep the builder of pages open
+beside it: the agent's edits show on its panel at once.
 
-### With an agent
+| The agent | You |
+| --- | --- |
+| puts widgets on the page and changes them, looks at its picture and checks where things came | make the page, the font and the appearance, by the buttons of the builder |
+| writes the code of the program, the pictures and the page of settings | save the page: Ctrl+S |
+| names the lines `CMakeLists.txt` needs | say "copy it" when the code suits you, and put the lines into `CMakeLists.txt` |
+| tells the commands | build and flash |
 
-Once a machine, connect the editor to the agent:
+The agent writes code in the chat or in a folder apart. It puts it into the project at your word.
+
+## 5. Connect the agent
+
+Once a machine, give the agent the server of the editor:
 
 ```sh
 python3 managed_components/jef-sure__boards/tools/boards_mcp.py --install
@@ -126,53 +143,65 @@ Then:
    `/mcp` must show the server `boards`.
 2. Ask the agent: "Give me the link to the pages".
 3. Open the link: a click on it opens the page in the integrated browser of VS Code.
-4. Go to the tab "pages".
+4. Go to the tab "pages". This is the builder: it reads and writes the files of the project, and draws a page as the
+   board will draw it.
+
+If the panel with the display does not fit in the window, choose the zoom 1× in the top line of the builder.
 
 The link lives as long as the agent's server. When the agent restarts or MCP connects again, it changes: if the page does
 not answer, ask for a new link. Save your edits in the builder before that (Ctrl+S).
 
-What the agent does, and what you do:
-
-- **You** make the page, the font and the appearance, by the buttons of the builder. **The agent** puts widgets on the
-  page and changes them.
-- The agent's edits appear in the builder not saved. **You** save them, Ctrl+S.
-- The agent writes code in the chat or in a folder apart. It puts it into the project at your word, "copy it" for example.
-- **You** run the build and the flash. The agent tells you the command.
-
-### Without an agent
-
-Run the server of the editor in the folder of the project, and leave the terminal open:
-
-```sh
-python3 managed_components/jef-sure__boards/tools/boards_mcp.py --serve --port 8765
-```
-
-It prints a link. Open it in VS Code (Ctrl+Shift+P → "Browser: Open Integrated Browser") or in any browser, and go to the
-tab "pages".
-
 ## 6. Make the page
 
-First make three files to begin with, by the buttons of the builder. It is the same with an agent and without.
+**First three files to begin with: you make them**, by the buttons of the builder. The agent does not make them.
 
-**The page.** Under "Pages" leave the name `home` and press "Make the page". The builder writes `main/home.json`, and the
-line `dgx_ui_tree(home.json)` in `main/CMakeLists.txt`.
+1. **The page.** At the left, under "Pages", leave the name `home` and press "Make the page". The builder writes
+   `main/home.json`, and the line `dgx_ui_tree(home.json)` in `main/CMakeLists.txt`. An empty dark page shows on the
+   panel.
 
-![The builder with the empty page home: pages, fonts and widgets at the left, properties at the right](../images/beginners-en-new-page.png)
+   ![The builder with the empty page home: pages, fonts and widgets at the left, properties at the right](../images/beginners-en-new-page.png)
 
-**The font.** Under "Fonts" press "Add a font":
+2. **The font.** Under "Fonts" press "Add a font", and fill the form:
 
-- the name `timer`;
-- in "Face" type `Condensed` and choose "DejaVu Sans · Condensed Bold";
-- the size 31.25 and its unit "% of the width": on a display of 320 x 480 it is 100 pixels, and the builder says so;
-- "Letters besides" holds the digits already: they are what the program will write. Leave them.
+   - the name `timer`;
+   - in "Face" type `Condensed` and choose "DejaVu Sans · Condensed Bold" in the list;
+   - for the size choose the unit "% of the width" first (the list under the number), then type 31.25. Under the number the builder says that on a
+     display of 320 x 480 it is 100 pixels. A number typed before the unit is counted anew into the percent of the same
+     size;
+   - "Letters besides" holds the digits already: they are what the program will write. Leave them.
 
-Press "Add the font" under the form.
+   Press "Add the font" under the form.
 
-![The form of a font: the name timer, the face, the size in percent of the width, the edges, the letters besides](../images/beginners-en-font.png)
+   ![The form of a font: the name timer, the face, the size in percent of the width, the edges, the letters besides](../images/beginners-en-font.png)
 
-**The appearance.** At the right, under the note that the page has no appearance, type the name `main_time` and press
-"Make an appearance". The builder writes `main/main_time.json` with colours and with a style `text`, which writes in the
-font `timer`.
+3. **The appearance.** At the right, under the note that the page has no appearance, type the name `main_time` and press
+   "Make an appearance". The builder writes `main/main_time.json` with colours and with a style `text`, which writes in
+   the font `timer`. The tab "Appearance" opens at the right; press "Properties" to go back to the widgets.
+
+Make the font before the appearance: the style `text` then takes the font `timer` at once.
+
+**Now the agent makes the page.** Say:
+
+> On the page home show the time in digits like 12:34: in the middle across, the middle of the digits at 1/3 of the
+> display's height. The lower third stays empty for now. Name the label time; the program changes its text in the function
+> timer, which a message calls.
+
+The agent puts the widgets, looks at the picture of the page and checks where the digits came. If something is not right,
+go on in plain words: "larger", "another colour". When the page suits you, save it: Ctrl+S.
+
+After a text is edited the font is made anew for about two seconds. All that time the label may be missing, and "12 …"
+may show in place of the time: it is no error.
+
+If the agent asks for a change in `CMakeLists.txt`, of the font's face for example, you make it: the agent does not edit
+that file itself.
+
+### What came out
+
+![The page in the builder: the tree of widgets at the left, the digits 12:34 on the display, the label's properties at the right](../images/beginners-en-page.png)
+
+The panel shows the digits 12:34 in the upper third of the display, and nothing below. A click on the digits selects the
+label, and its properties show at the right: it must have `id` `time` and `take` `timer`. How this page is made is told
+[in the second part](#the-page-by-hand-step-6).
 
 `main/CMakeLists.txt` now reads:
 
@@ -187,7 +216,7 @@ dgx_fonts_files()
 
 Nothing is to be edited in it. The characters of the font come from two places:
 
-- `TEXTS ${timer_texts}` is what the page shows in this font. The label `12:34`, which we make next, gives the colon.
+- `TEXTS ${timer_texts}` is what the page shows in this font. The label `12:34` gives the colon.
 - `LETTERS "0123456789"` is what the program writes while it runs. All the digits come from here, the 5 and the 9 too,
   which the page does not have.
 
@@ -197,27 +226,167 @@ The size in the line is always in pixels; the percent it was counted of, the bui
 the line. When you change the board later, the pixels its display needs appear under the font, with a button "Recount".
 "Size…" changes the size at any time.
 
-### With an agent
+## 7. Write the program
 
-Say:
+Once a second the program sends the message `MSG_CLOCK`. The label catches it in the function `timer()` and writes the
+time into itself.
 
-> On the page home show the time in digits like 12:34: in the middle across, the middle of the digits at 1/3 of the
-> display's height. The lower third stays empty for now. Name the label time; the program changes its text in the function
-> timer, which a message calls.
+> Write main.c: start the display and the touch panel of the board, show the page home and once a second write the time
+> into it. The function timer catches the message MSG_CLOCK; the numbers of messages are in messages.h. The time zone is
+> Berlin.
 
-The agent puts the widgets, looks at the picture of the page and checks where the digits came. If something is not right,
-go on in plain words: "larger", "another colour". When the page suits you, save it: Ctrl+S.
+Look at the code and say "copy it". It should do the same as [the code of the second part](#the-program-by-hand-step-7).
 
-If the agent asks for a change in `CMakeLists.txt`, of the font's face for example, you make it: the agent does not edit
-that file itself.
+## 8. Run it on the computer
 
-### Without an agent
+```sh
+idf.py build
+build/host_jc3248w535/my_ui_project.elf
+```
 
-The style first. Open the tab "Appearance", click `text` under "Styles", set `align` to `center` and check `middle` in
-`flags`: the text then stands in the middle of its rectangle.
+A window opens with the time of the computer. The mouse is the touch panel.
+
+In VS Code it is the same: F7 builds, Ctrl+Shift+F5 runs.
+
+## 9. Run it on the board
+
+Connect the board by USB:
+
+```sh
+idf.py --preset jc3248w535 -p /dev/ttyACM0 build flash monitor
+```
+
+Your port may be another. The monitor is closed by Ctrl+]. While it is open the port is busy, and the next flash will
+fail. An agent may hold the port too, while it reads the board's log: ask it to stop.
+
+The display shows the clock, but the time is wrong: it counts from midnight of 1 January 1970 UTC, so in Berlin from
+01:00. The board will take the time from the network.
+
+## 10. Connect Wi-Fi
+
+Add the component:
+
+```sh
+idf.py add-dependency "jef-sure/board-setup^0.0.2"
+idf.py reconfigure
+```
+
+Make `sdkconfig.defaults` in the root of the project:
+
+```
+# the program with Wi-Fi and Bluetooth is larger than the 1 MB of the default table
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+# the smaller Bluetooth stack: board-setup takes the network over BLE
+CONFIG_BT_NIMBLE_ENABLED=y
+```
+
+Say to the agent:
+
+> Connect board-setup: Wi-Fi from a phone and the time from the network. The component's README is in
+> managed_components/jef-sure__board-setup. Name the device CLOCK.
+
+Look at the code and say "copy it".
+
+### What came out
+
+Build and flash the board, as in step 9. Instead of the clock the board shows a QR code. Read it with the application ESP
+BLE Provisioning, choose a network and type its password. The board restarts, shows the clock and in a few seconds sets
+the right time. It keeps the network: the next time it is powered there is no QR code.
+
+On the computer there is nothing to set up: it has its own network.
+
+## 11. Add the Wi-Fi sign
+
+A QR code in place of the clock is in the way when there is no network. Let us do otherwise: the clock always runs, and a
+sign stands in the upper left corner:
+
+| The sign | What it means |
+| --- | --- |
+| a gear | Wi-Fi is not set up |
+| moving arcs | it is connecting |
+| the Wi-Fi sign | it is connected |
+
+A tap on the sign sends the program the message `MSG_WIFI_SETUP`, and the program restarts into the setup.
+
+dgx-ui has no such widget, so this is a widget of the kind "The program's own" (`own`): the page gives it a place, and the
+program draws it. In place of the sign the builder draws a frame with its name.
+
+> Add a Wi-Fi sign to the upper left corner. When Wi-Fi is not set up it is a gear, while it connects an animation, when
+> it is connected the Wi-Fi sign. With no network the clock must run, and the setup of board-setup opens by a tap on the
+> sign.
+
+The agent adds the widget to the page and prepares the code and the pictures. Go in this order:
+
+1. save the page (Ctrl+S);
+2. say "copy it";
+3. put the lines the agent names into `CMakeLists.txt`;
+4. build.
+
+If you build between the first and the second, the build stops: the page already names functions the program has not
+yet.
+
+### What came out
+
+![The page with the sign: a frame with the name wifi_sign in the upper left corner, the time below it](../images/beginners-en-sign.png)
+
+Build it and run it on the computer (step 8). The Wi-Fi sign is in the corner at once: the computer has its network.
+
+On a board that keeps no network there are a gear and the clock. Tap the gear: the board restarts and shows the QR code.
+After the setup the animation runs, and once the board is connected, the Wi-Fi sign appears. If the board already knows a
+network from step 10, there is no gear.
+
+## 12. Make the page of settings
+
+The time zone is written in the program so far. Let us move it into the settings: the device shows a web page, and the
+program reads what was saved. The page of settings is a plain HTML file of the project with a form. The build turns the
+fields of the form into a structure, `settings_t`.
+
+> Make a page of settings of board-setup: settings.html with a choice of the time zone and the name in the network; the
+> time zone is taken from the settings. A tap on the Wi-Fi sign opens the settings.
+
+Then as before: look at the code, "copy it", the line in `CMakeLists.txt`, the build.
+
+### What came out
+
+A tap on the sign of a board that knows a network restarts it into the settings: the display shows the address of the page
+and a QR code of it. Open the address from a phone or a computer of the same network, change the time zone and press
+"Save". The page waits for 5 minutes, then the board goes back to the clock by itself. The page has no password: while it
+is open, anyone in this network sees it.
+
+If the board knows no network, the same tap opens the setup of Wi-Fi from a phone.
+
+# Part 2. By hand
+
+Here is what the agent did in the first part: the builder without an agent, the page, the code and the files. The rest
+is shared, and the first part tells it:
+
+- the preparation: steps 1 to 4;
+- the three files the page begins with: the beginning of step 6;
+- the runs: steps 8 and 9;
+- the component board-setup and `sdkconfig.defaults`: the beginning of step 10.
+
+## The builder without an agent (step 5)
+
+Run the server of the editor in the folder of the project, and leave the terminal open:
+
+```sh
+python3 managed_components/jef-sure__boards/tools/boards_mcp.py --serve --port 8765
+```
+
+It prints a link. Open it in VS Code (Ctrl+Shift+P → "Browser: Open Integrated Browser") or in any browser, and go to the
+tab "pages".
+
+## The page by hand (step 6)
+
+First make the three files, as at [the beginning of step 6](#6-make-the-page): the page `home`, the font `timer` and the
+appearance `main_time`.
+
+Then the style. Open the tab "Appearance" at the right, click `text` under "Styles", set `align` to `center` and check
+`middle` in `flags`: the text then stands in the middle of its rectangle.
 
 Now the widgets, the tab "Properties". The button "Add" puts a new widget **into the box selected**, so before each "Add"
-click in the tree the box that is named:
+click in the tree "Widgets" the box that is named. The kind of the widget is chosen in the list at the left of the
+button.
 
 1. Select the root `box`, the kind "Box", "Add". This is the upper part of the display: check `column`, and at the
    second number of `want` press "%" and type 66.67.
@@ -227,12 +396,23 @@ click in the tree the box that is named:
 4. The upper box again, "Add" a box with the flag `rest`.
 5. The root, "Add" a box with the flag `rest`. This is the lower third, empty for now.
 
-Save: Ctrl+S. After a text is edited the font is made anew for about two seconds, and "12 …" may show in place of the
-time: it is no error.
+Save: Ctrl+S.
+
+The builder names the properties as the keys of the page's file. These are the ones needed here:
+
+| Property | What it means |
+| --- | --- |
+| `column` | the box stands the widgets in it one under another |
+| `want` | the size wanted: the width and the height, in points or in percent |
+| `rest` | the widget takes all that is left |
+| `id` | the name the program finds the widget by |
+| `style` | a style of the appearance: the font and the alignment of the text |
+| `text_size` | the size of the text's buffer in bytes; without it the text is constant |
+| `take` | the function of the program the widget gives messages to |
+
+The other keys are told in the API reference, the section [dgx_ui_load.h](api.md#dgx_ui_loadh).
 
 ### What came out
-
-![The page in the builder: the tree of widgets at the left, the digits 12:34 on the display, the label's properties at the right](../images/beginners-en-page.png)
 
 `main/home.json` (the order of the keys may differ):
 
@@ -269,20 +449,10 @@ How it works:
 - `text_size` is the size of the buffer in bytes. Without it the text is constant, and the program cannot change it.
 - `take` is the function of the program the widget gives messages to. We write it in the next step.
 
-## 7. Write the program
+A page the agent made may differ from this one: it may stand on other boxes, for example. What matters is that the digits
+stand in their place, and the label has `id`, `text_size` and `take`.
 
-Once a second the program sends the message `MSG_CLOCK`. The label catches it in the function `timer()` and writes the
-time into itself.
-
-### With an agent
-
-> Write main.c: start the display and the touch panel of the board, show the page home and once a second write the time
-> into it. The function timer catches the message MSG_CLOCK; the numbers of messages are in messages.h. The time zone is
-> Berlin.
-
-Look at the code and say "copy it". Compare it with the files below: they should do the same.
-
-### Without an agent
+## The program by hand (step 7)
 
 Make `main/messages.h`:
 
@@ -342,56 +512,11 @@ void app_main(void)
 Do not look for `home.h` and `main_time.h` in the project: the build makes them from `home.json` and `main_time.json`. The
 function `dgx_ui_run()` is a ready loop: it draws, listens to touches and hands messages round.
 
-## 8. Run it on the computer
+Then run it, as in steps 8 and 9.
 
-```sh
-idf.py build
-build/host_jc3248w535/my_ui_project.elf
-```
+## Wi-Fi by hand (step 10)
 
-A window opens with the time of the computer. The mouse is the touch panel.
-
-In VS Code it is the same: F7 builds, Ctrl+Shift+F5 runs.
-
-## 9. Run it on the board
-
-Connect the board by USB:
-
-```sh
-idf.py --preset jc3248w535 -p /dev/ttyACM0 build flash monitor
-```
-
-Your port may be another. The monitor is closed by Ctrl+]. While it is open the port is busy, and the next flash will
-fail. An agent may hold the port too, while it reads the board's log: ask it to stop.
-
-The display shows the clock, but the time is wrong: it counts from midnight of 1 January 1970 UTC, so in Berlin from
-01:00. The board will take the time from the network.
-
-## 10. Connect Wi-Fi
-
-Add the component:
-
-```sh
-idf.py add-dependency "jef-sure/board-setup^0.0.2"
-```
-
-Make `sdkconfig.defaults` in the root of the project:
-
-```
-# the program with Wi-Fi and Bluetooth is larger than the 1 MB of the default table
-CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
-# the smaller Bluetooth stack: board-setup takes the network over BLE
-CONFIG_BT_NIMBLE_ENABLED=y
-```
-
-### With an agent
-
-> Connect board-setup: Wi-Fi from a phone and the time from the network. The component's README is in
-> managed_components/jef-sure__board-setup. Name the device CLOCK.
-
-The component comes into `managed_components/` by a build, so run `idf.py reconfigure` first.
-
-### Without an agent
+First add the component and `sdkconfig.defaults`, as at [the beginning of step 10](#10-connect-wi-fi).
 
 Add the header to `main/main.c`:
 
@@ -407,40 +532,9 @@ and the call before `dgx_ui_run()`:
 
 `pop` is the word by which the phone proves that the device is yours. The QR code carries it.
 
-### What came out
+What should come out is told in step 10.
 
-Build and flash the board, as in step 9. Instead of the clock the board shows a QR code. Read it with the application ESP
-BLE Provisioning, choose a network and type its password. The board restarts, shows the clock and in a few seconds sets
-the right time. It keeps the network: the next time it is powered there is no QR code.
-
-On the computer there is nothing to set up: it has its own network.
-
-## 11. Add the Wi-Fi sign
-
-A QR code in place of the clock is in the way when there is no network. Let us do otherwise: the clock always runs, and a
-sign stands in the upper left corner:
-
-| The sign | What it means |
-| --- | --- |
-| a gear | Wi-Fi is not set up |
-| moving arcs | it is connecting |
-| the Wi-Fi sign | it is connected |
-
-A tap on the sign sends the program the message `MSG_WIFI_SETUP`, and the program restarts into the setup.
-
-dgx-ui has no such widget, so this is a widget of the kind `own`: the page gives it a place, and the program draws it.
-
-### With an agent
-
-> Add a Wi-Fi sign to the upper left corner. When Wi-Fi is not set up it is a gear, while it connects an animation, when
-> it is connected the Wi-Fi sign. With no network the clock must run, and the setup of board-setup opens by a tap on the
-> sign.
-
-The agent adds the widget to the page and prepares the code and the pictures. Go in this order: save the page (Ctrl+S),
-say "copy it", put the lines the agent names into `CMakeLists.txt`, build. If you build between the first and the second,
-the build stops: the page already names functions the program has not yet.
-
-### Without an agent
+## The Wi-Fi sign by hand (step 11)
 
 **The widget on the page.** In the builder select the first box `rest`, the one above the label, the kind "The program's
 own", "Add". Give it:
@@ -457,7 +551,9 @@ own", "Add". Give it:
 
 Save: Ctrl+S. In place of the sign the builder draws a frame with its name: only the program has the drawing.
 
-![The page with the sign: a frame with the name wifi_sign in the upper left corner, the time below it](../images/beginners-en-sign.png)
+Here `look` is the look, the function of the program that draws the widget; `value` is the variable the look chooses the
+picture by; `at` is the place in the box; `on_event` is the function told of taps and ticks; `tick_ms` is how often it
+ticks, in milliseconds.
 
 **The pictures.** A small program in Python draws them. Make `main/art/make_art.py`:
 
@@ -786,28 +882,9 @@ void app_main(void)
 `without_network` tells board-setup not to wait for the phone when there is no network, but to let the program run.
 `board_setup_settings()` then opens the setup.
 
-### What came out
+What should come out is told in step 11.
 
-Build it and run it on the computer (step 8). The Wi-Fi sign is in the corner at once: the computer has its network.
-
-On a board that keeps no network there are a gear and the clock. Tap the gear: the board restarts and shows the QR code.
-After the setup the animation runs, and once the board is connected, the Wi-Fi sign appears. If the board already knows a
-network from step 10, there is no gear.
-
-## 12. Make the page of settings
-
-The time zone is written in the program so far. Let us move it into the settings: the device shows a web page, and the
-program reads what was saved. The page of settings is a plain HTML file of the project with a form. The build turns the
-fields of the form into a structure, `settings_t`.
-
-### With an agent
-
-> Make a page of settings of board-setup: settings.html with a choice of the time zone and the name in the network; the
-> time zone is taken from the settings. A tap on the Wi-Fi sign opens the settings.
-
-Then as before: look at the code, "copy it", the line in `CMakeLists.txt`, the build.
-
-### Without an agent
+## The page of settings by hand (step 12)
 
 Make `main/settings.html`. Here are a few time zones, add your own: `value` is a string as the variable `TZ` has it.
 
@@ -853,7 +930,7 @@ Make `main/settings.html`. Here are a few time zones, add your own: `value` is a
 </html>
 ```
 
-In `main/CMakeLists.txt`, after `idf_component_register(...)`, add:
+In `main/CMakeLists.txt` after `idf_component_register(...)` add:
 
 ```cmake
 board_setup_form(settings.html)
@@ -880,14 +957,9 @@ and give the form to board-setup, by a line added to the call of `board_setup_st
                                                          .form            = &settings_form,
 ```
 
-### What came out
+What should come out is told in step 12.
 
-A tap on the sign of a board that knows a network restarts it into the settings: the display shows the address of the page
-and a QR code of it. Open the address from a phone or a computer of the same network, change the time zone and press
-"Save". The page waits for 5 minutes, then the board goes back to the clock by itself. The page has no password: while it
-is open, anyone in this network sees it.
-
-If the board knows no network, the same tap opens the setup of Wi-Fi from a phone.
+# Reference
 
 ## The files of the project
 
@@ -910,6 +982,10 @@ If the board knows no network, the same tap opens the setup of Wi-Fi from a phon
 | `IDF_TARGET` is not the target | the terminal is of the previous board: open a new one or run `unset IDF_TARGET` |
 | the agent sees no pages and no tools `ui_` | `boards_mcp.py --install` was run before dgx-ui: run it again and restart the agent |
 | the builder's page does not answer | the server restarted: ask the agent for a new link, or run `--serve` again |
+| the panel with the display is cut off | the window is narrow: choose the zoom 1× in the top line of the builder |
+| a label is not seen right after an edit | the font is made anew for about two seconds; under "Fonts" it says "being made…" meanwhile |
+| the font's percent is not the one typed | the number was typed before the unit: press "Size…" beside the font and type the percent again |
+| the style `text` has no font | the appearance was made before the font: "Appearance", "Styles", `text`, "Add a font" |
 | `'wifi_sign' undeclared` or `'timer' undeclared` | no `home_names.h`, or no `HEADERS home_names.h` in `dgx_ui_tree()` |
 | `undefined reference to 'wifi_event'` | `wifi_sign.c` is not in `SRCS` |
 | `look wifi_sign: the program's own, a frame with its name` | no error: the builder cannot draw a look of the program |

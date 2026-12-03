@@ -10,6 +10,7 @@
   3.4 KB alone.
 - The builder: "On the panel" under a widget's value, a number the panel shows it at, as if the program wrote it; nothing
   is written into the page.
+- docs: the beginner's guide in two parts, the way with an agent first and the way by hand after it.
 
 ## 0.1.14 - 2026-11-29
 
