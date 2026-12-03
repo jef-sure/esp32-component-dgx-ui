@@ -10,6 +10,12 @@
   3.4 KB alone.
 - The builder: "On the panel" under a widget's value, a number the panel shows it at, as if the program wrote it; nothing
   is written into the page.
+- The builder: properties named in words, the key and what it does in the title; only the flags that work on the
+  widget offered. The tree and the stand-ins said in words; Add says where the widget goes.
+- The builder: an empty page says how to add a widget, a font being made is said over the panel, the zoom fits the room,
+  the unit of a font's size comes before its number, a font is asked before an appearance; the screen is one button.
+- The builder's agent: propose_page, propose_font and propose_appearance fill the forms of a new page, a font and an
+  appearance for the person to press; the why of its edits at the foot of a builder another page hosts.
 - docs: the beginner's guide in two parts, the way with an agent first and the way by hand after it.
 
 ## 0.1.14 - 2026-11-29

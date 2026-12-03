@@ -118,7 +118,7 @@ beside it: the agent's edits show on its panel at once.
 
 | The agent | You |
 | --- | --- |
-| puts widgets on the page and changes them, looks at its picture and checks where things came | make the page, the font and the appearance, by the buttons of the builder |
+| fills the forms of the page, the font and the appearance; puts widgets on the page and changes them, looks at its picture and checks where things came | press the buttons of the forms it filled: the page, the font, the appearance |
 | writes the code of the program, the pictures and the page of settings | save the page: Ctrl+S |
 | names the lines `CMakeLists.txt` needs | say "copy it" when the code suits you, and put the lines into `CMakeLists.txt` |
 | tells the commands | build and flash |
@@ -146,51 +146,41 @@ Then:
 4. Go to the tab "pages". This is the builder: it reads and writes the files of the project, and draws a page as the
    board will draw it.
 
-If the panel with the display does not fit in the window, choose the zoom 1× in the top line of the builder.
-
 The link lives as long as the agent's server. When the agent restarts or MCP connects again, it changes: if the page does
 not answer, ask for a new link. Save your edits in the builder before that (Ctrl+S).
 
 ## 6. Make the page
 
-**First three files to begin with: you make them**, by the buttons of the builder. The agent does not make them.
+The page needs three files to begin with: the page itself, a font, and an appearance with colours and a style of text.
+The buttons of the builder write them, as they add lines to `CMakeLists.txt`. The agent fills the forms of those buttons,
+and you press them. Say:
 
-1. **The page.** At the left, under "Pages", leave the name `home` and press "Make the page". The builder writes
-   `main/home.json`, and the line `dgx_ui_tree(home.json)` in `main/CMakeLists.txt`. An empty dark page shows on the
-   panel.
+> Make the page home, a font timer for large digits, DejaVu Sans Condensed Bold at 31.25 % of the display's width, and
+> the appearance main_time.
 
-   ![The builder with the empty page home: pages, fonts and widgets at the left, properties at the right](../images/beginners-en-new-page.png)
+The agent fills the forms one after another: the page, then the font, then the appearance. A form it filled is outlined
+and says "The agent filled this in: look it over and press…". Press the button under the form and tell the agent "done":
 
-2. **The font.** Under "Fonts" press "Add a font", and fill the form:
+1. "Make the page". The builder writes `main/home.json`, and the line `dgx_ui_tree(home.json)` in
+   `main/CMakeLists.txt`. An empty dark page shows on the panel.
+2. "Add the font". On a display of 320 x 480 it is 100 pixels: the builder says so under the size.
+3. "Make an appearance". The builder writes `main/main_time.json` with colours and with a style `text`, which writes in
+   the font `timer`.
 
-   - the name `timer`;
-   - in "Face" type `Condensed` and choose "DejaVu Sans · Condensed Bold" in the list;
-   - for the size choose the unit "% of the width" first (the list under the number), then type 31.25. Under the number the builder says that on a
-     display of 320 x 480 it is 100 pixels. A number typed before the unit is counted anew into the percent of the same
-     size;
-   - "Letters besides" holds the digits already: they are what the program will write. Leave them.
+![The builder with the empty page home: at the left the form of a font the agent filled, on the panel a line on how to add a widget](../images/beginners-en-new-page.png)
 
-   Press "Add the font" under the form.
-
-   ![The form of a font: the name timer, the face, the size in percent of the width, the edges, the letters besides](../images/beginners-en-font.png)
-
-3. **The appearance.** At the right, under the note that the page has no appearance, type the name `main_time` and press
-   "Make an appearance". The builder writes `main/main_time.json` with colours and with a style `text`, which writes in
-   the font `timer`. The tab "Appearance" opens at the right; press "Properties" to go back to the widgets.
-
-Make the font before the appearance: the style `text` then takes the font `timer` at once.
-
-**Now the agent makes the page.** Say:
+**Now the widgets.** Say:
 
 > On the page home show the time in digits like 12:34: in the middle across, the middle of the digits at 1/3 of the
 > display's height. The lower third stays empty for now. Name the label time; the program changes its text in the function
 > timer, which a message calls.
 
-The agent puts the widgets, looks at the picture of the page and checks where the digits came. If something is not right,
-go on in plain words: "larger", "another colour". When the page suits you, save it: Ctrl+S.
+The agent puts the widgets, looks at the picture of the page and checks where the digits came. The foot of the builder
+says what it did last. If something is not right, go on in plain words: "larger", "another colour". When the page suits
+you, save it: Ctrl+S.
 
-After a text is edited the font is made anew for about two seconds. All that time the label may be missing, and "12 …"
-may show in place of the time: it is no error.
+While the font is made anew for new letters, "the font timer is being made…" stands over the panel, and the label may be
+missing.
 
 If the agent asks for a change in `CMakeLists.txt`, of the font's face for example, you make it: the agent does not edit
 that file itself.
@@ -200,7 +190,7 @@ that file itself.
 ![The page in the builder: the tree of widgets at the left, the digits 12:34 on the display, the label's properties at the right](../images/beginners-en-page.png)
 
 The panel shows the digits 12:34 in the upper third of the display, and nothing below. A click on the digits selects the
-label, and its properties show at the right: it must have `id` `time` and `take` `timer`. How this page is made is told
+label, and its properties show at the right: it must have "Name for the program" `time` and "Messages" `timer`. How this page is made is told
 [in the second part](#the-page-by-hand-step-6).
 
 `main/CMakeLists.txt` now reads:
@@ -361,7 +351,6 @@ Here is what the agent did in the first part: the builder without an agent, the 
 is shared, and the first part tells it:
 
 - the preparation: steps 1 to 4;
-- the three files the page begins with: the beginning of step 6;
 - the runs: steps 8 and 9;
 - the component board-setup and `sdkconfig.defaults`: the beginning of step 10.
 
@@ -378,39 +367,42 @@ tab "pages".
 
 ## The page by hand (step 6)
 
-First make the three files, as at [the beginning of step 6](#6-make-the-page): the page `home`, the font `timer` and the
-appearance `main_time`.
+The builder names the properties in words; the key of the file and what a property does show when the mouse is over its
+name. While a field is edited, a line about it stands under it.
 
-Then the style. Open the tab "Appearance" at the right, click `text` under "Styles", set `align` to `center` and check
-`middle` in `flags`: the text then stands in the middle of its rectangle.
+**The page.** At the left, under "Pages", leave the name `home` and press "Make the page". An empty page shows on the
+panel, with a line on how to add a widget.
 
-Now the widgets, the tab "Properties". The button "Add" puts a new widget **into the box selected**, so before each "Add"
-click in the tree "Widgets" the box that is named. The kind of the widget is chosen in the list at the left of the
-button.
+**The font.** Under "Fonts" press "Add a font":
 
-1. Select the root `box`, the kind "Box", "Add". This is the upper part of the display: check `column`, and at the
-   second number of `want` press "%" and type 66.67.
-2. Select this upper box, "Add" one more box and check `rest` in it.
-3. The upper box again, the kind "Label", "Add": `id` is `time`, `style` is `text`, `text` is `12:34`, `text_size` is 10,
-   `take` is "a new name…" and `timer`.
-4. The upper box again, "Add" a box with the flag `rest`.
-5. The root, "Add" a box with the flag `rest`. This is the lower third, empty for now.
+- the name `timer`;
+- in "Face" type `Condensed` and choose "DejaVu Sans · Condensed Bold" in the list;
+- for the size choose the unit "% of the width" and type 31.25: under the number the builder says it is 100 pixels;
+- "Letters besides" holds the digits already: they are what the program will write. Leave them.
+
+Press "Add the font" under the form.
+
+![The form of a font: the name timer, the face, the size in percent of the width, the edges, the letters besides](../images/beginners-en-font.png)
+
+**The appearance.** At the right, under "No appearance yet", type the name `main_time` and press "Make an appearance".
+With no font yet, the builder asks for one first: the style `text` then takes it at once.
+
+**The style.** In the tab "Appearance", under "Styles", click `text`, set `align` to `center` and check `middle` in
+`flags`: the text then stands in the middle of its rectangle. Then go back to the tab "Properties".
+
+**The widgets.** The kind is chosen in the list under the tree "Widgets", and the button beside it says where the new
+widget goes: "Add into: Box" when a box is selected, "Add after: …" when another widget is. So before each one, click in
+the tree the box that is named.
+
+1. Select the root, the kind "Box", "Add into". This is the upper part of the display: in "Layout" check "in a column",
+   and at the second number of "Size" press "%" and type 66.67.
+2. Select this upper box and add one more box into it, with "take the rest" checked in "Layout".
+3. The upper box again, the kind "Label", "Add into": "Name for the program" `time`, "Text style" `text`, "Text" `12:34`,
+   "Text buffer, bytes" 10, "Messages" "a new name…" and `timer`.
+4. The upper box again, add into it a box with "take the rest".
+5. The root, add into it a box with "take the rest". This is the lower third, empty for now.
 
 Save: Ctrl+S.
-
-The builder names the properties as the keys of the page's file. These are the ones needed here:
-
-| Property | What it means |
-| --- | --- |
-| `column` | the box stands the widgets in it one under another |
-| `want` | the size wanted: the width and the height, in points or in percent |
-| `rest` | the widget takes all that is left |
-| `id` | the name the program finds the widget by |
-| `style` | a style of the appearance: the font and the alignment of the text |
-| `text_size` | the size of the text's buffer in bytes; without it the text is constant |
-| `take` | the function of the program the widget gives messages to |
-
-The other keys are told in the API reference, the section [dgx_ui_load.h](api.md#dgx_ui_loadh).
 
 ### What came out
 
@@ -444,10 +436,11 @@ How it works:
 
 - The upper part takes two thirds of the height, and the label stands in its middle. The middle of two thirds is just one
   third of the display.
-- `rest` means "all that is left". Two such boxes, above the label and below it, share what is left equally and keep it in
-  the middle.
-- `text_size` is the size of the buffer in bytes. Without it the text is constant, and the program cannot change it.
-- `take` is the function of the program the widget gives messages to. We write it in the next step.
+- `rest` ("take the rest") means "all that is left". Two such boxes, above the label and below it, share what is left
+  equally and keep it in the middle.
+- `text_size` ("Text buffer") is the size of the buffer in bytes. Without it the text is constant, and the program cannot
+  change it.
+- `take` ("Messages") is the function of the program the widget gives messages to. We write it in the next step.
 
 A page the agent made may differ from this one: it may stand on other boxes, for example. What matters is that the digits
 stand in their place, and the label has `id`, `text_size` and `take`.
@@ -536,24 +529,20 @@ What should come out is told in step 10.
 
 ## The Wi-Fi sign by hand (step 11)
 
-**The widget on the page.** In the builder select the first box `rest`, the one above the label, the kind "The program's
-own", "Add". Give it:
+**The widget on the page.** In the builder select the first box of "take the rest", the one above the label, the kind
+"The program's own", "Add into". Give it:
 
-| Property | Value |
-| --- | --- |
-| `id` | `wifi` |
-| `look` | "a new name…" and `wifi_sign` |
-| `value` | "a new name…" and `wifi_shown` |
-| `at` | 4 and 4 |
-| `want` | 48 and 48 |
-| `on_event` | "a new name…" and `wifi_event` |
-| `tick_ms` | 100 |
+| Property | Key | Value |
+| --- | --- | --- |
+| Name for the program | `id` | `wifi` |
+| Look | `look` | "a new name…" and `wifi_sign` |
+| Value | `value` | "a new name…" and `wifi_shown` |
+| Place | `at` | 4 and 4 |
+| Size | `want` | 48 and 48 |
+| Events | `on_event` | "a new name…" and `wifi_event` |
+| Tick, ms | `tick_ms` | 100 |
 
 Save: Ctrl+S. In place of the sign the builder draws a frame with its name: only the program has the drawing.
-
-Here `look` is the look, the function of the program that draws the widget; `value` is the variable the look chooses the
-picture by; `at` is the place in the box; `on_event` is the function told of taps and ticks; `tick_ms` is how often it
-ticks, in milliseconds.
 
 **The pictures.** A small program in Python draws them. Make `main/art/make_art.py`:
 
@@ -982,13 +971,12 @@ What should come out is told in step 12.
 | `IDF_TARGET` is not the target | the terminal is of the previous board: open a new one or run `unset IDF_TARGET` |
 | the agent sees no pages and no tools `ui_` | `boards_mcp.py --install` was run before dgx-ui: run it again and restart the agent |
 | the builder's page does not answer | the server restarted: ask the agent for a new link, or run `--serve` again |
-| the panel with the display is cut off | the window is narrow: choose the zoom 1× in the top line of the builder |
-| a label is not seen right after an edit | the font is made anew for about two seconds; under "Fonts" it says "being made…" meanwhile |
-| the font's percent is not the one typed | the number was typed before the unit: press "Size…" beside the font and type the percent again |
+| the panel with the display is cut off | a zoom was chosen by hand: choose 1× in the button of the screen at the upper right |
+| a label is not seen right after an edit | the font is made anew for the new letters; "the font … is being made…" stands over the panel meanwhile |
 | the style `text` has no font | the appearance was made before the font: "Appearance", "Styles", `text`, "Add a font" |
 | `'wifi_sign' undeclared` or `'timer' undeclared` | no `home_names.h`, or no `HEADERS home_names.h` in `dgx_ui_tree()` |
 | `undefined reference to 'wifi_event'` | `wifi_sign.c` is not in `SRCS` |
-| `look wifi_sign: the program's own, a frame with its name` | no error: the builder cannot draw a look of the program |
+| "look wifi_sign: the program draws it; here a frame with its name" | no error: the builder cannot draw a look of the program |
 | on another board the time is small or does not fit | the font was counted for the previous display: press "Recount" under the font in the builder |
 | the digits are not in the middle, the program is large | the line of the font has `TEXTS home.json`, as older builders wrote it: replace it with `TEXTS ${timer_texts}` and add `dgx_ui_texts()` (step 6) |
 | `app partition is too small` | no `sdkconfig.defaults` of step 10. On ESP-IDF 5, also delete `sdkconfig.<board>` after making it |
