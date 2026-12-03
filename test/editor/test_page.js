@@ -1113,10 +1113,33 @@ const { chrome, devtools } = require('./chrome');
         await until(`${store}.current === 'main/tiny.json' && ${store}.tree.length === 4 && ${store}.tab === 'page' &&
                      !!document.querySelector('.dgx-ui-builder footer .last-write button')`, 'started: the page open, Undo at the foot, the tab Page');
         check(fs.readFileSync(path.join(started, 'main', 'main.c'), 'utf8').includes('tiny_add') && fs.existsSync(path.join(started, 'main', 'tiny.c')), 'its files on the disk');
+        /* the Page tab: the program's files, both the builder's; the page's source changed by the person and a function more
+           named: it is the person's, and the stub to add stands under it, with the work by hand said at the foot */
+        await until(`[...document.querySelectorAll('.dgx-ui-builder .page-tab .code-file')].map((one) => one.querySelector('code').textContent + ' ' +
+                     one.querySelector('.whose').textContent).join('|') === 'main/main.c The builder’s|main/tiny.c The builder’s|main/display.c The builder’s'`,
+                    'the program\'s files, the builder\'s, display.c among them in a project of no boards');
+        const tinyText = fs.readFileSync(path.join(started, 'main', 'tiny.c'));
+        fs.writeFileSync(path.join(started, 'main', 'tiny.c'), Buffer.concat([tinyText, Buffer.from('/* mine */\n')]));
+        await evaluate(`(${store}.select([2]), ${store}.setKey('on_event', 'air_tick'), ${store}.setTab('page'), ${store}.loadCode())`);
+        await until(`(document.querySelector('.dgx-ui-builder .page-tab')?.textContent ?? '').includes('main/tiny.c Yours') &&
+                     (document.querySelector('.dgx-ui-builder .page-tab .lacks')?.textContent ?? '').includes('void air_tick(') &&
+                     !!document.querySelector('.dgx-ui-builder footer .hand-work')`, 'the person\'s source: the stub to add, the work by hand at the foot');
+        fs.writeFileSync(path.join(started, 'main', 'tiny.c'), tinyText);
+        await evaluate(`${store}.undo()`);
+        await until(`${store}.verdicts.page.code === 0 && !${store}.dirty.length`, 'the function undone');
         await evaluate(`document.querySelector('.dgx-ui-builder footer .last-write button').click()`);
         await until(`!${store}.project.pages.length && !!document.querySelector('.dgx-ui-builder .gallery')`, 'taken back: the gallery again');
         check(!fs.existsSync(path.join(started, 'main', 'tiny.c')) && fs.readFileSync(path.join(started, 'main', 'CMakeLists.txt'), 'utf8') === 'idf_component_register(SRCS "main.c")\n',
               'the disk as before');
+        /* an empty page that names a function: Make main/home.c writes its own source of the stub, and its line */
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .gallery .new-page button')].find((one) => one.textContent.trim() === 'Make the page').click()`);
+        await until(`${store}.current === 'main/home.json'`, 'an empty page made');
+        await evaluate(`(${store}.select([]), ${store}.addChild('button'), ${store}.setKey('on_event', 'go'), ${store}.setTab('page'))`);
+        await until(`[...document.querySelectorAll('.dgx-ui-builder .page-tab button')].some((one) => one.textContent.trim() === 'Make main/home.c')`, 'Make main/home.c offered');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .page-tab button')].find((one) => one.textContent.trim() === 'Make main/home.c').click()`);
+        await until(`[...document.querySelectorAll('.dgx-ui-builder .page-tab .code-file code')].some((one) => one.textContent === 'main/home.c')`, 'its row');
+        check(fs.readFileSync(path.join(started, 'main', 'home.c'), 'utf8').includes('void go(dgx_ui_t *ui') &&
+              fs.readFileSync(path.join(started, 'main', 'CMakeLists.txt'), 'utf8').includes('dgx_ui_program(home.c)'), 'its file and its line on the disk');
         server.kill('SIGKILL');
         server = null;
         errors.splice(errorsBeforeFresh, errors.length, ...errors.slice(errorsBeforeFresh).filter((line) => !/\/agent\/updates|status of 400.*\/project\/fonts/.test(line)));

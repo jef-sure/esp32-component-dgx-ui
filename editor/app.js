@@ -1630,7 +1630,16 @@ const dgxUiBuilderMount = (() => {
                 return set.length ? set.map((one) => words.t(CODE_SAID_WORDS[one.key] ?? one.key + ' {0}', typeof one.value === 'object' ? JSON.stringify(one.value) : one.value)).join(', ')
                                   : words.t('nothing set');
             });
-            return { ...words, lookName, lookPlan, selectedName, TAB_WORDS, namesName, namesPlan, groups, codeOpen, codeSaid, GROUP_WORDS };
+            const copied = ref('');
+            const copy = async (what, text) => {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    copied.value = what;
+                } catch {
+                    copied.value = '';
+                }
+            };
+            return { ...words, lookName, lookPlan, selectedName, TAB_WORDS, namesName, namesPlan, groups, codeOpen, codeSaid, GROUP_WORDS, copied, copy };
         },
         template: `
             <aside class="pane properties">
@@ -1647,7 +1656,32 @@ const dgxUiBuilderMount = (() => {
                         <p>{{ t('Names file') }}: <code>{{ store.page.names ?? t('none, by the rule') }}</code></p>
                         <p>{{ t('Appearance') }}: <code>{{ store.page.appearance ?? t('none') }}</code></p>
                     </template>
-                    <template v-else>
+                    <template v-if="store.code && store.page.from">
+                        <div class="group-heading">{{ t('The program’s code') }}</div>
+                        <div v-if="store.code.main.path" class="code-file">
+                            <code>{{ store.code.main.path }}</code> <span class="whose">{{ store.code.main.state === 'ours' ? t('The builder’s') : store.code.main.state === 'pristine' ? t('As the project was made') : t('Yours') }}</span>
+                            <p class="note">{{ t('The main source: app_main runs the page.') }}</p>
+                            <template v-if="store.pasteText">
+                                <pre class="writes paste">{{ store.pasteText }}</pre>
+                                <p class="note"><button @click="copy('main', store.pasteText)">{{ copied === 'main' ? t('Copied') : t('Copy') }}</button>
+                                    {{ t('The #include lines go to the top, the call to the end of app_main.') }}</p>
+                            </template>
+                        </div>
+                        <div v-for="one in store.code.sources" :key="one.path" class="code-file">
+                            <code>{{ one.path }}</code> <span class="whose">{{ one.whose === 'ours' ? t('The builder’s') : t('Yours') }}</span>
+                            <p class="note">{{ one.whose === 'ours' ? t('Kept in step with the page while nobody changes it.') : t('Changed by you: the builder never writes it again.') }}</p>
+                            <template v-if="one.path === store.pageSource?.path && one.whose !== 'ours' && store.lacks.length">
+                                <pre class="writes lacks">{{ store.lacksText }}</pre>
+                                <p class="note"><button @click="copy(one.path, store.lacksText)">{{ copied === one.path ? t('Copied') : t('Copy') }}</button> {{ t('Anywhere in the file.') }}</p>
+                            </template>
+                        </div>
+                        <div v-if="!store.pageSource?.whose && store.programNames.length" class="code-file">
+                            <p class="note">{{ t('The page names what the program defines; a source of its own holds it:') }}</p>
+                            <pre class="writes">{{ store.programText }}</pre>
+                            <button @click="store.makeProgram()">{{ t('Make {0}', store.pageSource.path) }}</button>
+                        </div>
+                    </template>
+                    <template v-if="!store.page.from">
                         <label>{{ t('Names file') }}
                             <select :value="store.page.names ?? ''" @change="store.setPageFiles($event.target.value, store.page.appearance)">
                             <option value="">{{ t('none, by the rule') }}</option>
@@ -1811,6 +1845,8 @@ const dgxUiBuilderMount = (() => {
                     <span v-for="(note, i) in store.notes" :key="'n' + i" class="note" :title="note">{{ noteText(note) }}</span>
                     <span v-if="store.agentWhys.length && !store.dialog" class="agent-why" :title="store.agentWhys.join('\\n')">
                         {{ t('the agent: {0}', store.agentWhys.at(-1)) }}</span>
+                    <span v-if="store.handWork" class="hand-work">{{ t('{0} to add by hand.', store.handWork) }}
+                        <button @click="store.setTab('page')">{{ t('Show them') }}</button></span>
                     <span v-if="store.canUndoWrite" class="last-write">
                         <span>{{ t(store.lastWrite.said.text, ...store.lastWrite.said.values) }}</span>
                         <button @click="store.undoWrite()" :title="t('Takes back what this wrote to the disk')">{{ t('Undo') }}</button></span>

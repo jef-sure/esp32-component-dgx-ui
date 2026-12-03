@@ -46,6 +46,14 @@ function dgxUiLineColumn(text, offset) {
     return { line: before.length, column: before[before.length - 1].length + 1 };
 }
 
+// what the program defines for a name a page uses, empty, to fill in: a function told of the widget's events, one given
+// its messages, a value's variable
+function dgxUiStub(table, name) {
+    if (table === 'on_event') return `void ${name}(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)\n{\n}\n`;
+    if (table === 'take') return `bool ${name}(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)\n{\n    return false;\n}\n`;
+    return `int32_t ${name};\n`;
+}
+
 const dgxUiBuilderStore = (() => {
     const description = window.DgxUiDescription;
     const { read, write, widgets, widgetAt, indexOf, pathOf, samePath, valueOf, shown, builderOf, unitOfByte, illFormedAt } = description;
@@ -829,6 +837,37 @@ const dgxUiBuilderStore = (() => {
             gallery() {
                 return !!this.project && (this.choosing || !this.project.pages.length) && !this.example;
             },
+            // the names the open page uses that the program must define, by the rule: every function told of events but the
+            // library's actions, every function given messages, every value
+            programNames() {
+                this.version;
+                const tables = this.tables ?? {}, names = [];
+                for (const table of ['on_event', 'take', 'value'])
+                    for (const name of Array.isArray(tables[table]) ? tables[table] : [])
+                        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !(table === 'on_event' && ['back', 'page', 'command'].includes(name))) names.push({ table, name });
+                return names;
+            },
+            // the source of the open page's own part, <folder>/<page>.c, and whose it is: {path, whose: 'ours' | 'yours' | null}
+            pageSource() {
+                const folder = this.page?.from?.split('/CMakeLists.txt:')[0];
+                if (!folder || !this.current) return null;
+                const path = `${folder}/${this.current.split('/').pop().replace(/\.json$/, '')}.c`;
+                return { path, folder, whose: this.code?.sources.find((one) => one.path === path)?.whose ?? null };
+            },
+            // what the person adds by hand: the stubs the page's source lacks, and the main source's lines to paste
+            handWork() {
+                return (this.pageSource?.whose !== 'ours' ? this.lacks.length : 0) + (this.pasteText ? 1 : 0);
+            },
+            // the text of a page's own source as Make main/<page>.c writes it: its made header, and a stub of each name
+            programText() {
+                const page = this.current?.split('/').pop().replace(/\.json$/, '') ?? '';
+                return `#include "${page}.h" /* made from ${page}.json: declares what the page names of the program's */\n\n` +
+                    this.programNames.map((one) => dgxUiStub(one.table, one.name)).join('\n');
+            },
+            // the stubs the page's source lacks, as the person adds them
+            lacksText() {
+                return this.programNames.filter((one) => this.lacks.includes(one.name)).map((one) => dgxUiStub(one.table, one.name)).join('\n');
+            },
             // whether the example looked at can be started: a host that starts one, and a screen it was made for
             canStart() {
                 const least = this.example?.least;
@@ -1209,6 +1248,36 @@ const dgxUiBuilderStore = (() => {
                     this.code = null;
                 }
                 if (this.code?.main?.state === 'ours') this.pasteText = null; // the main source runs a page the builder wrote
+                await this.checkLacks();
+            },
+
+            // the names of the open page that no .c of its folder holds, as the server searches them
+            async checkLacks() {
+                const host = this.raw.host, source = this.pageSource, names = this.programNames.map((one) => one.name);
+                if (typeof host?.codeLacks !== 'function' || !source || !names.length) return void (this.lacks = []);
+                try {
+                    this.lacks = await host.codeLacks(source.folder, names);
+                } catch {
+                    this.lacks = [];
+                }
+            },
+
+            // the program's part of a page that came from no example: <folder>/<page>.c of the stubs of its names, its line
+            async makeProgram() {
+                const host = this.raw.host, source = this.pageSource;
+                if (typeof host?.addProgram !== 'function' || !source) return false;
+                const page = this.current.split('/').pop().replace(/\.json$/, '');
+                let made;
+                try {
+                    made = await host.addProgram({ folder: source.folder, page, text: this.programText });
+                } catch (error) {
+                    this.say('{0}: not made: {1}', [source.path, String(error?.message ?? error)], true);
+                    return false;
+                }
+                this.say('{0} made, and {1}', [made.path, made.call]);
+                this.wrote(made);
+                await this.loadCode();
+                return true;
             },
 
             // an example on the panel before anything is written: its appearance and page given to the preview, no file of the
@@ -2031,6 +2100,8 @@ const dgxUiBuilderStore = (() => {
                 const screen = this.screenFor();
                 this.screen = { width: screen.width, height: screen.height, depth: screen.depth, unit: screen.unit };
                 this.giveScreen();
+                this.lacks = [];
+                this.checkLacks();
                 return true;
             },
 

@@ -61,6 +61,13 @@
 .dgx-ui-builder .gallery button.card-name { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .dgx-ui-builder .gallery .card .note { margin: 0; }
 .dgx-ui-builder .gallery .card .needs { color: var(--text); }
+/* the program's files in the Page tab: whose each is, what to add by hand */
+.dgx-ui-builder .page-tab .group-heading { margin: 12px 0 4px; padding-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); }
+.dgx-ui-builder .code-file { margin: 6px 0; }
+.dgx-ui-builder .code-file .whose { font-size: 12px; color: var(--muted); }
+.dgx-ui-builder .code-file .note { margin: 2px 0; }
+.dgx-ui-builder footer > .hand-work { display: flex; gap: 6px; align-items: center; }
+.dgx-ui-builder footer > .hand-work > button { padding: 0 8px; font-size: 12px; }
 /* the sheet of an example looked at, in place of the properties */
 .dgx-ui-builder .sheet p { margin: 4px 0; }
 .dgx-ui-builder .sheet .group-heading { margin: 12px 0 4px; padding-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); }
