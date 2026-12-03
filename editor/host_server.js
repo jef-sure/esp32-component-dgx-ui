@@ -87,6 +87,12 @@ async function dgxUiServerHost(token, prefix = '') {
             if (!response.ok) throw await refused(response);
             return response.json();
         },
+        // a names file for a page, {folder, page, name, text}: its file, NAMES in the page's call; {path, from, call}
+        async addNames(asked) {
+            const response = await call('/project/names', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
         // a write of a form taken back by the id its answer gave: the paths restored, or refused in its words (a file
         // changed since, a write the server no longer holds)
         async undo(id) {

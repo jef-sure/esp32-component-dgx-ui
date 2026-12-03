@@ -1344,7 +1344,16 @@ const dgxUiBuilderMount = (() => {
                 const item = store.tree.find((one) => one.key === store.selection.join('.'));
                 return item ? words.widgetName(item) + (item.text ? ` “${item.text.split('\\n')[0]}”` : '') : '';
             });
-            return { ...words, lookName, lookPlan, selectedName, TAB_WORDS };
+            // a names file begun: names.txt where the folder has none, else one of the page's name
+            const namesName = ref('names');
+            watch(() => store.current, () => {
+                const folder = store.page?.from?.split('/CMakeLists.txt:')[0];
+                const page = store.page?.path.split('/').pop().replace(/\.json$/, '');
+                namesName.value = folder && !store.files[`${folder}/names.txt`] && !store.project.namesFiles.some((one) => one.path === `${folder}/names.txt`)
+                    ? 'names' : `${page}_names`;
+            }, { immediate: true });
+            const namesPlan = computed(() => store.newNamesPlan(namesName.value.trim()));
+            return { ...words, lookName, lookPlan, selectedName, TAB_WORDS, namesName, namesPlan };
         },
         template: `
             <aside class="pane properties">
@@ -1395,7 +1404,18 @@ const dgxUiBuilderMount = (() => {
                         <p class="as-text"><button @click="store.showText('names')">{{ t('Edit as text') }}</button></p>
                         <names-pane></names-pane>
                     </template>
-                    <div v-else class="files names-none"><p class="note">{{ t(LONG_TEXTS.namesNone) }}</p></div>
+                    <div v-else class="files names-none">
+                        <p class="note">{{ t(LONG_TEXTS.namesNone) }}</p>
+                        <template v-if="store.canAddNames">
+                            <label>{{ t('Name') }} <input type="text" v-model="namesName" spellcheck="false"></label>
+                            <p v-if="namesPlan.wrong" class="wrong">{{ t(namesPlan.wrong[0], ...namesPlan.wrong.slice(1)) }}</p>
+                            <template v-else>
+                                <p class="note">{{ t('This writes:') }}</p>
+                                <pre class="writes">{{ namesPlan.path }}{{ namesPlan.lines.map((line) => '\\n  ' + line).join('') }}\n{{ namesPlan.lists }}\n  {{ namesPlan.call }}</pre>
+                            </template>
+                            <button @click="store.addNames(namesName.trim())" :disabled="!!namesPlan.wrong">{{ t('Begin a names file') }}</button>
+                        </template>
+                    </div>
                 </template>
                 <div v-else-if="store.selected" class="widget-tab">
                     <div class="heading">{{ selectedName }}</div>

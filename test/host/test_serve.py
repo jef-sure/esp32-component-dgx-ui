@@ -483,6 +483,8 @@ try:
     x_list.write_bytes(lists_before)
     (project / "components" / "x" / "kept.json").unlink()
     check(undo("nothing")[0] == 400 and undo(None)[0] == 400, "an undo of no such write: refused")
+    status, body, _ = ask("POST", "/project/names", "{}")
+    check(status == 400 and b"folder" in body, f"a names file asked of nothing: refused by the route, not unknown: {status} {body}")
     status, body, _ = ask("POST", "/project/undo", "not json")
     check(status == 400, f"an undo asked by no JSON: {status}")
     journal = server_module().Journal()

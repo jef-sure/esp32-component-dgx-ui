@@ -499,6 +499,30 @@ const dgxUiBuilderStore = (() => {
         return { path, from: `${lists}:${line}`, page_from: `${lists}:${line + 1}`, call: rows[line].trim() };
     }
 
+    // a names file begun by the files of a host that writes in place, as tools/dgx_ui_serve.py new_names() writes it
+    async function addNamesByFiles(host, { folder, page, name, text }) {
+        const lists = `${folder}/CMakeLists.txt`, path = `${folder}/${name}.txt`;
+        const listed = textOf(await host.read(lists));
+        if (listed === null || !REGISTER.test(cmakeWithoutComments(listed))) throw new Error(`${lists}: not a component's, no idf_component_register()`);
+        if ((await host.read(path)) !== null) throw new Error(`${path}: a file there already`);
+        const clean = cmakeWithoutComments(listed), tree = /(?<![A-Za-z0-9_])dgx_ui_tree[ \t]*\(/gi, found = [];
+        for (let match; (match = tree.exec(clean));) {
+            const close = clean.indexOf(')', match.index), words = close < 0 ? null : cmakeWords(clean.slice(match.index + match[0].length, close));
+            if (words?.[0] === page) found.push({ match, close, words });
+        }
+        if (found.length !== 1) throw new Error(`${lists}: ${found.length} calls dgx_ui_tree(${page} ...): the page's line is changed by hand`);
+        const { match, close, words } = found[0];
+        if (clean.slice(match.index, close).includes('\n')) throw new Error(`${lists}: the call dgx_ui_tree(${page} ...) is not of one line: changed by hand`);
+        if (words.includes('NAMES')) throw new Error(`${lists}: the page has a names file already`);
+        const keyword = /(?<=\s)APPEARANCE(?=\s)/.exec(clean.slice(match.index, close));
+        const at = keyword ? match.index + keyword.index : close;
+        const changed = listed.slice(0, at) + (keyword ? `NAMES ${name}.txt ` : ` NAMES ${name}.txt`) + listed.slice(at);
+        const line = clean.slice(0, match.index).split('\n').length;
+        await host.write(path, text);
+        await host.write(lists, changed);
+        return { path, from: `${lists}:${line}`, call: changed.split('\n')[line - 1].trim() };
+    }
+
     // ---- the project ----
 
     async function walk(host, directory, found, budget) {
@@ -733,6 +757,11 @@ const dgxUiBuilderStore = (() => {
             canAddAppearance() {
                 const page = this.page;
                 return !!page?.from && !page.appearance && !!this.canAddPage && this.project.components.some((one) => page.from.startsWith(`${one}/CMakeLists.txt:`));
+            },
+            // whether the page open may be given a names file: made by a call, of a component, with none
+            canAddNames() {
+                const page = this.page;
+                return !!page?.from && !page.names && !!this.canAddPage && this.project.components.some((one) => page.from.startsWith(`${one}/CMakeLists.txt:`));
             },
             // whether New page can make a page: a host that writes in place, or the server's, and a component to put it in
             canAddPage: (state) => !!state.project?.components.length && !!state.raw.host && (!!state.raw.host.addPage || !!state.raw.host.inPlace),
@@ -1259,6 +1288,47 @@ const dgxUiBuilderStore = (() => {
             },
 
             // what Make an appearance would write, of the page open: {path, word, lists, call, wrong}
+            // what Begin a names file would write for the page open: {path, word, lists, call, lines, text, wrong}; the lines
+            // of every name the page uses now, by the rule, so that the page is taken the moment it has the file
+            newNamesPlan(name) {
+                this.version;
+                const page = this.page, folder = page?.from?.split('/CMakeLists.txt:')[0] ?? '';
+                const path = `${folder}/${name}.txt`, lists = `${folder}/CMakeLists.txt`;
+                const word = page?.path.startsWith(folder + '/') ? page.path.slice(folder.length + 1) : null;
+                const used = this.raw.preview && this.raw.doc ? this.raw.preview.namesMissing('') : [];
+                const lines = used.map((entry) => this.missingLine(entry)).filter(Boolean);
+                let wrong = null;
+                if (!this.canAddNames || !word) wrong = ['the page has a call of its own component, and no names file'];
+                else if (!PAGE_NAME.test(name) || /^dgx_/i.test(name)) wrong = ['a name of C of at most 23 characters, not of dgx_'];
+                else if (this.files[path] || this.project.namesFiles.some((one) => one.path === path)) wrong = ['{0}: a file there already', path];
+                const call = page ? pageCall(word?.replace(/\.json$/, '') ?? '', `${name}.txt`, page.appearance?.startsWith(folder + '/') ? page.appearance.slice(folder.length + 1) : null) : '';
+                return { path, word, lists, call, lines: lines.map((one) => one.join(' ')), text: namesFile.addLines('', lines), wrong };
+            },
+
+            // a names file begun for the page open, of the names it uses now; NAMES put into its call
+            async addNames(name) {
+                const plan = this.newNamesPlan(name), host = this.raw.host;
+                if (plan.wrong) {
+                    this.say(plan.wrong[0], plan.wrong.slice(1), true);
+                    return false;
+                }
+                const folder = plan.lists.slice(0, -'/CMakeLists.txt'.length), asked = { folder, page: plan.word, name, text: plan.text };
+                let made;
+                try {
+                    made = host.addNames ? await host.addNames(asked) : await addNamesByFiles(host, asked);
+                } catch (error) {
+                    this.say('{0}: not made: {1}', [plan.path, String(error?.message ?? error)], true);
+                    return false;
+                }
+                this.page.names = plan.path;
+                this.files[plan.path] = fileState(new TextEncoder().encode(plan.text), null);
+                this.choose(this.current);
+                this.setTab('names');
+                this.say('{0} begun, and {1}', [plan.path, made.call]);
+                this.wrote(made);
+                return true;
+            },
+
             newAppearancePlan(name) {
                 const page = this.page, folder = page?.from?.split('/CMakeLists.txt:')[0] ?? '';
                 const path = `${folder}/${name}.json`, lists = `${folder}/CMakeLists.txt`;

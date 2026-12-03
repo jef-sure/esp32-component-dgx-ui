@@ -160,6 +160,7 @@
 .dgx-ui-builder footer > * { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dgx-ui-builder footer > .said-last { flex: 1; }
 .dgx-ui-builder .pages .node .dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.dgx-ui-builder .writes { margin: 4px 0 8px; padding: 6px 8px; border-radius: 4px; background: var(--soft); font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; }
 .dgx-ui-builder footer > .last-write { display: flex; gap: 6px; align-items: center; flex: 0 1 auto; }
 .dgx-ui-builder footer > .last-write > span { overflow: hidden; text-overflow: ellipsis; }
 .dgx-ui-builder footer > .last-write > button { flex: none; padding: 0 8px; font-size: 12px; }

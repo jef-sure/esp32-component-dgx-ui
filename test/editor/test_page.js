@@ -626,6 +626,18 @@ const { chrome, devtools } = require('./chrome');
                     'Appearance: the form to make one, a font asked first');
         await tab('Names');
         await until(`(document.querySelector('.dgx-ui-builder .names-none')?.textContent ?? '').includes('no names file')`, 'Names: what a names file is for');
+        /* a names file begun from its tab, the lines shown before; taken back at the foot */
+        await until(`(document.querySelector('.dgx-ui-builder .names-none .writes')?.textContent ?? '').includes('dgx_ui_tree(menu.json NAMES names.txt)')`,
+                    'what Begin a names file writes, shown before');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .names-none button')].find((one) => one.textContent.trim() === 'Begin a names file').click()`);
+        await until(`${store}.page.names === 'main/names.txt' && !!document.querySelector('.dgx-ui-builder .names') && ${store}.verdicts.page.code === 0`,
+                    'the names file begun: the Names tab holds it, the page taken');
+        check(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8').includes('dgx_ui_tree(menu.json NAMES names.txt)') &&
+              fs.existsSync(path.join(empty, 'main', 'names.txt')), 'its file and its call on the disk');
+        await evaluate(`document.querySelector('.dgx-ui-builder footer .last-write button').click()`);
+        await until(`!${store}.page?.names && !!document.querySelector('.dgx-ui-builder .names-none')`, 'taken back: no names file again');
+        check(!fs.existsSync(path.join(empty, 'main', 'names.txt')) &&
+              fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8') === 'idf_component_register(SRCS "main.c")\ndgx_ui_tree(menu.json)\n', 'the disk as before');
         await evaluate(`${store}.choose('main/menu.json')`);
         await until(`${store}.tab === 'names'`, 'a tab chosen holds over the page chosen again');
         await tab('Widget');

@@ -7,6 +7,10 @@ DGX_UI_LANGUAGES.ru = {
         'read at run time': 'читается программой при работе',
         'not saved': 'не сохранена',
         Widget: 'Виджет',
+        'This writes:': 'Будет записано:',
+        'Begin a names file': 'Начать файл имён',
+        '{0} begun, and {1}': '{0} начат, вызов теперь {1}',
+        'the page has a call of its own component, and no names file': 'у страницы должен быть свой вызов в компоненте и не быть файла имён',
         'Edit as text': 'Править текстом',
         'Select a widget on the panel or in the tree.': 'Выберите виджет на панели или в дереве.',
         'This page has no appearance, and its call in the CMakeLists is not one the builder can add it to: the line dgx_ui_appearance() and APPEARANCE in the page\'s call are written by hand.':

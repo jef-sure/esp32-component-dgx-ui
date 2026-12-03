@@ -240,14 +240,43 @@ try:
     check(made and crlf.read_bytes() == b"idf_component_register()\r\ndgx_ui_appearance(day.json)\r\ndgx_ui_tree(menu.json APPEARANCE day.json)  # the menu\r\n",
           f"a CRLF file, a comment after the call: {crlf.read_bytes()} {said}")
 
-    # each write of the forms under the journal, taken back: an appearance, a font, a size
+    # a names file for a page: its file, NAMES in the call, before APPEARANCE where it has one; refused for a call inside
+    # if(), one that names a names file already, a file there, nothing written
+    (project / "components" / "nm").mkdir(parents=True)
+    nm = project / "components" / "nm" / "CMakeLists.txt"
+    nm.write_text("idf_component_register()\ndgx_ui_tree(a.json)\ndgx_ui_appearance(day.json)\ndgx_ui_tree(b.json APPEARANCE day.json)  # b\n")
+    made, said = serve.new_names(root, {"folder": "components/nm", "page": "a.json", "name": "a_names", "text": "value volume &volume\n"})
+    check(made and (project / "components" / "nm" / "a_names.txt").read_text() == "value volume &volume\n" and
+          nm.read_text().splitlines()[1] == "dgx_ui_tree(a.json NAMES a_names.txt)" and made["call"] == "dgx_ui_tree(a.json NAMES a_names.txt)" and
+          made["from"] == "components/nm/CMakeLists.txt:2", f"a names file begun: {made} {said} {nm.read_text()}")
+    made, said = serve.new_names(root, {"folder": "components/nm", "page": "b.json", "name": "b_names", "text": ""})
+    check(made and nm.read_text().splitlines()[3] == "dgx_ui_tree(b.json NAMES b_names.txt APPEARANCE day.json)  # b",
+          f"with an appearance: NAMES before APPEARANCE: {said} {nm.read_text()}")
+    nm_written = nm.read_text()
+    nm.write_text(nm_written + "if(CONFIG_X)\n  dgx_ui_tree(c.json)\nendif()\n")
+    nm_written = nm.read_text()
+    for asked, words in (({"page": "a.json", "name": "again"}, "has a names file already"), ({"page": "c.json", "name": "c_names"}, "inside if()"),
+                         ({"page": "none.json", "name": "x"}, "0 calls"), ({"page": "b.json", "name": "a_names"}, "has a names file already"),
+                         ({"page": "c.json", "name": "a_names"}, "inside if()"), ({"page": "a.json", "name": "../x"}, "name of C")):
+        made, said = serve.new_names(root, {"folder": "components/nm", "text": "", **asked})
+        check(made is None and words in said, f"a names file refused with \"{words}\": {said}")
+    nm.write_text(nm_written.replace("dgx_ui_tree(a.json NAMES a_names.txt)", "dgx_ui_tree(a.json)"))
+    made, said = serve.new_names(root, {"folder": "components/nm", "page": "a.json", "name": "a_names", "text": ""})
+    check(made is None and "a file there already" in said, f"a names file there already: refused: {said}")
+    check(not (project / "components" / "nm" / "c_names.txt").exists() and not (project / "components" / "nm" / "again.txt").exists(),
+          "nothing written of a names file refused")
+    (project / "components" / "nm" / "a_names.txt").unlink()
+
+    # each write of the forms under the journal, taken back: an appearance, a font, a size, a names file
     crlf.write_bytes(b"idf_component_register()\r\ndgx_ui_tree(menu.json)  # the menu\r\n")
     (project / "components" / "crlf" / "day.json").unlink()
     journal, crlf_before = serve.Journal(), crlf.read_bytes()
     for route, asked in (("/project/appearance", {"folder": "components/crlf", "page": "menu.json", "name": "night", "text": look}),
-                         ("/project/font", dict(need, name="later")), ("/project/font-size", dict(size, name="body"))):
+                         ("/project/font", dict(need, name="later")), ("/project/font-size", dict(size, name="body")),
+                         ("/project/names", {"folder": "components/nm", "page": "a.json", "name": "a_names", "text": "value v &v\n"})):
         befores = {rel: (project / rel).read_bytes() if (project / rel).exists() else None for rel in serve.written_by(route, asked)}
-        act = {"/project/appearance": serve.new_appearance, "/project/font": serve.new_font, "/project/font-size": serve.set_font_size}[route]
+        act = {"/project/appearance": serve.new_appearance, "/project/font": serve.new_font, "/project/font-size": serve.set_font_size,
+               "/project/names": serve.new_names}[route]
         made, said = serve.journaled(journal, root, list(befores), lambda: act(root, asked))
         changed = [rel for rel, data in befores.items() if ((project / rel).read_bytes() if (project / rel).exists() else None) != data]
         restored = journal.undo(root, made["undo"]) if made else None

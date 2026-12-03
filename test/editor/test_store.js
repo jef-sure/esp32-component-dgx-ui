@@ -899,6 +899,24 @@ const boxOf = (store, widgetPath) => {
               'a names file that lacks the look checkbox: the switch\'s own look, not refused for it: ' + named.store.files['main/one.json'].text + JSON.stringify(named.store.verdicts.page));
     }
 
+    /* ---- a names file begun from the Names tab, by the files of a host that writes in place: the names the page uses by
+       the rule, NAMES in its call before APPEARANCE, the page taken on it ---- */
+    {
+        const page = '{"dgx-ui": 1, "name": "home", "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "slider", "value": "volume"}]}}\n';
+        const files = { 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(home.json)\n'), 'main/home.json': bytes(page) };
+        const { store } = await storeOf(files, 'project', true);
+        paint(store);
+        const plan = store.newNamesPlan('home_names');
+        check(store.canAddNames && !plan.wrong && plan.lines.includes('value volume &volume') && plan.call === 'dgx_ui_tree(home.json NAMES home_names.txt)',
+              'the plan: the names the page uses, its call: ' + JSON.stringify(plan));
+        check(await store.addNames('home_names'), 'begun');
+        check(store.page.names === 'main/home_names.txt' && /value\s+volume\s+&volume/.test(store.files['main/home_names.txt'].text) &&
+              store.verdicts.page.code === 0 && store.tab === 'names', 'the page on its names file, taken: ' + JSON.stringify([store.page.names, store.files['main/home_names.txt']?.text, store.tab, store.said]));
+        check(new TextDecoder().decode(files['main/CMakeLists.txt']) === 'idf_component_register()\ndgx_ui_tree(home.json NAMES home_names.txt)\n' &&
+              /value\s+volume\s+&volume/.test(new TextDecoder().decode(files['main/home_names.txt'])), 'its file and its call on the disk: ' + JSON.stringify([new TextDecoder().decode(files['main/CMakeLists.txt']), Object.keys(files)]));
+        check(!store.canAddNames && store.newNamesPlan('more').wrong !== null, 'a page with a names file: none begun');
+    }
+
     /* ---- the stand-ins of a page of 300 labels and a picture: one, laid once for a version, read again at no cost ---- */
     {
         const labels = Array.from({ length: 300 }, (_, k) => `{"kind": "label", "text": "${k}"}`).join(', ');

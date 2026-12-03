@@ -677,8 +677,8 @@ def written_by(path, asked):
         return []
     rels = [f"{folder}/CMakeLists.txt"]
     name = asked.get("name")
-    if path in ("/project/page", "/project/appearance") and isinstance(name, str) and PAGE_NAME.fullmatch(name):
-        rels.append(f"{folder}/{name}.json")
+    if path in ("/project/page", "/project/appearance", "/project/names") and isinstance(name, str) and PAGE_NAME.fullmatch(name):
+        rels.append(f"{folder}/{name}.txt" if path == "/project/names" else f"{folder}/{name}.json")
     return rels
 
 
@@ -1202,6 +1202,31 @@ def new_font(root, asked):
     return {"from": f"{lists}:{line}", "call": call, "files": files}, None
 
 
+BLOCK_OPEN = re.compile(r"(?<![A-Za-z0-9_])(if|foreach|while|function|macro|block)[ \t]*\(", re.IGNORECASE)
+BLOCK_CLOSE = re.compile(r"(?<![A-Za-z0-9_])(endif|endforeach|endwhile|endfunction|endmacro|endblock)[ \t]*\(", re.IGNORECASE)
+
+
+def page_call_of(lists, listed, page):
+    """The one call dgx_ui_tree() of a page, by the word of its call, that the builder may add a word to: of one line of
+    words, outside every if(), foreach() and the like. ((clean text, its match, the index of its ")", its words), None), or
+    (None, what is wrong)."""
+    clean = without_comments(listed)
+    calls = []
+    for match in TREE_CALL.finditer(clean):
+        words = call_words(clean, match.end())
+        if words and words[0] == page:
+            calls.append((match, call_end(clean, match.end()), words))
+    if len(calls) != 1:
+        return None, f"{lists}: {len(calls)} calls dgx_ui_tree({page} ...): the page's line is changed by hand"
+    match, end, words = calls[0]
+    if end < 0 or "\n" in clean[match.start():end] or "$" in clean[match.start():end]:
+        return None, f"{lists}: the call dgx_ui_tree({page} ...) is not of one line of words: changed by hand"
+    before = clean[:match.start()]
+    if len(BLOCK_OPEN.findall(before)) != len(BLOCK_CLOSE.findall(before)):
+        return None, f"{lists}: the call dgx_ui_tree({page} ...) stands inside if(), foreach() or the like: changed by hand"
+    return (clean, match, end, words), None
+
+
 def new_appearance(root, asked):
     """An appearance for a page made by its call, as the builder's Make an appearance asks it: {"folder", "page", "name",
     "text"}, the page by the word of its call. <folder>/<name>.json written; dgx_ui_appearance(<name>.json) put before the
@@ -1225,17 +1250,10 @@ def new_appearance(root, asked):
         return None, "an appearance's text is JSON"
     if not isinstance(doc, dict) or "dgx-ui" not in doc or not isinstance(doc.get("colors"), dict) or "tree" in doc:
         return None, 'an appearance holds "dgx-ui" and "colors"'
-    clean = without_comments(listed)
-    calls = []
-    for match in TREE_CALL.finditer(clean):
-        words = call_words(clean, match.end())
-        if words and words[0] == page:
-            calls.append((match, call_end(clean, match.end()), words))
-    if len(calls) != 1:
-        return None, f"{lists}: {len(calls)} calls dgx_ui_tree({page} ...): the page's line is changed by hand"
-    match, end, words = calls[0]
-    if end < 0 or "\n" in clean[match.start():end] or "$" in clean[match.start():end]:
-        return None, f"{lists}: the call dgx_ui_tree({page} ...) is not of one line of words: changed by hand"
+    found, problem = page_call_of(lists, listed, page)
+    if problem:
+        return None, problem
+    clean, match, end, words = found
     if "APPEARANCE" in words:
         return None, f"{lists}: the page has an appearance already"
     rel = f"{folder}/{name}.json"
@@ -1254,6 +1272,47 @@ def new_appearance(root, asked):
         raise
     call = after.splitlines()[line].strip()
     return {"path": rel, "from": f"{lists}:{line}", "page_from": f"{lists}:{line + 1}", "call": call}, None
+
+
+def new_names(root, asked):
+    """A names file for a page made by its call, as the builder's Names tab asks it: {"folder", "page", "name", "text"}, the
+    page by the word of its call. <folder>/<name>.txt written, and NAMES <name>.txt put into the page's call, before its
+    APPEARANCE where it has one: one call of that page, on one line, naming no names file. ({"path", "from", "call"}, None),
+    or (None, what is wrong)."""
+    if not isinstance(asked, dict):
+        return None, "not an object"
+    folder, page, name, text = asked.get("folder"), asked.get("page"), asked.get("name"), asked.get("text")
+    lists, listed, problem = component_lists(root, folder)
+    if problem:
+        return None, problem
+    if not isinstance(name, str) or not PAGE_NAME.fullmatch(name) or name.lower().startswith("dgx_"):
+        return None, "a names file's name is a name of C of at most 23 characters, not of dgx_"
+    if not isinstance(page, str) or not CALL_WORD.fullmatch(page):
+        return None, "the page by the word of its call"
+    if not isinstance(text, str) or len(text.encode()) > LONGEST_BODY:
+        return None, "a names file's text"
+    found, problem = page_call_of(lists, listed, page)
+    if problem:
+        return None, problem
+    clean, match, end, words = found
+    if "NAMES" in words:
+        return None, f"{lists}: the page has a names file already"
+    rel = f"{folder}/{name}.txt"
+    problem = problem_of(root, rel, writing=True, adding=True)
+    if problem:
+        return None, problem
+    word = f"{name}.txt"
+    keyword = re.compile(r"(?<=\s)APPEARANCE(?=\s)").search(clean, match.end(), end)
+    at = keyword.start() if keyword else end
+    after = listed[:at] + (f"NAMES {word} " if keyword else f" NAMES {word}") + listed[at:]
+    write_file(root, rel, text.encode())
+    try:
+        write_file(root, lists, after.encode())
+    except OSError:
+        os.remove(os.path.join(root, rel))
+        raise
+    line = clean.count("\n", 0, match.start()) + 1
+    return {"path": rel, "from": f"{lists}:{line}", "call": after.splitlines()[line - 1].strip()}, None
 
 
 # the types of what editor/ holds, a fixed table: a guess of the system's (mimetypes reads the registry of Windows and
@@ -1405,7 +1464,7 @@ class Calls:
         if not self.from_own_page(request):
             return self.answer(request, 403, {"error": "a write from another page"})
         if path not in ("/project/file", "/project/binary", "/project/image", "/project/page", "/project/fonts", "/project/font",
-                        "/project/font-size", "/project/appearance", "/project/undo"):
+                        "/project/font-size", "/project/appearance", "/project/names", "/project/undo"):
             return self.answer(request, 404)
         length = request.headers.get("Content-Length", "")
         if not length.isdigit():
@@ -1427,13 +1486,13 @@ class Calls:
             if problem:
                 return self.answer(request, 400, {"error": problem})
             return self.answer(request, 200, {"dgxi": base64.b64encode(made).decode(), "length": len(made)})
-        if path in ("/project/page", "/project/fonts", "/project/font", "/project/font-size", "/project/appearance"):
+        if path in ("/project/page", "/project/fonts", "/project/font", "/project/font-size", "/project/appearance", "/project/names"):
             try:
                 asked = json.loads(data)
             except ValueError:
                 return self.answer(request, 400, {"error": "not JSON"})
             act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/font-size": set_font_size,
-                   "/project/appearance": new_appearance}[path]
+                   "/project/appearance": new_appearance, "/project/names": new_names}[path]
             rels = written_by(path, asked)
             try:
                 if rels is None:
