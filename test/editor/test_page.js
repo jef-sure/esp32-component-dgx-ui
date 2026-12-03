@@ -182,6 +182,23 @@ const { chrome, devtools } = require('./chrome');
         const expected = [label.left + box.x * zoom, label.top + box.y * zoom, box.w * zoom, box.h * zoom];
         check(outline.every((value, k) => Math.abs(value - expected[k]) < 1.5), `the outline on the button's box: ${outline}, ${expected}`);
         check(await evaluate(`document.querySelector('.dgx-ui-builder .widgets .node.here').textContent.startsWith('Button')`), 'the tree marks it');
+        /* Try: the panel where it was, its keys in the row that is always there; a press of the button said in words */
+        const stageTop = () => evaluate(`document.querySelector('.dgx-ui-builder .stage').getBoundingClientRect().top`);
+        const topInSelect = await stageTop();
+        const namesBefore = await evaluate(`${store}.files['main/names.txt'].text`);
+        await evaluate(`(${store}.addNamesLine(['on_event', 'go', 'go']), ${store}.setKey('on_event', 'go'))`);
+        await until(`${store}.verdicts.page.code === 0`, 'the button told of by a function of the names file');
+        await evaluate(`document.querySelectorAll('.dgx-ui-builder .toolbar input[type=radio]')[1].click()`);
+        await until(`${store}.trying && document.querySelectorAll('.dgx-ui-builder .keys-row .keys button').length === 6`, 'Try: its six keys');
+        check(await stageTop() === topInSelect, `the panel where it was in Select: ${await stageTop()}, ${topInSelect}`);
+        await click(label.left + (label.box.x + label.box.w / 2) * label.zoom, label.top + (label.box.y + label.box.h / 2) * label.zoom);
+        await until(`(document.querySelector('.dgx-ui-builder .events .event:last-child')?.textContent ?? '') === 'Button “Go”: activated'`,
+                    'the press said in words: ' + await evaluate(`${store}.events.join('|')`));
+        await evaluate(`document.querySelectorAll('.dgx-ui-builder .toolbar input[type=radio]')[0].click()`);
+        await until(`!${store}.trying && (document.querySelector('.dgx-ui-builder .keys-row')?.textContent ?? '').includes('A click on the panel selects')`,
+                    'Select: what a click does, in the same row');
+        await evaluate(`(${store}.undo(), ${store}.setText('names', ${store}.files['main/names.txt'].saved ?? ''))`);
+        check(await evaluate(`${store}.files['main/names.txt'].text`) === namesBefore && await evaluate(`${store}.verdicts.page.code === 0`), 'the names file and page as before');
         await evaluate(`${store}.select([0])`);
 
         /* its text typed in the properties */

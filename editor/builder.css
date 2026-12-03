@@ -142,7 +142,11 @@
 .dgx-ui-builder .outline {
     position: absolute; pointer-events: none; outline: 2px solid var(--accent); outline-offset: -1px; box-shadow: 0 0 0 1px var(--back);
 }
-.dgx-ui-builder .events pre { margin: 0; font-size: 12px; white-space: pre-wrap; }
+.dgx-ui-builder .events .event { font-size: 12px; }
+/* the keys of Try, or what a click does in Select: a row always there, so that the panel never moves */
+.dgx-ui-builder .keys-row { display: flex; align-items: center; height: 28px; margin: -4px 0 6px; overflow: hidden; }
+.dgx-ui-builder .keys-row .keys { flex-wrap: nowrap; }
+.dgx-ui-builder .keys-row .note { color: var(--muted); }
 
 .dgx-ui-builder .texts { display: flex; flex-direction: column; }
 .dgx-ui-builder .texts textarea { flex: 1; min-height: 20em; width: 100%; font: 12px/1.45 ui-monospace, monospace; tab-size: 2; }

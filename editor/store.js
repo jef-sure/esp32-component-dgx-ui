@@ -1844,7 +1844,11 @@ const dgxUiBuilderStore = (() => {
                 const drew = preview.paint(now);
                 this.raw.laid = `${this.version}|${this.screen.width}x${this.screen.height}`; // the layout of the page as it is now
                 this.wakeAt = now + Math.min(preview.wake(now), WAKE_MOST);
-                const events = preview.events();
+                // a value changed on the page's own tree: the value it has now, after the word
+                const events = preview.events().map((line) => {
+                    const changed = /^told (\d+) CHANGED$/.exec(line);
+                    return changed ? `${line} ${preview.widget(+changed[1])?.value ?? ''}`.trim() : line;
+                });
                 if (events.length) {
                     this.events.push(...events);
                     if (this.events.length > EVENTS_KEPT) this.events.splice(0, this.events.length - EVENTS_KEPT);

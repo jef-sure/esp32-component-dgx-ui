@@ -132,6 +132,9 @@ const dgxUiBuilderMount = (() => {
     const ABSENT_WORDS = { style: 'the first style' };
     const NULL_WORDS = { look: 'none: not drawn' };
     const KEY_NAMES = ['Next', 'Prev', 'Activate', 'Back', 'More', 'Less']; // DGX_UI_KEY_*, in their order
+    // what the program was told, said for a person (DGX_UI_EVENT_*)
+    const EVENT_WORDS = { ACTIVATED: 'activated', CHANGED: 'the value is {0}', FOCUS: 'focused', BACK: 'back', EDIT: 'its editor is asked for',
+                          TICK: 'a tick', NO_MEMORY: 'no memory', SHOWN: 'shown', COVERED: 'covered' };
     // the page's longer texts, each its own key of the translations
     const LONG_TEXTS = {
         noFontsYet: 'No font of the project yet: texts are drawn in the fonts DGX ships, Terminus 12 among them. Add one: the builder ' +
@@ -564,6 +567,15 @@ const dgxUiBuilderMount = (() => {
                     : words.t(CODE_WORDS[code] ?? 'refused') + (verdict.name ? ` (“${verdict.name}”)` : '');
                 return { reason, nearest, place, loader: store.readError ? `${store.readError.why}, byte ${store.readError.byte}` : words.verdictText(verdict) };
             });
+            // an event in words: the widget as its row of the tree, and what the program was told
+            const eventText = (line) => {
+                const told = /^told (\d+) ([A-Z_]+)(?: page (\S+))?(?: (-?\d+))?$/.exec(line);
+                if (!told) return line;
+                const [, index, what, page, value] = told;
+                const item = page ? null : store.tree[+index];
+                const who = item ? words.widgetName(item) + (item.text ? ` “${item.text.split('\n')[0]}”` : '') : words.t('widget {0} of {1}', index, page ?? '?');
+                return `${who}: ${EVENT_WORDS[what] ? words.t(EVENT_WORDS[what], value ?? '') : what}`;
+            };
             const copied = ref(false);
             const copyLoader = async () => {
                 try {
@@ -574,16 +586,18 @@ const dgxUiBuilderMount = (() => {
                 }
             };
             return { ...words, canvas, section, pressed, moved, released, outline, stale, empty, making, standIns, firstStep, refusal, copied, copyLoader,
-                     KEY_NAMES, STAND_IN_WORDS };
+                     eventText, KEY_NAMES, STAND_IN_WORDS };
         },
         template: `
             <section class="pane panel" ref="section">
                 <div class="toolbar">
                     <label><input type="radio" :checked="!store.trying" @change="store.setTrying(false)"> {{ t('Select') }}</label>
                     <label><input type="radio" :checked="store.trying" @change="store.setTrying(true)"> {{ t('Try') }}</label>
+                </div>
+                <div class="keys-row">
                     <span v-if="store.trying" class="keys">
-                        <button v-for="(name, k) in KEY_NAMES" :key="name" @click="store.key(k)">{{ t(name) }}</button>
-                    </span>
+                        <button v-for="(name, k) in KEY_NAMES" :key="name" @click="store.key(k)">{{ t(name) }}</button></span>
+                    <span v-else class="note">{{ t('A click on the panel selects the widget under it.') }}</span>
                 </div>
                 <p v-if="store.shown" class="opened">{{ t(LONG_TEXTS.opened, store.shown) }}
                     <button @click="store.openShown()">{{ t('Open it') }}</button> <button @click="store.back()">{{ t('Back') }}</button></p>
@@ -615,7 +629,7 @@ const dgxUiBuilderMount = (() => {
                 <p v-if="refusal" class="caption">{{ t('The page as it was last drawn') }}</p>
                 <div v-if="store.events.length" class="events">
                     <div class="heading">{{ t('Events') }}</div>
-                    <pre>{{ store.events.slice(-10).join('\\n') }}</pre>
+                    <div v-for="(line, k) in store.events.slice(-10)" :key="store.events.length + '-' + k" class="event" :title="line">{{ eventText(line) }}</div>
                 </div>
             </section>
         `,
@@ -1429,7 +1443,7 @@ const dgxUiBuilderMount = (() => {
             // the widget selected, named as its row of the tree
             const selectedName = computed(() => {
                 const item = store.tree.find((one) => one.key === store.selection.join('.'));
-                return item ? words.widgetName(item) + (item.text ? ` “${item.text.split('\\n')[0]}”` : '') : '';
+                return item ? words.widgetName(item) + (item.text ? ` “${item.text.split('\n')[0]}”` : '') : '';
             });
             // a names file begun: names.txt where the folder has none, else one of the page's name
             const namesName = ref('names');
