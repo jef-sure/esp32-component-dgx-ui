@@ -1490,7 +1490,11 @@ const dgxUiBuilderMount = (() => {
                     <span v-for="(note, i) in store.notes" :key="'n' + i" class="note" :title="note">{{ noteText(note) }}</span>
                     <span v-if="store.agentWhys.length && !store.dialog" class="agent-why" :title="store.agentWhys.join('\\n')">
                         {{ t('the agent: {0}', store.agentWhys.at(-1)) }}</span>
-                    <span v-if="store.said.length" class="said-last" :class="store.said.at(-1).wrong ? 'wrong' : 'note'"
+                    <span v-if="store.canUndoWrite" class="last-write">
+                        <span>{{ t(store.lastWrite.said.text, ...store.lastWrite.said.values) }}</span>
+                        <button @click="store.undoWrite()" :title="t('Takes back what this wrote to the disk')">{{ t('Undo') }}</button></span>
+                    <span v-if="store.said.length && !(store.canUndoWrite && store.said.at(-1) === store.lastWrite.said)" class="said-last"
+                          :class="store.said.at(-1).wrong ? 'wrong' : 'note'"
                           :title="store.said.map((one) => t(one.text, ...one.values)).join('\\n')">{{ t(store.said.at(-1).text, ...store.said.at(-1).values) }}</span>
                 </footer>
                 <div v-if="store.asking" class="asking">

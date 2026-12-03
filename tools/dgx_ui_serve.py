@@ -52,7 +52,7 @@ SERVED = ROOT / "editor"  # the builder's files: nothing else of the component i
 DEFAULT_PORT = 8741  # fixed, so that the page's origin, and the settings it keeps in the browser, stay from run to run
 LONGEST_BODY = 4 * 1024 * 1024
 TIMEOUT_S = 20  # a connection that sends nothing for so long is closed: a body cut short ends so too
-SERVER_API = 1  # the calls of the server the builder's page makes: a page of another number is not served by this one
+SERVER_API = 2  # the calls of the server the builder's page makes: a page of another number is not served by this one
 # what a page served may do: its own scripts and module, its own address to call, nothing of another host. Vue compiles
 # the builder's templates in the browser by Function(), so 'unsafe-eval'; the preview's module needs 'wasm-unsafe-eval'.
 # No frame-ancestors: the browser of VS Code shows the page in a frame of its own; a page of another site that frames it
@@ -602,6 +602,84 @@ def with_lines(listed, lines, before=None):
         return listed + ("" if listed == "" or listed.endswith("\n") else end) + "".join(line + end for line in lines)
     rows = listed.splitlines(keepends=True)
     return "".join(rows[:before - 1]) + "".join(line + end for line in lines) + "".join(rows[before - 1:])
+
+
+class Journal:
+    """What the builder's forms wrote to the disk, so that a write can be taken back: the last JOURNAL_KEPT writes, in the
+    server's memory and gone with it. A write keeps the bytes each file had before it (None, a file not there) and the
+    hash of what it wrote; taken back only while every file is still as it was written, else nothing restored."""
+
+    JOURNAL_KEPT = 20
+
+    def __init__(self):
+        self.entries, self.count = {}, 0
+
+    @staticmethod
+    def bytes_of(root, rel):
+        path = os.path.join(root, rel)
+        if not os.path.isfile(path):
+            return None
+        with open(path, "rb") as source:
+            return source.read()
+
+    def begin(self, root, rels):
+        """Before a write: the files it may change, as they are."""
+        return {rel: self.bytes_of(root, rel) for rel in rels}
+
+    def done(self, root, entry):
+        """After the write: its id, by which it is taken back."""
+        self.count += 1
+        key = f"w{self.count}"
+        after = {rel: self.bytes_of(root, rel) for rel in entry}
+        self.entries[key] = {rel: (before, None if after[rel] is None else hashlib.sha256(after[rel]).hexdigest())
+                             for rel, before in entry.items() if before != after[rel]}
+        while len(self.entries) > self.JOURNAL_KEPT:
+            del self.entries[next(iter(self.entries))]
+        return key
+
+    def undo(self, root, key):
+        """The files of a write as they were before it: the paths restored, or ValueError naming what keeps it back."""
+        entry = self.entries.get(key) if isinstance(key, str) else None
+        if entry is None:
+            raise ValueError("no such write: the server keeps the last ones while it runs")
+        for rel, (_, written) in entry.items():
+            now = self.bytes_of(root, rel)
+            if (None if now is None else hashlib.sha256(now).hexdigest()) != written:
+                raise ValueError(f"{rel}: changed since it was written, so nothing is taken back")
+        for rel, (before, _) in entry.items():
+            if before is None:
+                os.remove(os.path.join(root, rel))
+            else:
+                write_file(root, rel, before)
+        del self.entries[key]
+        return list(entry)
+
+
+def journaled(journal, root, rels, write):
+    """write() run under the journal: its answer given the id of the write as "undo"."""
+    entry = journal.begin(root, rels)
+    made, problem = write()
+    if made is not None:
+        made["undo"] = journal.done(root, entry)
+    return made, problem
+
+
+def written_by(path, asked):
+    """The files a call of the forms may write, for the journal: None for a call that writes none of the project's."""
+    if path == "/project/fonts":
+        return None
+    asked = asked if isinstance(asked, dict) else {}
+    folder = asked.get("folder")
+    if path == "/project/font-size":
+        lists = asked.get("lists")
+        folder = lists[:-len("/CMakeLists.txt")] if isinstance(lists, str) and lists.endswith("/CMakeLists.txt") else None
+    if not isinstance(folder, str) or not PAGE_FOLDER.fullmatch(folder):
+        return []
+    rels = [f"{folder}/CMakeLists.txt"]
+    name = asked.get("name")
+    if path in ("/project/page", "/project/appearance") and isinstance(name, str) and PAGE_NAME.fullmatch(name):
+        rels.append(f"{folder}/{name}.json")
+    return rels
 
 
 def new_page(root, asked):
@@ -1194,6 +1272,7 @@ class Calls:
         self.root, self.served = os.path.realpath(project), os.path.realpath(os.path.join(page or ROOT, "editor"))
         self.token, self.port, self.prefix = token, port, prefix
         self.own_origin = f"http://{ADDRESS}:{port}"
+        self.journal, self.writing = Journal(), threading.Lock()
 
     def answer(self, request, code, value=None, body=None, kind="application/json"):
         body = body if body is not None else json.dumps({} if value is None else value).encode()
@@ -1326,7 +1405,7 @@ class Calls:
         if not self.from_own_page(request):
             return self.answer(request, 403, {"error": "a write from another page"})
         if path not in ("/project/file", "/project/binary", "/project/image", "/project/page", "/project/fonts", "/project/font",
-                        "/project/font-size", "/project/appearance"):
+                        "/project/font-size", "/project/appearance", "/project/undo"):
             return self.answer(request, 404)
         length = request.headers.get("Content-Length", "")
         if not length.isdigit():
@@ -1355,13 +1434,31 @@ class Calls:
                 return self.answer(request, 400, {"error": "not JSON"})
             act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/font-size": set_font_size,
                    "/project/appearance": new_appearance}[path]
+            rels = written_by(path, asked)
             try:
-                made, problem = act(root, asked)
+                if rels is None:
+                    made, problem = act(root, asked)
+                else:
+                    with self.writing:
+                        made, problem = journaled(self.journal, root, rels, lambda: act(root, asked))
             except OSError as error:
                 return self.answer(request, 500, {"error": f"{error.filename or ''}: {error.strerror or error}"})
             if problem:
                 return self.answer(request, 400, {"error": problem})
             return self.answer(request, 200, made)
+        if path == "/project/undo":
+            try:
+                asked = json.loads(data)
+            except ValueError:
+                return self.answer(request, 400, {"error": "not JSON"})
+            try:
+                with self.writing:
+                    restored = self.journal.undo(root, asked.get("id") if isinstance(asked, dict) else None)
+            except ValueError as error:
+                return self.answer(request, 400, {"error": str(error)})
+            except OSError as error:
+                return self.answer(request, 500, {"error": f"{error.filename or ''}: {error.strerror or error}"})
+            return self.answer(request, 200, {"restored": restored})
         if path == "/project/binary":
             rel = urllib.parse.parse_qs(address.query).get("path", [""])[0]
             problem = png_problem(root, rel, data)

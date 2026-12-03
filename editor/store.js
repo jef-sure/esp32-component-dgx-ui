@@ -686,6 +686,7 @@ const dgxUiBuilderStore = (() => {
             namesMissing: [], // the names the page uses that its names file has not, as the module gives them
             agent: false, // an agent beside the builder: its dialog shown
             agentMessages: [], // the dialog: {from: 'person' | 'agent', text}
+            lastWrite: null, // the last write of a form to the disk, the server's journal's: {id, said}, taken back by undoWrite()
             proposal: null, // a form the agent filled: {n, kind: 'page' | 'font' | 'appearance', values, why}; the person presses its button
             agentWhys: [], // the whys of the agent's edits, the last ten: said at the foot where the dialog is the hosting page's
             appearanceError: null, // the appearance's text not read: {at, byte, why}
@@ -704,6 +705,8 @@ const dgxUiBuilderStore = (() => {
             canSizeFont: (state) => !!state.raw.host && (!!state.raw.host.sizeFont || (!!state.raw.host.inPlace && !state.raw.host.addFont)),
             canAddFont: (state) => !!state.project?.components.length && !!state.raw.host && (!!state.raw.host.addFont || !!state.raw.host.inPlace),
             canMakeFonts: (state) => typeof state.raw.host?.makeFonts === 'function',
+            // whether the last write of a form can be taken back: the server's journal holds it
+            canUndoWrite: (state) => !!state.lastWrite && typeof state.raw.host?.undo === 'function',
             // whether the page open may be given an appearance: made by a call, of a component, with none
             canAddAppearance() {
                 const page = this.page;
@@ -874,9 +877,43 @@ const dgxUiBuilderStore = (() => {
                 if (this.said.length > 6) this.said.shift();
             },
 
+            // a write of a form done: the server's id of it kept with what was said of it, for Undo at the foot
+            wrote(made) {
+                this.lastWrite = typeof made?.undo === 'string' ? { id: made.undo, said: this.said.at(-1) } : null;
+            },
+
+            // the last write of a form taken back by the server, every file of it as it was; the project read again, the
+            // texts not saved kept but those of a file the write had made, which go with it, said
+            async undoWrite() {
+                const last = this.lastWrite, host = this.raw.host;
+                if (!this.canUndoWrite) return false;
+                let restored;
+                try {
+                    restored = await host.undo(last.id);
+                } catch (error) {
+                    this.say('not taken back: {0}', [String(error?.message ?? error)], true);
+                    return false;
+                }
+                const kept = Object.fromEntries(this.dirty.map((path) => [path, this.files[path].text]));
+                const histories = this.raw.histories, current = this.current;
+                await this.open(host);
+                const lost = [];
+                for (const [path, text] of Object.entries(kept)) {
+                    if (this.files[path] && !this.files[path].missing) this.files[path].text = text;
+                    else lost.push(path);
+                }
+                for (const [path, history] of histories) if (this.files[path]) this.raw.histories.set(path, history);
+                if (current && this.project.pages.some((page) => page.path === current)) this.choose(current);
+                else if (this.current) this.choose(this.current);
+                this.giveAll();
+                this.say('taken back: {0}', [restored.join(', ')]);
+                if (lost.length) this.say('{0}: not saved, and gone with the write taken back', [lost.join(', ')], true);
+                return true;
+            },
+
             async open(host) {
                 if (!this.ready) return;
-                this.openError = null;
+                this.openError = null, this.lastWrite = null;
                 this.raw.host = Vue.markRaw(host);
                 const project = await readProject(host);
                 const files = {};
@@ -940,6 +977,7 @@ const dgxUiBuilderStore = (() => {
                 if (this.proposal?.kind === 'page') this.proposal = null;
                 this.choose(plan.path);
                 this.say('{0} made, and {1} at the end of {2}', [plan.path, made.call, plan.lists]);
+                this.wrote(made);
                 return true;
             },
 
@@ -1087,6 +1125,7 @@ const dgxUiBuilderStore = (() => {
                 this.project.fontNeeds.push(need), this.project.fontsFiles = true;
                 if (this.proposal?.kind === 'font') this.proposal = null;
                 this.say('{0} at the end of {1}', [plan.call, plan.lists]);
+                this.wrote(made);
                 // the style that asked for a font takes it
                 const ask = this.fontAsk;
                 this.fontAsk = null;
@@ -1127,9 +1166,10 @@ const dgxUiBuilderStore = (() => {
                     this.say(wrong[0], wrong.slice(1), true);
                     return false;
                 }
+                let made = null;
                 try {
                     if (host.sizeFont) {
-                        await host.sizeFont({ lists, name: need.name, size, percent });
+                        made = await host.sizeFont({ lists, name: need.name, size, percent });
                     } else {
                         const listed = textOf(await host.read(lists)), changed = listed === null ? { wrong: ['{0}: no such file', lists] } : sizedNeed(listed, need.name, size, percent);
                         if (changed.wrong) {
@@ -1144,6 +1184,7 @@ const dgxUiBuilderStore = (() => {
                 }
                 need.size = size, need.percent = percent;
                 this.say('{0}: {1} px in {2}', [need.name, size, lists]);
+                this.wrote(made);
                 await this.makeFonts();
                 return true;
             },
@@ -1207,6 +1248,7 @@ const dgxUiBuilderStore = (() => {
                 if (this.proposal?.kind === 'appearance') this.proposal = null;
                 this.setTab('appearance');
                 this.say('{0} made, and {1}', [plan.path, made.call]);
+                this.wrote(made);
                 return true;
             },
 

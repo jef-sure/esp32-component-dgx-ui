@@ -6,7 +6,7 @@
 
 // the calls of the server this page makes, by their number: the server serves a page of its own number alone
 // (tools/dgx_ui_serve.py SERVER_API), as it reads it here
-const DGX_UI_SERVER_API = 1;
+const DGX_UI_SERVER_API = 2;
 
 // prefix: the server's paths under it, a page that mounts the builder (tools/dgx_ui_serve.py mounted()); '' this server's
 async function dgxUiServerHost(token, prefix = '') {
@@ -86,6 +86,13 @@ async function dgxUiServerHost(token, prefix = '') {
             const response = await call('/project/appearance', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
             if (!response.ok) throw await refused(response);
             return response.json();
+        },
+        // a write of a form taken back by the id its answer gave: the paths restored, or refused in its words (a file
+        // changed since, a write the server no longer holds)
+        async undo(id) {
+            const response = await call('/project/undo', { method: 'POST', body: JSON.stringify({ id }), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return (await response.json()).restored;
         },
         // a picture's PNG, its bytes as they are, beside the file of pictures' needs
         async writeBinary(path, bytes) {

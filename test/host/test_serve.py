@@ -410,7 +410,8 @@ try:
     status, made = new_page(names="other.txt")
     check(status == 200 and (project / "components" / "x" / "home.json").read_text() == page and
           x_list.read_text() == x_before + "dgx_ui_tree(home.json NAMES other.txt)\n" and
-          made == {"path": "components/x/home.json", "from": "components/x/CMakeLists.txt:3", "call": "dgx_ui_tree(home.json NAMES other.txt)"},
+          made == {"path": "components/x/home.json", "from": "components/x/CMakeLists.txt:3", "call": "dgx_ui_tree(home.json NAMES other.txt)", "undo": made.get("undo")} and
+          isinstance(made.get("undo"), str),
           f"a new page: its file and its line ({status} {made})")
     check(stat.S_IMODE((project / "components" / "x" / "home.json").stat().st_mode) == 0o666 & ~umask,
           f"a new page of the mode a new file takes, not 0600: {oct(stat.S_IMODE((project / 'components' / 'x' / 'home.json').stat().st_mode))}")
@@ -456,6 +457,37 @@ try:
     changed = [str(path.relative_to(project)) for path, data in kept.items() if path.read_bytes() != data]
     made = [str(path.relative_to(project)) for path in project.rglob("*") if path.is_file() and not path.is_symlink() and path not in kept]
     check(not changed and not made and not (outside / "page.json").exists(), f"nothing of a new page refused written: changed {changed}, made {made}")
+
+    # what a form wrote taken back by its id: every file as it was, a file made removed, the bytes of CRLF kept; refused,
+    # nothing restored, when a file changed since, for an id the server has not, and twice
+    def undo(key):
+        status, body, _ = ask("POST", "/project/undo", json.dumps({"id": key}))
+        return status, json.loads(body or b"{}")
+    lists_before = x_list.read_bytes()
+    status, made = new_page(name="later")
+    later = project / "components" / "x" / "later.json"
+    check(status == 200 and isinstance(made.get("undo"), str) and later.exists(), f"a write's id given: {status} {made}")
+    status, said = undo(made.get("undo"))
+    check(status == 200 and sorted(said.get("restored", [])) == ["components/x/CMakeLists.txt", "components/x/later.json"] and
+          not later.exists() and x_list.read_bytes() == lists_before, f"a page undone: its file gone, its list as before ({status} {said})")
+    check(undo(made.get("undo"))[0] == 400, "a write undone twice: refused the second time")
+    y_before = y_list.read_bytes()
+    status, made = new_page(folder="components/y", name="crlf")
+    status, said = undo(made.get("undo"))
+    check(status == 200 and y_list.read_bytes() == y_before and b"\r\n" in y_before, f"an undo of CRLF: the bytes as they were ({status} {said})")
+    status, made = new_page(name="kept")
+    x_list.write_bytes(x_list.read_bytes() + b"# the person's line\n")
+    status, said = undo(made.get("undo"))
+    check(status == 400 and "components/x/CMakeLists.txt" in said.get("error", "") and (project / "components" / "x" / "kept.json").exists(),
+          f"an undo refused: the list changed since, nothing restored ({status} {said})")
+    x_list.write_bytes(lists_before)
+    (project / "components" / "x" / "kept.json").unlink()
+    check(undo("nothing")[0] == 400 and undo(None)[0] == 400, "an undo of no such write: refused")
+    status, body, _ = ask("POST", "/project/undo", "not json")
+    check(status == 400, f"an undo asked by no JSON: {status}")
+    journal = server_module().Journal()
+    keys = [journal.done(str(project), journal.begin(str(project), [])) for _ in range(journal.JOURNAL_KEPT + 1)]
+    check(keys[0] not in journal.entries and keys[-1] in journal.entries and len(journal.entries) == journal.JOURNAL_KEPT, "the journal keeps its last writes alone")
 
     # a body shorter than its length, the connection's writing side closed: refused, nothing written
     def short_body(close):
@@ -532,7 +564,9 @@ try:
     marker = work / "run-marker"
     planted = f'import pathlib\npathlib.Path({str(marker)!r}).write_text("run")\nprint("http://127.0.0.1:1/editor/#project=copy", flush=True)\n'
 
-    def copy_of(name, api=1, sums=True):
+    api_now = server_module().SERVER_API
+
+    def copy_of(name, api=api_now, sums=True):
         folder = project / "managed_components" / name
         shutil.rmtree(folder, ignore_errors=True)
         (folder / "tools").mkdir(parents=True)
@@ -564,7 +598,7 @@ try:
         served, said = page_of(name)
         check(served == f"the page of {name}\n".encode() and any("9.9.9" in line and name in line for line in said), f"{name}: its page served: {said}")
         shutil.rmtree(project / "managed_components" / name)
-    folder = copy_of("jef-sure__dgx-ui", api=2)
+    folder = copy_of("jef-sure__dgx-ui", api=api_now + 1)
     served, said = page_of("jef-sure__dgx-ui")
     check(served is None and any("does not speak to" in line for line in said), f"a page of another API: the server's own: {said}")
     folder = copy_of("jef-sure__dgx-ui")

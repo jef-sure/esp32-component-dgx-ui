@@ -581,6 +581,17 @@ const { chrome, devtools } = require('./chrome');
                     'the page made and open, its box selected, Add at hand');
         check(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8') === 'idf_component_register(SRCS "main.c")\ndgx_ui_tree(menu.json)\n' &&
               JSON.parse(fs.readFileSync(path.join(empty, 'main', 'menu.json'), 'utf8')).name === 'menu', 'the page and its line on the disk');
+        /* what the form wrote, said at the foot with Undo: taken back on the disk, made again */
+        await until(`(document.querySelector('.dgx-ui-builder footer .last-write')?.textContent ?? '').includes('main/menu.json made')`, 'the write said at the foot');
+        await evaluate(`document.querySelector('.dgx-ui-builder footer .last-write button').click()`);
+        await until(`${store}.current === null && !${store}.lastWrite && !!document.querySelector('.dgx-ui-builder .new-page input')`, 'taken back: no page again');
+        check(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8') === 'idf_component_register(SRCS "main.c")\n' &&
+              !fs.existsSync(path.join(empty, 'main', 'menu.json')), 'the disk as before the page');
+        await evaluate(`(() => { const input = document.querySelector('.dgx-ui-builder .new-page input');
+                                 input.value = 'menu', input.dispatchEvent(new Event('input')); })()`);
+        await until(`[...document.querySelectorAll('.dgx-ui-builder .new-page button')].some((one) => one.textContent.trim() === 'Make the page' && !one.disabled)`, 'the form again');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-page button')].find((one) => one.textContent.trim() === 'Make the page').click()`);
+        await until(`${store}.current === 'main/menu.json' && ${store}.verdicts.page.code === 0`, 'the page made again');
         /* a page of nothing but its box: what to do next said on the panel, Add named by where it puts a widget, a font
            asked before the appearance, the details of the page's call folded */
         const addText = () => evaluate(`document.querySelector('.dgx-ui-builder .operations .add-button').textContent.trim()`);

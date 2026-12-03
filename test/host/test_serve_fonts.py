@@ -240,6 +240,22 @@ try:
     check(made and crlf.read_bytes() == b"idf_component_register()\r\ndgx_ui_appearance(day.json)\r\ndgx_ui_tree(menu.json APPEARANCE day.json)  # the menu\r\n",
           f"a CRLF file, a comment after the call: {crlf.read_bytes()} {said}")
 
+    # each write of the forms under the journal, taken back: an appearance, a font, a size
+    crlf.write_bytes(b"idf_component_register()\r\ndgx_ui_tree(menu.json)  # the menu\r\n")
+    (project / "components" / "crlf" / "day.json").unlink()
+    journal, crlf_before = serve.Journal(), crlf.read_bytes()
+    for route, asked in (("/project/appearance", {"folder": "components/crlf", "page": "menu.json", "name": "night", "text": look}),
+                         ("/project/font", dict(need, name="later")), ("/project/font-size", dict(size, name="body"))):
+        befores = {rel: (project / rel).read_bytes() if (project / rel).exists() else None for rel in serve.written_by(route, asked)}
+        act = {"/project/appearance": serve.new_appearance, "/project/font": serve.new_font, "/project/font-size": serve.set_font_size}[route]
+        made, said = serve.journaled(journal, root, list(befores), lambda: act(root, asked))
+        changed = [rel for rel, data in befores.items() if ((project / rel).read_bytes() if (project / rel).exists() else None) != data]
+        restored = journal.undo(root, made["undo"]) if made else None
+        check(made and changed and sorted(restored) == sorted(changed) and
+              all(((project / rel).read_bytes() if (project / rel).exists() else None) == data for rel, data in befores.items()),
+              f"{route} taken back: {said} {changed} {restored}")
+    check(crlf.read_bytes() == crlf_before, "the CRLF list as it was")
+
     # the same over HTTP
     process = subprocess.Popen([sys.executable, str(SERVER), "--project", str(project), "--port", "0"], stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True, env=dict(os.environ))

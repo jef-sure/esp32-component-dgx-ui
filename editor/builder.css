@@ -151,6 +151,9 @@
 }
 .dgx-ui-builder footer > * { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dgx-ui-builder footer > .said-last { flex: 1; }
+.dgx-ui-builder footer > .last-write { display: flex; gap: 6px; align-items: center; flex: 0 1 auto; }
+.dgx-ui-builder footer > .last-write > span { overflow: hidden; text-overflow: ellipsis; }
+.dgx-ui-builder footer > .last-write > button { flex: none; padding: 0 8px; font-size: 12px; }
 .dgx-ui-builder .asking { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.35); }
 .dgx-ui-builder .asking .dialog { max-width: 36em; padding: 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--back); }
 

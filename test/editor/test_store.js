@@ -875,6 +875,39 @@ const boxOf = (store, widgetPath) => {
               'the names file and appearance of the page open: ' + store.newPagePlan('b', 'main').call);
     }
 
+    /* ---- Undo of a write of a form: the server's id kept, the host asked to take it back, the project read again; the
+       texts not saved of the other files kept; a host of no journal: no Undo ---- */
+    {
+        const lists = 'idf_component_register()\ndgx_ui_tree(old.json)\n';
+        const files = { 'main/CMakeLists.txt': bytes(lists), 'main/old.json': bytes('{"dgx-ui": 1, "name": "old", "tree": {"kind": "box", "flags": ["column"]}}\n') };
+        const undone = [];
+        const extra = {
+            addPage: async (asked) => {
+                files[`${asked.folder}/${asked.name}.json`] = bytes(asked.text);
+                files['main/CMakeLists.txt'] = bytes(lists + `dgx_ui_tree(${asked.name}.json)\n`);
+                return { path: `main/${asked.name}.json`, from: 'main/CMakeLists.txt:3', call: `dgx_ui_tree(${asked.name}.json)`, undo: 'w7' };
+            },
+            undo: async (id) => {
+                undone.push(id);
+                delete files['main/home.json'];
+                files['main/CMakeLists.txt'] = bytes(lists);
+                return ['main/CMakeLists.txt', 'main/home.json'];
+            },
+        };
+        let { store } = await storeOf(files, 'project', true, extra);
+        store.addChild('label');
+        check(store.dirty.includes('main/old.json'), 'the old page edited, not saved');
+        check(await store.newPage('home', 'main') && store.lastWrite?.id === 'w7' && store.canUndoWrite, 'a page made: its write kept for Undo');
+        check(await store.undoWrite() && same(undone, ['w7']) && !store.lastWrite && !store.canUndoWrite, 'taken back by the host, by its id');
+        check(same(store.project.pages.map((one) => one.path), ['main/old.json']) && !store.files['main/home.json'], 'the pages as before: ' +
+              JSON.stringify(store.project.pages.map((one) => one.path)));
+        check(store.dirty.includes('main/old.json') && store.files['main/old.json'].text.includes('"label"'), 'the edit not saved of the old page kept');
+        check(store.current === 'main/old.json' && store.tree.length === 2, 'the old page open, as it was edited');
+        ({ store } = await storeOf(files, 'project', true, { addPage: extra.addPage }));
+        check(await store.newPage('home', 'main') && !store.canUndoWrite, 'a host of no journal: no Undo');
+        check(!(await store.undoWrite()), 'nothing taken back');
+    }
+
     /* ---- the texts that go to a font: the builder's reading held to tools/dgx_ui_texts.py, which the build runs, on pages and
        appearances made at random; a need of a variable dgx_ui_texts() set read, one of another variable passed by; the fonts
        of two styles made each of its own texts, and again when a style's fonts change ---- */
