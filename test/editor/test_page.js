@@ -612,6 +612,21 @@ const { chrome, devtools } = require('./chrome');
         await evaluate(`document.querySelector('.dgx-ui-builder .gallery .card .card-name').click()`);
         await until(`${store}.example?.key === 'tiny' && !document.querySelector('.dgx-ui-builder .gallery') && !!document.querySelector('.dgx-ui-builder .stage canvas')`,
                     'an example on the panel');
+        check(await evaluate(`(document.querySelector('.dgx-ui-builder .toolbar .all-examples')?.textContent ?? '').trim() === '‹ All examples' &&
+                              ${store}.trying && document.querySelector('.dgx-ui-builder .start-from .node.here').textContent.trim() === 'Tiny'`),
+              'the bar: back to all examples; Try; the pool at the left, the one open marked');
+        const planned = await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .sheet .plan code')].map((one) => one.textContent).join('|')`);
+        check(planned === 'main/tiny.c|main/tiny.json|main/tiny_look.json|main/display.c|main/CMakeLists.txt|main/main.c', 'the sheet: what starting writes: ' + planned);
+        check(await evaluate(`document.querySelector('.dgx-ui-builder .sheet .plan [data-what="main"] .note').textContent.startsWith('yours')`) &&
+              await evaluate(`document.querySelector('.dgx-ui-builder .sheet').textContent.includes('boards gives the display')`), 'a main source of the person\'s; no boards, said');
+        fs.writeFileSync(path.join(empty, 'main', 'tiny.c'), 'int mine;\n');
+        const errorsBeforeStart = errors.length;
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .sheet button')].find((one) => one.textContent.trim() === 'Start from this example').click()`);
+        await until(`(document.querySelector('.dgx-ui-builder .sheet .refusal')?.textContent ?? '').includes('main/tiny.c is yours')`, 'a file of the person\'s in the way: named');
+        check(await evaluate(`!${store}.project.pages.length`) && !fs.existsSync(path.join(empty, 'main', 'tiny.json')) &&
+              fs.readFileSync(path.join(empty, 'main', 'tiny.c'), 'utf8') === 'int mine;\n', 'nothing written');
+        fs.rmSync(path.join(empty, 'main', 'tiny.c'));
+        errors.splice(errorsBeforeStart, errors.length, ...errors.slice(errorsBeforeStart).filter((line) => !/status of 400.*\/project\/example/.test(line))); // the refusal, expected
         await evaluate(`document.querySelector('.dgx-ui-builder .stage canvas').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
         await until(`!${store}.example && !!document.querySelector('.dgx-ui-builder .gallery')`, 'Esc: the gallery again');
         await evaluate(`(() => { const input = document.querySelector('.dgx-ui-builder .new-page input');
@@ -1068,6 +1083,43 @@ const { chrome, devtools } = require('./chrome');
         server.stdin.end();
         server.kill('SIGKILL');
         server = null;
+
+        /* a start from an example in a project of ESP-IDF's empty program: its page open, the foot with Undo, the tab Page;
+           taken back, the gallery again. The agent's page polled its server, gone now; the fresh project has no copy of
+           DGX to make fonts by: those refusals are expected */
+        const errorsBeforeFresh = errors.length;
+        const started = path.join(folder, 'started');
+        fs.mkdirSync(path.join(started, 'main'), { recursive: true });
+        fs.writeFileSync(path.join(started, 'CMakeLists.txt'), 'project(started)\n');
+        fs.writeFileSync(path.join(started, 'main', 'CMakeLists.txt'), 'idf_component_register(SRCS "main.c")\n');
+        fs.copyFileSync(path.join(ROOT, 'tools', 'pristine', 'idf_sample_main.c'), path.join(started, 'main', 'main.c'));
+        server = spawn('python3', [path.join(ROOT, 'tools', 'dgx_ui_serve.py'), '--project', started, '--port', '0', '--examples', path.join(ROOT, 'test', 'host', 'examples')],
+                       { stdio: ['ignore', 'pipe', 'inherit'] });
+        const startedLink = await new Promise((done, fail) => {
+            let out = '';
+            server.stdout.on('data', (data) => {
+                out += data;
+                const found = out.match(/^(http:\/\/127\.0\.0\.1:\d+\/editor\/#project=[\w-]+)$/m);
+                if (found) done(found[1]);
+            });
+            setTimeout(() => fail(new Error('no link from the server in 20 s: ' + out)), 20000);
+        });
+        await send('Page.navigate', { url: startedLink });
+        await until(`typeof dgxUiBuilderStore === 'function' && ${store}.ready && ${store}.project?.name === 'started' && !!document.querySelector('.dgx-ui-builder .gallery .card .card-name')`,
+                    'the gallery of a fresh project', 20000);
+        await evaluate(`document.querySelector('.dgx-ui-builder .gallery .card .card-name').click()`);
+        await until(`${store}.example?.key === 'tiny' && !!document.querySelector('.dgx-ui-builder .sheet')`, 'tiny looked at');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .sheet button')].find((one) => one.textContent.trim() === 'Start from this example').click()`);
+        await until(`${store}.current === 'main/tiny.json' && ${store}.tree.length === 4 && ${store}.tab === 'page' &&
+                     !!document.querySelector('.dgx-ui-builder footer .last-write button')`, 'started: the page open, Undo at the foot, the tab Page');
+        check(fs.readFileSync(path.join(started, 'main', 'main.c'), 'utf8').includes('tiny_add') && fs.existsSync(path.join(started, 'main', 'tiny.c')), 'its files on the disk');
+        await evaluate(`document.querySelector('.dgx-ui-builder footer .last-write button').click()`);
+        await until(`!${store}.project.pages.length && !!document.querySelector('.dgx-ui-builder .gallery')`, 'taken back: the gallery again');
+        check(!fs.existsSync(path.join(started, 'main', 'tiny.c')) && fs.readFileSync(path.join(started, 'main', 'CMakeLists.txt'), 'utf8') === 'idf_component_register(SRCS "main.c")\n',
+              'the disk as before');
+        server.kill('SIGKILL');
+        server = null;
+        errors.splice(errorsBeforeFresh, errors.length, ...errors.slice(errorsBeforeFresh).filter((line) => !/\/agent\/updates|status of 400.*\/project\/fonts/.test(line)));
         fs.rmSync(folder, { recursive: true, force: true });
         check(!errors.length, 'no error in the console: ' + errors.join(' | '));
     } catch (error) {

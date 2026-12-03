@@ -840,7 +840,7 @@ const dgxUiBuilderStore = (() => {
             startPlan() {
                 const one = this.example;
                 if (!one) return [];
-                const folder = this.page?.from?.split('/CMakeLists.txt:')[0] ?? this.project?.components[0] ?? 'main';
+                const folder = this.startFolder();
                 const rows = Object.keys(one.files).map((rel) => ({ path: `${folder}/${rel}`, what: rel === one.page ? 'page' : rel === one.look ? 'look'
                     : rel.endsWith('.c') ? 'code' : 'file' }));
                 rows.push(...Object.keys(one.binary ?? {}).map((rel) => ({ path: `${folder}/${rel}`, what: 'picture' })));
@@ -1164,9 +1164,12 @@ const dgxUiBuilderStore = (() => {
                     }
                     try {
                         const made = asked.length ? await host.makeFonts(asked) : { files: {} };
+                        this.raw.exampleFonts = {};
                         for (const { name } of asked) {
                             const encoded = made.files?.[`dgx_font_${name}`];
-                            if (encoded) side.font(`dgx_font_${name}`, Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)));
+                            if (!encoded) continue;
+                            const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+                            side.font(`dgx_font_${name}`, bytes), (this.raw.exampleFonts[`dgx_font_${name}`] = bytes);
                         }
                     } catch {
                         /* the pictures drawn in the stand-in fonts */
@@ -1221,6 +1224,11 @@ const dgxUiBuilderStore = (() => {
                     return false;
                 }
                 const about = (this.examples ?? []).find((one) => one.key === key) ?? { key };
+                // the panel given the screen, which a project of no page has not given it yet, and the example's fonts
+                const { width, height, depth, unit } = this.screen;
+                preview.screen(width, height, depth, unit);
+                await this.drawThumbs();
+                for (const [name, bytes] of Object.entries(this.raw.exampleFonts ?? {})) preview.font(name, bytes);
                 const look = files.lines.map((line) => /^dgx_ui_appearance\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
                 const page = about.pages?.[0] ?? Object.keys(files.files).find((rel) => rel.endsWith('.json') && rel !== look);
                 this.example = { ...about, ...files, page, look };
@@ -1228,8 +1236,25 @@ const dgxUiBuilderStore = (() => {
                 preview.names(null);
                 this.verdicts.appearance = look ? preview.appearance(files.files[look] ?? null, undefined) : (preview.appearance(null), null);
                 this.verdicts.page = preview.page(files.files[page] ?? '');
+                this.example.widgets = preview.count();
+                // its widgets as the tree would list them, for the events of Try
+                const said = read(files.files[page] ?? '');
+                this.example.tree = said.ok ? widgets(said.doc).map(({ path, widget }) => ({ path, key: path.join('.'), depth: path.length, kind: kindOf(widget),
+                                                                                              id: stringOf(valueOf(widget, 'id')), text: stringOf(valueOf(widget, 'text')) })) : [];
                 this.notes = preview.notes(), this.shown = preview.shown(), this.wakeAt = 0, this.box = null, this.trying = true, this.version++;
                 return this.verdicts.page.code === 0;
+            },
+
+            // the example left for the gallery again
+            allExamples() {
+                this.leaveExample();
+                this.openGallery();
+            },
+
+            // the component a start writes into: the open page's, else the project's first
+            startFolder() {
+                const folder = this.page?.from?.split('/CMakeLists.txt:')[0];
+                return this.project?.components.includes(folder) ? folder : this.project?.components[0] ?? 'main';
             },
 
             leaveExample() {
@@ -1285,7 +1310,7 @@ const dgxUiBuilderStore = (() => {
                 await this.givePictures();
                 this.fontsNow = {}, this.raw.fontKeys = {};
                 if (project.pages.length) this.choose(project.pages[0].path);
-                else if (this.canAddPage) this.say('no page yet: New page, under Pages, makes the first');
+                else if (this.canAddPage) this.say('no page yet: the first starts from an example, or empty');
                 else this.say('no description of a page found: no dgx_ui_tree() in the CMakeLists, no file holding "dgx-ui" and "tree"');
                 await this.makeFonts();
                 await this.loadExamples();

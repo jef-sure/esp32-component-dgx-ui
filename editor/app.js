@@ -349,7 +349,13 @@ const dgxUiBuilderMount = (() => {
                     <p v-if="store.project.fontNeeds.length" class="note">{{ t(LONG_TEXTS.styleFonts) }}</p>
                     <button v-if="store.canAddFont" class="new-page-button" :class="{ here: !!store.fontForm }" @click="store.openFontForm()">{{ t('Add a font') }}</button>
                 </details>
-                <div v-if="store.current" class="widgets" tabindex="0" @keydown="onKey">
+                <div v-if="store.example" class="start-from">
+                    <div class="heading">{{ t('Start from') }}</div>
+                    <button v-for="one in store.examples ?? []" :key="one.key" class="node" :class="{ here: one.key === store.example.key }"
+                            @click="store.lookAt(one.key)">{{ t(one.name) }}</button>
+                    <button class="node" @click="store.allExamples()">{{ t('An empty page') }}</button>
+                </div>
+                <div v-else-if="store.current" class="widgets" tabindex="0" @keydown="onKey">
                     <div class="heading">{{ t('Widgets') }}</div>
                     <template v-if="store.selected">
                         <button class="add-button" :aria-expanded="store.palette" @click="store.palette = !store.palette">+ {{ t('Add a widget') }}</button>
@@ -481,7 +487,7 @@ const dgxUiBuilderMount = (() => {
                 const told = /^told (\d+) ([A-Z_]+)(?: page (\S+))?(?: (-?\d+))?$/.exec(line);
                 if (!told) return line;
                 const [, index, what, page, value] = told;
-                const item = page ? null : store.tree[+index];
+                const item = page ? null : (store.example ? store.example.tree ?? [] : store.tree)[+index];
                 const who = item ? words.widgetName(item) + (item.text ? ` “${item.text.split('\n')[0]}”` : '') : words.t('widget {0} of {1}', index, page ?? '?');
                 return `${who}: ${EVENT_WORDS[what] ? words.t(EVENT_WORDS[what], value ?? '') : what}`;
             };
@@ -508,8 +514,14 @@ const dgxUiBuilderMount = (() => {
         template: `
             <section class="pane panel" ref="section">
                 <div class="toolbar">
+                    <template v-if="store.example">
+                        <button class="all-examples" @click="store.allExamples()">‹ {{ t('All examples') }}</button>
+                        <span class="heading example-name">{{ t(store.example.name ?? store.example.key) }}</span>
+                    </template>
+                    <template v-else>
                     <label><input type="radio" :checked="!store.trying" @change="store.setTrying(false)"> {{ t('Select') }}</label>
                     <label><input type="radio" :checked="store.trying" @change="store.setTrying(true)"> {{ t('Try') }}</label>
+                    </template>
                     <span class="screen">
                         <button class="screen-button" :class="{ here: screenOpen }" :aria-expanded="screenOpen" @click="screenOpen = !screenOpen"
                                 :title="t('The screen the panel shows: the board\\'s, read from the project')">
@@ -564,7 +576,8 @@ const dgxUiBuilderMount = (() => {
                     </div>
                     <p v-if="making.length" class="on-panel making">{{ t('the font {0} is being made…', making.join(', ')) }}</p>
                 </div>
-                <p v-if="refusal" class="caption">{{ t('The page as it was last drawn') }}</p>
+                <p v-if="store.example" class="caption">{{ t('The example itself, not yet written. It answers a touch as it will on the board.') }}</p>
+                <p v-else-if="refusal" class="caption">{{ t('The page as it was last drawn') }}</p>
                 <p v-else-if="store.sampling" class="caption sampling">{{ t('The page in {0}, {1} px', store.sampling.face, store.sampling.size) }}</p>
                 <div v-if="store.events.length" class="events">
                     <div class="heading">{{ t('Events') }}</div>
@@ -690,6 +703,60 @@ const dgxUiBuilderMount = (() => {
                     <p v-else class="note">{{ t(LONG_TEXTS.noComponent) }}</p>
                 </div>
             </section>
+        `,
+    };
+
+    // ---- the sheet of an example looked at: what it is, what it needs, what starting from it writes ----
+
+    const PLAN_WORDS = { page: 'the page', look: 'its colours, text styles and looks', code: 'what the page asks of the program', file: 'a file of the example',
+                         picture: 'a picture', display: 'the display on the computer; the chip\'s is yours to set up', lists: '{0} lines that make all of these' };
+    const ExampleSheet = {
+        setup() {
+            const words = useWords(), store = words.store;
+            const one = computed(() => store.example);
+            const copied = ref('');
+            const copy = async (what, text) => {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    copied.value = what;
+                } catch {
+                    copied.value = '';
+                }
+            };
+            const BOARDS_LINE = 'idf.py add-dependency "jef-sure/boards"';
+            return { ...words, one, copied, copy, PLAN_WORDS, BOARDS_LINE };
+        },
+        template: `
+            <aside class="pane properties sheet">
+                <div class="heading">{{ t(one.name ?? one.key) }} <span class="note">{{ t('{0} page(s), {1} widgets', one.pages?.length ?? 1, one.widgets ?? 0) }}</span></div>
+                <p>{{ t(one.say ?? '') }}</p>
+                <div class="group-heading">{{ t('The program’s part') }}</div>
+                <p class="note">{{ t(one.code ?? '') }}</p>
+                <template v-if="one.needs?.length || !store.project.boards">
+                    <div class="group-heading">{{ t('What it needs') }}</div>
+                    <template v-if="!store.project.boards">
+                        <p class="note">{{ t('boards gives the display and the touch in one line. Without it the builder writes main/display.c, and the display of the chip is yours to set up.') }}</p>
+                        <p class="copy-line"><code>{{ BOARDS_LINE }}</code> <button @click="copy('boards', BOARDS_LINE)">{{ copied === 'boards' ? t('Copied') : t('Copy') }}</button></p>
+                    </template>
+                    <p v-if="one.needs?.includes('sensor')" class="note">{{ t('A sensor of temperature, humidity or CO₂ on the board. A module with one is added in the editor of boards; without it the page still builds and runs, and says “no sensor”.') }}</p>
+                </template>
+                <div class="group-heading">{{ t('Starting from it writes') }}</div>
+                <div class="writes plan">
+                    <div v-for="row in store.startPlan" :key="row.path" :data-what="row.what"><code>{{ row.path }}</code>
+                        <span v-if="row.what === 'main'" class="note">{{ row.state === 'pristine' ? t('not changed by you: one line in app_main runs the page')
+                            : row.state === 'ours' ? t('runs a page of an earlier start: the builder shows the lines to add')
+                            : row.state === 'none' ? t('no one main source: the builder shows the lines to add')
+                            : t('yours: the builder shows the lines to add') }}</span>
+                        <span v-else class="note">{{ t(PLAN_WORDS[row.what], row.count ?? '') }}</span></div>
+                </div>
+                <details class="main-then"><summary>{{ t('The whole of main.c then') }}</summary><pre class="writes">{{ one.main }}</pre></details>
+                <div v-if="store.startRefused.length" class="refusal" role="alert">
+                    <p v-for="path in store.startRefused" :key="path">{{ t('{0} is yours, and nothing is written over it.', path) }}</p></div>
+                <p class="acts">
+                    <button class="primary" :disabled="!store.canStart" @click="store.startFrom(one.key, store.startFolder())">{{ t('Start from this example') }}</button>
+                    <button @click="store.allExamples()">{{ t('All examples') }}</button></p>
+                <p class="note">{{ t('All of it is written at once, and one Undo takes it back.') }}</p>
+            </aside>
         `,
     };
 
@@ -1651,7 +1718,7 @@ const dgxUiBuilderMount = (() => {
     // ---- the whole ----
 
     const DgxUiBuilder = {
-        components: { TreePane, CanvasPane, TextPane, PropertiesPane, Gallery },
+        components: { TreePane, CanvasPane, TextPane, PropertiesPane, Gallery, ExampleSheet },
         props: { host: { type: Object, default: null } },
         setup(props) {
             const words = useWords(), store = words.store;
@@ -1730,7 +1797,8 @@ const dgxUiBuilderMount = (() => {
                         <text-pane v-if="store.view === 'text'"></text-pane>
                         <canvas-pane v-else-if="store.current || store.example"></canvas-pane>
                         <section v-else class="pane"></section>
-                        <properties-pane></properties-pane>
+                        <example-sheet v-if="store.example"></example-sheet>
+                        <properties-pane v-else></properties-pane>
                     </template>
                 </main>
                 <footer v-if="store.project">

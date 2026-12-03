@@ -61,6 +61,15 @@
 .dgx-ui-builder .gallery button.card-name { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .dgx-ui-builder .gallery .card .note { margin: 0; }
 .dgx-ui-builder .gallery .card .needs { color: var(--text); }
+/* the sheet of an example looked at, in place of the properties */
+.dgx-ui-builder .sheet p { margin: 4px 0; }
+.dgx-ui-builder .sheet .group-heading { margin: 12px 0 4px; padding-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); }
+.dgx-ui-builder .sheet .plan > div { margin: 2px 0; }
+.dgx-ui-builder .sheet .plan .note { display: block; padding-left: 1.5em; }
+.dgx-ui-builder .sheet .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.dgx-ui-builder .sheet .primary { background: #2559c9; color: #fff; border-color: #2559c9; font-weight: 600; }
+.dgx-ui-builder .sheet .copy-line { display: flex; gap: 6px; align-items: center; }
+.dgx-ui-builder .toolbar .example-name { margin: 0 0 0 6px; }
 .dgx-ui-builder .pane.tree { border-right: 1px solid var(--line); }
 .dgx-ui-builder .pane.properties { border-left: 1px solid var(--line); }
 .dgx-ui-builder summary { cursor: pointer; font-weight: 600; }
