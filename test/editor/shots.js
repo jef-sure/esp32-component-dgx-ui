@@ -19,7 +19,7 @@
  * that the import gives. The import's file is made once before the runs by DGX's own writer, tools/dgx_images.py of the DGX given, as
  * dgx_ui_serve.py runs it; the host in memory answers the page's call for it with those bytes. The window is 1280 x 800 at one pixel a pixel (960 wide for
  * the agent's picture, so that the panel and the dialog stand close; 960 high for the names', so that the tab is whole and
- * scrolled nowhere), the builder's zoom 2 (1 for the agent's), with
+ * scrolled nowhere), the browser's theme dark, the builder's zoom 2 (1 for the agent's), with
  * no transitions, animations or caret; the page shows no clock. Every picture is made twice and the two runs held equal
  * byte for byte, the page's text held free of the machine's paths, user and host, and no error may reach the console;
  * only then are the pictures written. The same machine gives the same pixels; another machine's fonts may draw the
@@ -137,6 +137,7 @@ async function run(binary, sun) {
         });
         await send('Runtime.enable'), await send('Page.enable'), await send('Log.enable');
         await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+        await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }); // the dark theme, as the pages show
         await send('Page.navigate', { url: 'file://' + path.join(ROOT, 'editor', 'index.html') });
         const evaluate = async (expression) => {
             const said = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });

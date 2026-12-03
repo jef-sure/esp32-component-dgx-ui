@@ -64,7 +64,7 @@
 .dgx-ui-builder .widgets:focus { outline: 1px dotted var(--accent); }
 /* the tree's buttons above the tree: the same words always, so that they stand where they stood whatever is selected */
 .dgx-ui-builder .widgets { position: relative; }
-.dgx-ui-builder .add-button { display: block; width: 100%; margin: 2px 0 4px; padding: 4px 8px; border: 0; border-radius: 4px; background: var(--accent); color: var(--back); font-weight: 600; }
+.dgx-ui-builder .add-button { display: block; width: 100%; margin: 2px 0 4px; padding: 4px 8px; border: 0; border-radius: 4px; background: #2559c9; color: #fff; font-weight: 600; }
 .dgx-ui-builder .operations { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
 .dgx-ui-builder .operations button { flex: 1 1 auto; padding: 2px 4px; white-space: nowrap; }
 .dgx-ui-builder .operations button[aria-label] { flex: 0 0 2em; }
@@ -120,7 +120,7 @@
 .dgx-ui-builder .refusal-heading { font-weight: 600; }
 .dgx-ui-builder .refusal p { margin: 4px 0; }
 .dgx-ui-builder .refusal .acts { display: flex; flex-wrap: wrap; gap: 6px; }
-.dgx-ui-builder .refusal .acts .primary { background: var(--accent); color: var(--back); border-color: var(--accent); font-weight: 600; }
+.dgx-ui-builder .refusal .acts .primary { background: #2559c9; color: #fff; border-color: #2559c9; font-weight: 600; }
 .dgx-ui-builder .refusal details { font-size: 12px; color: var(--muted); }
 .dgx-ui-builder .refusal code { overflow-wrap: anywhere; }
 .dgx-ui-builder .caption { margin: 6px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
@@ -220,7 +220,7 @@
 .dgx-ui-builder .font-form select[size] { width: 100%; }
 .dgx-ui-builder .font-form .note { margin: 0; }
 .dgx-ui-builder .font-form > footer { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
-.dgx-ui-builder .font-form .primary { background: var(--accent); color: var(--back); border-color: var(--accent); font-weight: 600; }
+.dgx-ui-builder .font-form .primary { background: #2559c9; color: #fff; border-color: #2559c9; font-weight: 600; }
 .dgx-ui-builder .font-form.proposed { outline: 2px solid var(--accent); outline-offset: 4px; }
 /* a picture's row: the place a PNG is dropped on, or what the import needs first */
 .dgx-ui-builder .field .drop { grid-column: 1 / -1; margin: 2px 0 4px; padding: 4px 8px; border: 1px dashed var(--line); border-radius: 4px; }
