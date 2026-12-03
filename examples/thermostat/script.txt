@@ -1,0 +1,5 @@
+# Touches for a run on the computer showing the CYD (DGX_HOST_SCRIPT): ms after the window was made, in pixels of the
+# CYD's glass upright (240 x 320); a point x, y of the screen lying down (320 x 240) is 239 - y, x. The button + held
+# for 8 s: the temperature wanted climbs from 22.0 to 30.0 and stops there, the ring full, the heating on.
+500 mouse down 193 248
+8500 mouse up

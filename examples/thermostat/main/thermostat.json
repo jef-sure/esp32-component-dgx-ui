@@ -1,0 +1,32 @@
+{
+  "dgx-ui": 1,
+  "name": "thermostat",
+  "tree": {
+    "kind": "box",
+    "flags": ["row"],
+    "pad": 12,
+    "gap": 8,
+    "children": [
+      {"kind": "box", "flags": ["column"], "want": ["58%", 0], "children": [
+        {"kind": "own", "id": "dial", "look": "ring", "value": "wanted", "min": 100, "max": 300, "flags": ["column", "rest"], "pad": "27%", "children": [
+          {"kind": "box", "flags": ["rest"]},
+          {"kind": "label", "style": "small", "text": "Room"},
+          {"kind": "label", "id": "room", "style": "mid", "text": "21.5°", "text_size": 8, "tick_ms": 1000, "on_event": "room_tick"},
+          {"kind": "label", "style": "small", "text": "wanted"},
+          {"kind": "label", "id": "wanted_text", "look": "wanted", "style": "centre", "text": "22.0°", "text_size": 16},
+          {"kind": "box", "flags": ["rest"]}
+        ]},
+        {"kind": "label", "id": "state", "style": "centre", "text": "Heating", "text_size": 12}
+      ]},
+      {"kind": "box", "flags": ["column", "rest"], "gap": 8, "children": [
+        {"kind": "button", "id": "warmer", "style": "key", "text": "+", "flags": ["repeat"], "ctx": 5, "on_event": "wanted_step", "want": [0, 68]},
+        {"kind": "button", "id": "cooler", "style": "key", "text": "-", "flags": ["repeat"], "ctx": -5, "on_event": "wanted_step", "want": [0, 68]},
+        {"kind": "box", "flags": ["rest"]},
+        {"kind": "box", "flags": ["row"], "gap": 4, "want": [0, 40], "children": [
+          {"kind": "label", "text": "Heat", "flags": ["rest", "stretch"]},
+          {"kind": "switch", "id": "heat", "value": "heat", "max": 1, "want": [72, 40]}
+        ]}
+      ]}
+    ]
+  }
+}

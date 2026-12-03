@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 4,
+  "name": "Thermostat",
+  "say": "A ring with the room's temperature inside, and plus and minus for the one wanted.",
+  "code": "Two numbers, the room's temperature and the wanted one, in tenths of a degree. Plus and minus change the second. The first is yours to set, from a sensor or from the net.",
+  "least": [320, 240]
+}

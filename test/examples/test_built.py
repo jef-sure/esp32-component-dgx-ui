@@ -5,8 +5,8 @@ with an example.json) built for the computer showing the CYD and run, in an ESP-
 
 The example is copied into the work dir, its components taken from the folders given (dgx-ui and boards by
 override_path), the board chosen by boards' board_select.py host --as cyd_s028r, the program built and run with no
-window (SDL_VIDEODRIVER=offscreen), the example's script.txt of touches when it has one, for QUIT_MS, its glass written
-as <key>.ppm. It passes when the build and the run end with 0, the log has no line of an error of ESP-IDF ("E ("),
+window (SDL_VIDEODRIVER=offscreen), the example's script.txt of touches when it has one, for QUIT_MS or until 1.5 s
+after the script's last step, its glass written as <key>.ppm. It passes when the build and the run end with 0, the log has no line of an error of ESP-IDF ("E ("),
 the picture is not of one colour, and the log holds every line of the example's expect.txt when it has one.
 
 An example of RESTARTS is run again after it, in the same build, as the board started again with no touch: the flash
@@ -90,6 +90,12 @@ def build_and_run(project, boards, quit_ms=QUIT_MS, script=None):
     return code, "\n".join(log), shot
 
 
+def script_ms(script):
+    """How long a run with the script lasts: QUIT_MS, or 1.5 s after its last step when that is later."""
+    steps = [int(line.split()[0]) for line in script.read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    return max([QUIT_MS] + [last + 1500 for last in steps[-1:]])
+
+
 def pixels_of(ppm):
     """A picture of PPM: (width, the bytes of its pixels, three a pixel)."""
     data = ppm.read_bytes()
@@ -155,7 +161,7 @@ def main():
             continue
         project = copy_example(source, work, ui, boards)
         script = project / "script.txt"
-        code, log, shot = build_and_run(project, boards, script=script if script.is_file() else None)
+        code, log, shot = build_and_run(project, boards, script_ms(script) if script.is_file() else QUIT_MS, script if script.is_file() else None)
         expected = (source / "expect.txt").read_text().splitlines() if (source / "expect.txt").is_file() else []
         problems = [what for what, held in (("the run ended with " + str(code), code == 0), ("an error in the log", not any(line.startswith("E (") for line in log.splitlines())),
                                              ("no picture", shot is not None), ("a picture of one colour", shot is None or not one_colour(shot)))

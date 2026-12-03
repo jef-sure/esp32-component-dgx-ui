@@ -8,3 +8,4 @@
 | [clock](clock) | a page of the builder's pool: the time in large digits, the date, a bar of the seconds |
 | [controls_page](controls_page) | a page of the builder's pool: a switch, a slider, a stepper and a choice of three, each telling the program |
 | [settings](settings) | a page of the builder's pool: rows that scroll, their values kept in flash over a restart |
+| [thermostat](thermostat) | a page of the builder's pool: a ring of the temperature wanted, the room's inside it, + and - beside it |
