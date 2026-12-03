@@ -1,0 +1,19 @@
+{
+  "dgx-ui": 1,
+  "name": "settings_look",
+  "colors": {"paper": "#12161e", "ink": "#e8e8de", "fill": "#2c3c56", "border": "#44556a", "accent": "#f0a03c", "dim": "#9aa7b8"},
+  "styles": {
+    "text": {"fonts": ["text"], "flags": ["middle"]},
+    "value": {"fonts": ["text"], "align": "right", "flags": ["middle"]},
+    "title": {"fonts": ["text"], "align": "center", "flags": ["middle"]}
+  },
+  "looks": {
+    "label": {"draw": "text", "params": {"ink": "ink", "paper": null}},
+    "bar": {"draw": "box", "fill": "fill"},
+    "line": {"draw": "frame", "fill": "border", "params": {"border": "border", "width": 1}},
+    "rows": {"draw": "scroll", "params": {"track": "paper", "knob": "border", "focused": "ink", "arrows": null, "width": 6}},
+    "switch": {"draw": "switch", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border"}},
+    "slider": {"draw": "slider", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border", "track_h": 6}},
+    "dropdown": {"draw": "dropdown", "params": {"face": "fill", "pressed": "border", "focused": "ink", "disabled": "paper", "ink": "ink", "ink_disabled": "dim", "arrow": "dim"}}
+  }
+}

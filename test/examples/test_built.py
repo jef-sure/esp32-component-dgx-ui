@@ -8,7 +8,13 @@ override_path), the board chosen by boards' board_select.py host --as cyd_s028r,
 window (SDL_VIDEODRIVER=offscreen), the example's script.txt of touches when it has one, for QUIT_MS, its glass written
 as <key>.ppm. It passes when the build and the run end with 0, the log has no line of an error of ESP-IDF ("E ("),
 the picture is not of one colour, and the log holds every line of the example's expect.txt when it has one.
+
+An example of RESTARTS is run again after it, in the same build, as the board started again with no touch: the flash
+boards keeps in the build directory between runs is the one the run before left, and after the last restart the same
+flash made read-only, which NVS cannot take. A pixel of the picture after each run is held to a colour of the
+example's appearance.
 """
+import json
 import os
 import pathlib
 import shutil
@@ -20,6 +26,12 @@ BOARD = "cyd_s028r"
 IDF_PY = ([os.path.join(os.environ["IDF_PYTHON_ENV_PATH"], "bin", "python"), os.path.join(os.environ["IDF_PATH"], "tools", "idf.py")]
           if os.environ.get("IDF_PYTHON_ENV_PATH") and os.environ.get("IDF_PATH") else ["idf.py"])
 QUIT_MS = 4000
+# (a point of the screen lying down, the colour it shows after the first run, after a start again, after a start on a
+# flash that cannot be written): Settings keeps the switch Key clicks turned on by its script, the knob then at the right
+# and the track in accent; on a flash it cannot have it starts with its first value, off, the knob in ink at the left
+RESTARTS = {"settings": ((230, 156), ("accent", "accent", "ink"))}
+# what ESP-IDF itself logs of a flash file it cannot open for writing
+READ_ONLY_FLASH = ("linux_spiflash: Failed to open SPI FLASH emulation file", "partition: load_partitions returned")
 
 
 def component_copy(work, folder, name):
@@ -48,6 +60,17 @@ def copy_example(source, work, ui, boards):
     return project
 
 
+def run(project, quit_ms=QUIT_MS, script=None, shot_name=None):
+    """The program built for the computer run with no window: (code, log, ppm path or None)."""
+    elf = next((project / "build" / f"host_{BOARD}").glob("*.elf"), None)
+    shot = project / (shot_name or f"{project.name}.ppm")
+    env = dict(os.environ, SDL_VIDEODRIVER="offscreen", DGX_HOST_QUIT_MS=str(quit_ms), DGX_HOST_SHOT=str(shot))
+    if script:
+        env["DGX_HOST_SCRIPT"] = str(script)
+    ran = subprocess.run([str(elf)], capture_output=True, text=True, timeout=quit_ms / 1000 + 60, env=env, cwd=project)
+    return ran.returncode, ran.stdout + ran.stderr, shot if shot.exists() else None
+
+
 def build_and_run(project, boards, quit_ms=QUIT_MS, script=None):
     """The project built for the computer showing the board and run: (code, log, ppm path or None)."""
     log = []
@@ -62,18 +85,13 @@ def build_and_run(project, boards, quit_ms=QUIT_MS, script=None):
     log.append(built.stdout[-4000:] + built.stderr[-4000:])
     if built.returncode:
         return built.returncode, "\n".join(log), None
-    elf = next((project / "build" / host).glob("*.elf"), None)
-    shot = project / f"{project.name}.ppm"
-    env = dict(os.environ, SDL_VIDEODRIVER="offscreen", DGX_HOST_QUIT_MS=str(quit_ms), DGX_HOST_SHOT=str(shot))
-    if script:
-        env["DGX_HOST_SCRIPT"] = str(script)
-    ran = subprocess.run([str(elf)], capture_output=True, text=True, timeout=quit_ms / 1000 + 60, env=env, cwd=project)
-    log.append(ran.stdout + ran.stderr)
-    return ran.returncode, "\n".join(log), shot if shot.exists() else None
+    code, said, shot = run(project, quit_ms, script)
+    log.append(said)
+    return code, "\n".join(log), shot
 
 
-def one_colour(ppm):
-    """Whether a picture of PPM is of one colour."""
+def pixels_of(ppm):
+    """A picture of PPM: (width, the bytes of its pixels, three a pixel)."""
     data = ppm.read_bytes()
     parts, at = [], 0
     while len(parts) < 4:  # P6, width, height, the most
@@ -87,8 +105,40 @@ def one_colour(ppm):
             end += 1
         parts.append(data[at:end])
         at = end
-    pixels = data[at + 1:]
+    return int(parts[1]), data[at + 1:]
+
+
+def one_colour(ppm):
+    """Whether a picture of PPM is of one colour."""
+    _, pixels = pixels_of(ppm)
     return len({pixels[k:k + 3] for k in range(0, len(pixels), 3)}) <= 1
+
+
+def shows(ppm, point, colour):
+    """Whether a point of a picture of PPM is of a colour "#rrggbb", within what 16 bits a pixel keep of it."""
+    width, pixels = pixels_of(ppm)
+    at = 3 * (point[1] * width + point[0])
+    return all(abs(pixels[at + k] - int(colour[1 + 2 * k:3 + 2 * k], 16)) <= 12 for k in range(3))
+
+
+def restarts(source, project, key):
+    """The problems of an example of RESTARTS: its first picture, then two starts again, the last on its flash read-only."""
+    point, names = RESTARTS[key]
+    colours = json.loads(next((source / "main").glob("*_look.json")).read_text())["colors"]
+    flash = project / "build" / f"host_{BOARD}" / "flash.bin"
+    problems = [] if shows(project / f"{key}.ppm", point, colours[names[0]]) else [f"the first run: {point} not {names[0]}"]
+    for again, name in enumerate(names[1:], 1):
+        read_only = again == len(names) - 1
+        if read_only:
+            flash.chmod(0o444)
+        try:
+            code, log, shot = run(project, shot_name=f"{key}-{again}.ppm")
+        finally:
+            flash.chmod(0o644)
+        errors = [line for line in log.splitlines() if line.startswith("E (") and not (read_only and any(said in line for said in READ_ONLY_FLASH))]
+        problems += [f"start {again + 1}: {what}" for what, held in (("the run ended with " + str(code), code == 0), ("an error in the log", not errors),
+                                                                     (f"{point} not {name}", shot is not None and shows(shot, point, colours[name]))) if not held]
+    return problems
 
 
 def main():
@@ -110,6 +160,8 @@ def main():
         problems = [what for what, held in (("the run ended with " + str(code), code == 0), ("an error in the log", not any(line.startswith("E (") for line in log.splitlines())),
                                              ("no picture", shot is not None), ("a picture of one colour", shot is None or not one_colour(shot)))
                     if not held] + [f"not in the log: {line}" for line in expected if line and line not in log]
+        if not problems and key in RESTARTS:
+            problems = restarts(source, project, key)
         print(f"{key}: {'ok' if not problems else '; '.join(problems)}")
         if problems:
             failures.append(key)

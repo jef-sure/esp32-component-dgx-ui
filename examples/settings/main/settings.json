@@ -1,0 +1,40 @@
+{
+  "dgx-ui": 1,
+  "name": "settings",
+  "tree": {"kind": "box", "flags": ["column"], "children": [
+      {"kind": "box", "look": "bar", "flags": ["row"], "want": [0, 36], "children": [
+        {"kind": "label", "style": "title", "text": "Settings", "flags": ["rest", "stretch"]}
+      ]},
+      {"kind": "box", "id": "rows", "look": "rows", "flags": ["column", "scroll", "rest"], "pad": 8, "step": 44, "children": [
+        {"kind": "box", "flags": ["row"], "pad": 2, "want": [0, 44], "children": [
+          {"kind": "label", "text": "Brightness", "flags": ["rest", "stretch"]},
+          {"kind": "slider", "id": "brightness", "value": "brightness", "max": 100, "step": 5, "want": ["50%", 40], "on_event": "setting_changed"}
+        ]},
+        {"kind": "box", "look": "line", "want": [0, 1]},
+        {"kind": "box", "flags": ["row"], "pad": 2, "want": [0, 44], "children": [
+          {"kind": "label", "text": "Sound", "flags": ["rest", "stretch"]},
+          {"kind": "switch", "id": "sound", "value": "sound", "max": 1, "want": [80, 40], "on_event": "setting_changed"}
+        ]},
+        {"kind": "box", "look": "line", "want": [0, 1]},
+        {"kind": "box", "flags": ["row"], "pad": 2, "want": [0, 44], "children": [
+          {"kind": "label", "text": "Key clicks", "flags": ["rest", "stretch"]},
+          {"kind": "switch", "id": "clicks", "value": "clicks", "max": 1, "want": [80, 40], "on_event": "setting_changed"}
+        ]},
+        {"kind": "box", "look": "line", "want": [0, 1]},
+        {"kind": "box", "flags": ["row"], "pad": 2, "want": [0, 44], "children": [
+          {"kind": "label", "text": "Language", "flags": ["rest", "stretch"]},
+          {"kind": "dropdown", "id": "language", "value": "language", "max": 2, "text": "English\nDeutsch\nFrançais", "want": [140, 40], "on_event": "setting_changed"}
+        ]},
+        {"kind": "box", "look": "line", "want": [0, 1]},
+        {"kind": "box", "flags": ["row"], "pad": 2, "want": [0, 44], "children": [
+          {"kind": "label", "text": "Dim the screen", "flags": ["rest", "stretch"]},
+          {"kind": "dropdown", "id": "dim", "value": "dim", "max": 2, "text": "never\nafter 1 min\nafter 5 min", "want": [140, 40], "on_event": "setting_changed"}
+        ]},
+        {"kind": "box", "look": "line", "want": [0, 1]},
+        {"kind": "box", "flags": ["row"], "pad": 2, "want": [0, 44], "children": [
+          {"kind": "label", "text": "About", "flags": ["rest", "stretch"]},
+          {"kind": "label", "style": "value", "text": "dgx-ui", "flags": ["stretch"], "want": [140, 0]}
+        ]}
+      ]}
+    ]}
+}

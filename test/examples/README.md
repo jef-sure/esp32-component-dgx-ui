@@ -7,6 +7,8 @@ The examples of `examples/` are whole projects. Two checks hold every one of the
 - `python3 test/examples/test_built.py <work dir> <dgx-ui dir> <boards dir> [<key> ...]`, in an ESP-IDF shell: each
   built for the computer showing the CYD, its components the folders given, and run with no window, by its
   `script.txt` of touches when it has one; the run ends with 0, the log has no error, the picture is not of one colour.
+  Settings is started twice more in the same build with no touch, as a board restarted: the switch its script turned
+  on is on again, and on its flash made read-only it starts with its first values.
 
 ## The probe
 

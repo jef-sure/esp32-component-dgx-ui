@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 3,
+  "name": "Settings",
+  "say": "Rows that scroll under a finger, with values that stay after a restart.",
+  "code": "Five values, and two functions: one reads them from flash at the start, the other keeps one there when it changes.",
+  "least": [320, 240]
+}

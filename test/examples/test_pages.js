@@ -2,8 +2,10 @@
  * node test_pages.js <dgx-ui dir>: the page of every example of examples/ (a folder with an example.json), loaded by
  * the preview's module as the builder's panel loads it, at 320 x 240, 480 x 320 and 800 x 480 of 16 bits: its names
  * file when its call names one, its appearance and every page taken, verdict 0; every widget but a box shown, unless it
- * starts hidden, and of an area; none outside the screen; the picture not of one colour. A clock's time, as the page is loaded and before the program sets
- * any, reads as hours and minutes. With no example the check holds over nothing.
+ * starts hidden, and of an area; none outside the screen; the picture not of one colour. What a box of "scroll" holds is
+ * held across the screen alone, as it lies below the window when it is scrolled out; at 320 x 240 the box has more than
+ * it shows, or it would not be there. A clock's time, as the page is loaded and before the program sets any, reads as
+ * hours and minutes. With no example the check holds over nothing.
  */
 'use strict';
 const fs = require('fs');
@@ -60,9 +62,21 @@ function callsOf(text) {
                 const doc = description.read(text).doc;
                 const all = description.widgets(doc);
                 check(preview.count() === all.length, `${at}: every widget laid`);
+                const flagsOf = (widget) => [description.shown(description.valueOf(widget, 'flags'))].flat();
+                const scrolls = all.filter(({ widget }) => flagsOf(widget).includes('scroll')).map(({ path: where }) => where.join());
+                const inScroll = (where) => scrolls.some((one) => where.join().startsWith(one + ','));
                 all.forEach(({ path: where, widget }, i) => {
                     const box = preview.widget(i), kind = description.shown(description.valueOf(widget, 'kind'));
                     const hidden = [description.shown(description.valueOf(widget, 'state'))].flat().includes('hidden');
+                    if (flagsOf(widget).includes('scroll') && width === SCREENS[0][0]) {
+                        const lowest = Math.max(...all.map((one, k) => (inScroll(one.path) && one.path.join().startsWith(where.join() + ',') ? preview.widget(k).y + preview.widget(k).h : 0)));
+                        check(lowest > box.y + box.h, `${at}: the box of scroll [${where}] holds more than it shows: ${lowest} under ${box.y + box.h}`);
+                    }
+                    if (inScroll(where)) {
+                        if (kind !== 'box') check(box.w > 0 && box.h > 0, `${at}: ${kind} [${where}] of an area: ${JSON.stringify(box)}`);
+                        check(box.x >= 0 && box.x + box.w <= width, `${at}: ${kind} [${where}] across the screen: ${JSON.stringify(box)}`);
+                        return;
+                    }
                     if (kind !== 'box' && !hidden) check(box?.shown, `${at}: ${kind} [${where}] shown: ${JSON.stringify(box)}`);
                     if (!box || !box.shown) return;
                     if (kind !== 'box') check(box.w > 0 && box.h > 0, `${at}: ${kind} [${where}] of an area: ${JSON.stringify(box)}`);
