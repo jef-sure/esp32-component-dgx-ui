@@ -604,6 +604,51 @@ def with_lines(listed, lines, before=None):
     return "".join(rows[:before - 1]) + "".join(line + end for line in lines) + "".join(rows[before - 1:])
 
 
+# the files of the program the builder wrote, by the hash of their text: one of them is the builder's while it is as written,
+# and after a change, or a clone that has no list, the person's. A list of the project's own, as build/ is
+WRITTEN = ".dgx-ui/written.json"
+
+
+def digest(data):
+    """The hash a file is known by: of its bytes, every CRLF made LF, so that a line end of another editor keeps it ours."""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def written(root):
+    """The list of the files the builder wrote: path to hash; empty when there is none or it does not read."""
+    try:
+        with open(os.path.join(root, WRITTEN), "rb") as source:
+            listed = json.loads(source.read(LONGEST_BODY))
+    except (OSError, ValueError):
+        return {}
+    return {rel: hash_ for rel, hash_ in listed.items() if isinstance(rel, str) and isinstance(hash_, str)} if isinstance(listed, dict) else {}
+
+
+def keep_written(root, changes):
+    """The list given the hashes of files written, a None dropping a path; written whole, beside first."""
+    listed = written(root)
+    for rel, hash_ in changes.items():
+        if hash_ is None:
+            listed.pop(rel, None)
+        else:
+            listed[rel] = hash_
+    os.makedirs(os.path.join(root, os.path.dirname(WRITTEN)), exist_ok=True)
+    write_file(root, WRITTEN, (json.dumps(listed, indent=2, sort_keys=True) + "\n").encode())
+
+
+def state_of(root, rel, data):
+    """Whose a file of the project is, before data is written over it: "new" where none is, "same" where it holds data
+    already, "ours" while its hash is the one the list keeps, else "changed", the person's."""
+    path = os.path.join(root, rel)
+    if not os.path.isfile(path):
+        return "new"
+    with open(path, "rb") as source:
+        there = source.read()
+    if data is not None and there == data:
+        return "same"
+    return "ours" if written(root).get(rel) == digest(there) else "changed"
+
+
 class Journal:
     """What the builder's forms wrote to the disk, so that a write can be taken back: the last JOURNAL_KEPT writes, in the
     server's memory and gone with it. A write keeps the bytes each file had before it (None, a file not there) and the

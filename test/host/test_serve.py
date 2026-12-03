@@ -491,6 +491,29 @@ try:
     keys = [journal.done(str(project), journal.begin(str(project), [])) for _ in range(journal.JOURNAL_KEPT + 1)]
     check(keys[0] not in journal.entries and keys[-1] in journal.entries and len(journal.entries) == journal.JOURNAL_KEPT, "the journal keeps its last writes alone")
 
+    # whose a file of the program is: new where none is, ours while it is as the builder wrote it, a line end of another
+    # editor aside, changed by a byte or when the list is gone; a list that does not read is empty
+    own = work / "own"
+    (own / "main").mkdir(parents=True)
+    module, source = server_module(), own / "main" / "tiny.c"
+    check(module.state_of(str(own), "main/tiny.c", b"x") == "new", "a file not there: new")
+    source.write_bytes(b"int a;\nint b;\n")
+    module.keep_written(str(own), {"main/tiny.c": module.digest(source.read_bytes())})
+    check(module.state_of(str(own), "main/tiny.c", b"other") == "ours" and module.state_of(str(own), "main/tiny.c", b"int a;\nint b;\n") == "same",
+          "written and listed: ours; the same text: same")
+    source.write_bytes(b"int a;\r\nint b;\r\n")
+    check(module.state_of(str(own), "main/tiny.c", None) == "ours", "only its line ends made CRLF: still ours")
+    source.write_bytes(b"int a;\nint c;\n")
+    check(module.state_of(str(own), "main/tiny.c", None) == "changed", "a byte changed: the person's")
+    module.keep_written(str(own), {"main/tiny.c": module.digest(source.read_bytes())})
+    (own / ".dgx-ui" / "written.json").unlink()
+    check(module.state_of(str(own), "main/tiny.c", None) == "changed", "the list gone, as after a clone: the person's")
+    (own / ".dgx-ui" / "written.json").write_text("not json")
+    check(module.written(str(own)) == {}, "a list that does not read: empty")
+    module.keep_written(str(own), {"main/tiny.c": "x", "main/gone.c": "y"})
+    module.keep_written(str(own), {"main/gone.c": None})
+    check(module.written(str(own)) == {"main/tiny.c": "x"}, "a path dropped by None")
+
     # a body shorter than its length, the connection's writing side closed: refused, nothing written
     def short_body(close):
         connection = socket.create_connection(("127.0.0.1", port), timeout=40)
