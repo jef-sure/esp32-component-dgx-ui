@@ -1981,7 +1981,7 @@ const dgxUiBuilderStore = (() => {
             // ---- the appearance by its forms ----
 
             setTab(tab) {
-                this.tab = tab === 'appearance' || tab === 'names' ? tab : 'properties';
+                this.tab = ['page', 'appearance', 'names'].includes(tab) ? tab : 'properties';
             },
 
             choosePick(pick) {
@@ -2574,7 +2574,7 @@ const dgxUiBuilderStore = (() => {
                 if (!this.page) return { error: 'no page open: select one first' };
                 const plan = this.newAppearancePlan(name);
                 if (plan.wrong) return { error: english(plan.wrong) };
-                this.setTab('properties');
+                this.setTab('appearance');
                 return offer({ name }, { writes: [plan.path, `${plan.call} before the page's line`], style_font: this.project.fontNeeds[0]?.name ?? null });
             },
 

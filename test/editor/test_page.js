@@ -610,10 +610,25 @@ const { chrome, devtools } = require('./chrome');
         const addText = () => evaluate(`document.querySelector('.dgx-ui-builder .operations .add-button').textContent.trim()`);
         await until(`!!document.querySelector('.dgx-ui-builder .stage .empty-page')`, 'an empty page: what to do said on the panel');
         check(await addText() === 'Add into: Box', 'Add says where: into the box selected: ' + await addText());
-        check(await evaluate(`!!document.querySelector('.dgx-ui-builder .files .font-first button') &&
-                              !document.querySelector('.dgx-ui-builder .files > p.path').textContent.includes('made by') &&
-                              document.querySelector('.dgx-ui-builder .files details.more').textContent.includes('made by main/CMakeLists.txt:2')`),
-              'a font asked first; the call of the page under More');
+        /* four tabs, none closed: Widget begins with its kind; Page names the page's files, and its text by Edit as text;
+           Appearance, with none, its form, a font asked first; Names, with no names file, what one is for */
+        const tab = (word) => evaluate(`[...document.querySelectorAll('.dgx-ui-builder .tabs button')].find((one) => one.textContent.trim() === '${word}').click()`);
+        check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .tabs button')].map((one) => one.textContent.trim() + (one.disabled ? '!' : '')).join('|')`) ===
+              'Widget|Page|Appearance|Names', 'four tabs, none disabled');
+        check(await evaluate(`document.querySelector('.dgx-ui-builder .widget-tab .field .key')?.textContent.trim()`) === 'Kind', 'Widget begins with the kind');
+        await tab('Page');
+        await until(`(document.querySelector('.dgx-ui-builder .page-tab')?.textContent ?? '').includes('made by main/CMakeLists.txt:2')`, 'Page: the page\'s call');
+        await evaluate(`document.querySelector('.dgx-ui-builder .page-tab .as-text button').click()`);
+        await until(`${store}.view === 'text' && ${store}.text === 'page'`, 'Edit as text: the page\'s text');
+        await evaluate(`${store}.view = 'page'`);
+        await tab('Appearance');
+        await until(`!!document.querySelector('.dgx-ui-builder .files .font-first button') && !!document.querySelector('.dgx-ui-builder .files .new-page input')`,
+                    'Appearance: the form to make one, a font asked first');
+        await tab('Names');
+        await until(`(document.querySelector('.dgx-ui-builder .names-none')?.textContent ?? '').includes('no names file')`, 'Names: what a names file is for');
+        await evaluate(`${store}.choose('main/menu.json')`);
+        await until(`${store}.tab === 'names'`, 'a tab chosen holds over the page chosen again');
+        await tab('Widget');
         await evaluate(`document.querySelector('.dgx-ui-builder header .screen-button').click()`);
         await until(`document.querySelectorAll('.dgx-ui-builder header .screen-controls select').length === 3`, 'the screen\'s fields under its button');
         await evaluate(`document.querySelector('.dgx-ui-builder header .screen-button').click()`);
@@ -677,6 +692,7 @@ const { chrome, devtools } = require('./chrome');
         check(/dgx_ui_texts\(body_texts body\)\ndgx_font_need\(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS \$\{body_texts\} LETTERS "0123456789"\)\ndgx_fonts_files\(\)\n$/
               .test(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8')), 'its need and dgx_fonts_files() on the disk');
         /* the form filled as the agent fills it: the name typed in it before replaced, the form marked */
+        await evaluate(`${store}.setTab('appearance')`);
         await evaluate(`(() => { const input = document.querySelector('.dgx-ui-builder .files .new-page input'); input.value = 'other', input.dispatchEvent(new Event('input')); })()`);
         const offered = await evaluate(`${store}.agentAnswer('propose_appearance', { name: 'look', why: 'colours for the page' })`);
         check(offered.shown && offered.writes[0] === 'main/look.json' && offered.style_font === 'body', 'an appearance proposed: its file and its style\'s font said');

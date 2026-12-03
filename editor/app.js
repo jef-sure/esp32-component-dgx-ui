@@ -29,6 +29,8 @@ const dgxUiBuilderMount = (() => {
     // a list shows the name and, after it, the word the file holds
     const KIND_WORDS = { box: 'Box', frame: 'Frame', label: 'Label', picture: 'Picture', icon: 'Icon', list: 'List', switch: 'Switch',
                          slider: 'Slider', button: 'Button', input: 'Input field', dropdown: 'Dropdown', own: 'The program\'s own', radio: 'Radio button' };
+    // the tabs of the pane beside the panel: the widget selected, the page's files, its appearance, its names file
+    const TAB_WORDS = { properties: 'Widget', page: 'Page', appearance: 'Appearance', names: 'Names' };
     // what a widget that draws nothing lacks, said on its stand-in (store.js standIns)
     const STAND_IN_WORDS = { picture: 'no picture chosen yet', children: 'an empty box', look: 'no look yet' };
     const LOOK_WORDS = { box: 'Plain box', frame: 'Frame', nine: 'Frame of nine pictures', scroll: 'Scrolling box', text: 'One line of text',
@@ -111,6 +113,11 @@ const dgxUiBuilderMount = (() => {
                       'their fonts, and the looks; the program then packs its colours (docs: dgx_ui_appearance.h).',
         noAppearanceShort: 'No appearance yet: the colours of the page, and the fonts of its texts. Make one:',
         fontFirst: 'Add a font first: the style text of the appearance then takes it.',
+        appearanceByHand: 'This page has no appearance, and its call in the CMakeLists is not one the builder can add it to: the line ' +
+                          'dgx_ui_appearance() and APPEARANCE in the page\'s call are written by hand.',
+        appearanceAtRunTime: 'A page read at run time: the appearance it is tried on is chosen in the Page tab.',
+        namesNone: 'This page has no names file, so its names follow the rule: a value volume is the program\'s variable volume, an event ' +
+                   'is its function of that name. A names file says otherwise, name by name, and names the program\'s own looks and pictures.',
         noStyleFont: 'The project has no font yet: Add a font opens its form under Fonts, and the font added goes into this style.',
         textSize: 'The size of the buffer the program writes the text into by dgx_ui_text_set(), in bytes of UTF-8, its ending 0 among ' +
                   'them: a Latin letter takes 1, a Cyrillic one 2, a mark such as « or — 2 or 3, so fewer letters fit than bytes. A longer ' +
@@ -1332,38 +1339,25 @@ const dgxUiBuilderMount = (() => {
             watch(() => store.proposal?.n, () => {
                 if (store.proposal?.kind === 'appearance') lookName.value = store.proposal.values.name;
             });
-            return { ...words, lookName, lookPlan };
+            // the widget selected, named as its row of the tree
+            const selectedName = computed(() => {
+                const item = store.tree.find((one) => one.key === store.selection.join('.'));
+                return item ? words.widgetName(item) + (item.text ? ` “${item.text.split('\\n')[0]}”` : '') : '';
+            });
+            return { ...words, lookName, lookPlan, selectedName, TAB_WORDS };
         },
         template: `
             <aside class="pane properties">
-                <p v-if="store.page" class="tabs">
-                    <button :class="{ here: store.tab === 'properties' }" @click="store.setTab('properties')">{{ t('Properties') }}</button>
-                    <button :class="{ here: store.tab === 'appearance' }" :disabled="!store.page.appearance"
-                            @click="store.setTab('appearance')">{{ t('Appearance') }}</button>
-                    <button :class="{ here: store.tab === 'names' }" :disabled="!store.page.names"
-                            @click="store.setTab('names')">{{ t('Names') }}</button></p>
-                <appearance-pane v-if="store.page && store.tab === 'appearance' && store.page.appearance"></appearance-pane>
-                <names-pane v-else-if="store.page && store.tab === 'names' && store.page.names"></names-pane>
-                <template v-else>
-                <div v-if="store.page" class="files">
-                    <div class="heading">{{ t('The page') }}</div>
+                <p v-if="store.page" class="tabs" role="tablist">
+                    <button v-for="(word, tab) in TAB_WORDS" :key="tab" role="tab" :class="{ here: store.tab === tab }" :aria-selected="store.tab === tab"
+                            @click="store.setTab(tab)">{{ t(word) }}</button></p>
+                <div v-if="store.page && store.tab === 'page'" class="files page-tab">
+                    <p class="as-text"><button @click="store.showText('page')">{{ t('Edit as text') }}</button></p>
                     <p class="path">{{ store.page.path }}</p>
                     <template v-if="store.page.from">
-                        <p v-if="store.page.appearance">{{ t('Appearance') }}: <code>{{ store.page.appearance }}</code></p>
-                        <div v-if="store.canAddAppearance" class="new-page" :class="{ proposed: store.proposal?.kind === 'appearance' }">
-                            <p v-if="store.proposal?.kind === 'appearance'" class="proposed-note">{{ t('The agent filled this in: look it over and press {0}.', t('Make an appearance')) }}</p>
-                            <p class="note" :title="t(LONG_TEXTS.noAppearance)">{{ t(LONG_TEXTS.noAppearanceShort) }}</p>
-                            <p v-if="!store.project.fontNeeds.length && store.canAddFont" class="note font-first">{{ t(LONG_TEXTS.fontFirst) }}
-                                <button @click="store.askFont(null, 0)">{{ t('Add a font') }}</button></p>
-                            <label>{{ t('Name') }} <input type="text" v-model="lookName" spellcheck="false"></label>
-                            <p v-if="lookPlan.wrong" class="wrong">{{ t(lookPlan.wrong[0], ...lookPlan.wrong.slice(1)) }}</p>
-                            <p v-else class="note">{{ t('{0}, {1} before the page\\'s line, and APPEARANCE {2} in it', lookPlan.path, lookPlan.call, lookName + '.json') }}</p>
-                            <button @click="store.addAppearance(lookName.trim())" :disabled="!!lookPlan.wrong">{{ t('Make an appearance') }}</button>
-                        </div>
-                        <details class="more"><summary>{{ t('Details') }}</summary>
-                            <p>{{ t('made by {0}', store.page.from) }}</p>
-                            <p>{{ t('Names file') }}: <code>{{ store.page.names ?? t('none, by the rule') }}</code></p>
-                            <p>{{ t('Appearance') }}: <code>{{ store.page.appearance ?? t('none') }}</code></p></details>
+                        <p class="note">{{ t('made by {0}', store.page.from) }}</p>
+                        <p>{{ t('Names file') }}: <code>{{ store.page.names ?? t('none, by the rule') }}</code></p>
+                        <p>{{ t('Appearance') }}: <code>{{ store.page.appearance ?? t('none') }}</code></p>
                     </template>
                     <template v-else>
                         <label>{{ t('Names file') }}
@@ -1376,17 +1370,38 @@ const dgxUiBuilderMount = (() => {
                             <option v-for="one in store.project.appearances" :key="one.path" :value="one.path">{{ one.path }}</option>
                             </select></label>
                     </template>
-                    <p class="buttons">
-                        <button @click="store.showText('page')">{{ t('Text of the page') }}</button>
-                        <button v-if="store.page.names" @click="store.showText('names')">{{ t('Names file') }}</button>
-                        <button v-if="store.page.appearance" @click="store.showText('appearance')">{{ t('Appearance') }}</button>
-                    </p>
                 </div>
-                <div v-if="store.selected">
-                    <div class="heading">{{ t('Properties') }}</div>
+                <template v-else-if="store.page && store.tab === 'appearance'">
+                    <template v-if="store.page.appearance">
+                        <p class="as-text"><button @click="store.showText('appearance')">{{ t('Edit as text') }}</button></p>
+                        <appearance-pane></appearance-pane>
+                    </template>
+                    <div v-else-if="store.canAddAppearance" class="files">
+                        <div class="new-page" :class="{ proposed: store.proposal?.kind === 'appearance' }">
+                            <p v-if="store.proposal?.kind === 'appearance'" class="proposed-note">{{ t('The agent filled this in: look it over and press {0}.', t('Make an appearance')) }}</p>
+                            <p class="note" :title="t(LONG_TEXTS.noAppearance)">{{ t(LONG_TEXTS.noAppearanceShort) }}</p>
+                            <p v-if="!store.project.fontNeeds.length && store.canAddFont" class="note font-first">{{ t(LONG_TEXTS.fontFirst) }}
+                                <button @click="store.askFont(null, 0)">{{ t('Add a font') }}</button></p>
+                            <label>{{ t('Name') }} <input type="text" v-model="lookName" spellcheck="false"></label>
+                            <p v-if="lookPlan.wrong" class="wrong">{{ t(lookPlan.wrong[0], ...lookPlan.wrong.slice(1)) }}</p>
+                            <p v-else class="note">{{ t('{0}, {1} before the page\\'s line, and APPEARANCE {2} in it', lookPlan.path, lookPlan.call, lookName + '.json') }}</p>
+                            <button @click="store.addAppearance(lookName.trim())" :disabled="!!lookPlan.wrong">{{ t('Make an appearance') }}</button>
+                        </div>
+                    </div>
+                    <p v-else class="note">{{ t(store.page.from ? LONG_TEXTS.appearanceByHand : LONG_TEXTS.appearanceAtRunTime) }}</p>
+                </template>
+                <template v-else-if="store.page && store.tab === 'names'">
+                    <template v-if="store.page.names">
+                        <p class="as-text"><button @click="store.showText('names')">{{ t('Edit as text') }}</button></p>
+                        <names-pane></names-pane>
+                    </template>
+                    <div v-else class="files names-none"><p class="note">{{ t(LONG_TEXTS.namesNone) }}</p></div>
+                </template>
+                <div v-else-if="store.selected" class="widget-tab">
+                    <div class="heading">{{ selectedName }}</div>
                     <field v-for="field in store.fields.filter((one) => one.key !== 'editor' || one.present)" :key="store.selection.join('.') + '/' + field.key" :field="field"></field>
                 </div>
-                </template>
+                <p v-else-if="store.page" class="note">{{ t('Select a widget on the panel or in the tree.') }}</p>
                 <agent-pane v-if="store.agent && store.dialog"></agent-pane>
             </aside>
         `,
