@@ -798,6 +798,12 @@ const dgxUiBuilderStore = (() => {
             palette: false, // the kinds to add, shown at once
             sampling: null, // the page drawn in the font the form says: {face, size}; null, in the page's own fonts
             importFor: null, // the widget a PNG is imported for, by its path: given the picture when it is taken
+            examples: null, // the pool of examples, [{key, name, say, code, needs, least, pages}]; null: a host with none
+            example: null, // the example on the panel, not written: its about, files, lines, main, page, look
+            startRefused: [], // the files of the person's that keep the example looked at from being started
+            code: null, // the program's files: {main: {path, state}, sources: [{path, whose}]}; null: a host that says none
+            lacks: [], // the names of the open page that its own source lacks, which the person adds
+            pasteText: null, // the main source of the last start, to paste: the person's main source runs no page of the builder's
             fontForm: null, // Add a font open in place of the pane beside the panel: {name, postscript, size: {value, unit}, bits, letters, filter}
             agentWhys: [], // the whys of the agent's edits, the last ten: said at the foot where the dialog is the hosting page's
             appearanceError: null, // the appearance's text not read: {at, byte, why}
@@ -816,6 +822,27 @@ const dgxUiBuilderStore = (() => {
             canSizeFont: (state) => !!state.raw.host && (!!state.raw.host.sizeFont || (!!state.raw.host.inPlace && !state.raw.host.addFont)),
             canAddFont: (state) => !!state.project?.components.length && !!state.raw.host && (!!state.raw.host.addFont || !!state.raw.host.inPlace),
             canMakeFonts: (state) => typeof state.raw.host?.makeFonts === 'function',
+            // whether the example looked at can be started: a host that starts one, and a screen it was made for
+            canStart() {
+                const least = this.example?.least;
+                return typeof this.raw.host?.startExample === 'function' && !!this.example &&
+                    (!Array.isArray(least) || (this.screen.width >= least[0] && this.screen.height >= least[1]));
+            },
+            // what starting from the example looked at writes, a row a file: {path, what}, what one of page, look, code, file,
+            // picture, lists, main; the main source's row says whose it is
+            startPlan() {
+                const one = this.example;
+                if (!one) return [];
+                const folder = this.page?.from?.split('/CMakeLists.txt:')[0] ?? this.project?.components[0] ?? 'main';
+                const rows = Object.keys(one.files).map((rel) => ({ path: `${folder}/${rel}`, what: rel === one.page ? 'page' : rel === one.look ? 'look'
+                    : rel.endsWith('.c') ? 'code' : 'file' }));
+                rows.push(...Object.keys(one.binary ?? {}).map((rel) => ({ path: `${folder}/${rel}`, what: 'picture' })));
+                if (!this.project?.boards) rows.push({ path: `${folder}/display.c`, what: 'display' });
+                rows.push({ path: `${folder}/CMakeLists.txt`, what: 'lists', count: one.lines.length });
+                const main = this.code?.main;
+                rows.push({ path: main?.path ?? `${folder}/main.c`, what: 'main', state: main?.state ?? 'none' });
+                return rows;
+            },
             // whether the last write of a form can be taken back: the server's journal holds it
             canUndoWrite: (state) => !!state.lastWrite && typeof state.raw.host?.undo === 'function',
             // whether the page open may be given an appearance: made by a call, of a component, with none
@@ -1043,8 +1070,21 @@ const dgxUiBuilderStore = (() => {
                     this.say('not taken back: {0}', [String(error?.message ?? error)], true);
                     return false;
                 }
+                const lost = await this.readAgain(this.current);
+                this.say('taken back: {0}', [restored.join(', ')]);
+                for (const path of lost.filter((one) => one.endsWith('.json') && !this.project.pages.some((page) => page.path === one) && this.raw.pageTexts?.[one]))
+                    this.say('The page {0} is taken back with its unsaved changes.', [path], true);
+                const others = lost.filter((one) => !this.raw.pageTexts?.[one]);
+                if (others.length) this.say('{0}: not saved, and gone with the write taken back', [others.join(', ')], true);
+                return true;
+            },
+
+            // the project read again after the server wrote it: the texts not saved kept, with their histories, but those of a
+            // file no longer there, given back; the page to open, else the one open, else the first
+            async readAgain(open) {
                 const kept = Object.fromEntries(this.dirty.map((path) => [path, this.files[path].text]));
-                const histories = this.raw.histories, current = this.current;
+                this.raw.pageTexts = Object.fromEntries(this.project.pages.map((page) => [page.path, true]));
+                const histories = this.raw.histories, host = this.raw.host;
                 await this.open(host);
                 const lost = [];
                 for (const [path, text] of Object.entries(kept)) {
@@ -1052,11 +1092,87 @@ const dgxUiBuilderStore = (() => {
                     else lost.push(path);
                 }
                 for (const [path, history] of histories) if (this.files[path]) this.raw.histories.set(path, history);
-                if (current && this.project.pages.some((page) => page.path === current)) this.choose(current);
+                if (open && this.project.pages.some((page) => page.path === open)) this.choose(open);
                 else if (this.current) this.choose(this.current);
-                this.giveAll();
-                this.say('taken back: {0}', [restored.join(', ')]);
-                if (lost.length) this.say('{0}: not saved, and gone with the write taken back', [lost.join(', ')], true);
+                if (this.current) this.giveAll();
+                return lost;
+            },
+
+            // ---- the pool of examples: looked at on the panel, started from, the program's files after ----
+
+            async loadExamples() {
+                const host = this.raw.host;
+                if (typeof host?.examples !== 'function') return void (this.examples = null);
+                try {
+                    this.examples = await host.examples();
+                } catch (error) {
+                    this.examples = [], this.say('the examples not read: {0}', [String(error?.message ?? error)], true);
+                }
+            },
+
+            async loadCode() {
+                const host = this.raw.host;
+                if (typeof host?.code !== 'function') return void (this.code = null);
+                try {
+                    this.code = await host.code();
+                } catch {
+                    this.code = null;
+                }
+                if (this.code?.main?.state === 'ours') this.pasteText = null; // the main source runs a page the builder wrote
+            },
+
+            // an example on the panel before anything is written: its appearance and page given to the preview, no file of the
+            // project touched, the finger on it as on the board
+            async lookAt(key) {
+                const host = this.raw.host, preview = this.raw.preview;
+                if (typeof host?.exampleFiles !== 'function') return false;
+                let files;
+                try {
+                    files = await host.exampleFiles(key);
+                } catch (error) {
+                    this.say('{0}: {1}', [key, String(error?.message ?? error)], true);
+                    return false;
+                }
+                const about = (this.examples ?? []).find((one) => one.key === key) ?? { key };
+                const look = files.lines.map((line) => /^dgx_ui_appearance\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
+                const page = about.pages?.[0] ?? Object.keys(files.files).find((rel) => rel.endsWith('.json') && rel !== look);
+                this.example = { ...about, ...files, page, look };
+                this.startRefused = [];
+                preview.names(null);
+                this.verdicts.appearance = look ? preview.appearance(files.files[look] ?? null, undefined) : (preview.appearance(null), null);
+                this.verdicts.page = preview.page(files.files[page] ?? '');
+                this.notes = preview.notes(), this.shown = preview.shown(), this.wakeAt = 0, this.box = null, this.trying = true, this.version++;
+                return this.verdicts.page.code === 0;
+            },
+
+            leaveExample() {
+                this.example = null, this.trying = false, this.startRefused = [];
+                if (this.current) this.giveAll();
+                else this.raw.preview.page(''), this.version++;
+            },
+
+            // the example written into the project by the server, all at once: the project read again, its page opened, the
+            // write kept for Undo; files of the person's in the way named, nothing written
+            async startFrom(key, folder) {
+                const host = this.raw.host;
+                if (typeof host?.startExample !== 'function') return false;
+                let made;
+                try {
+                    made = await host.startExample({ key, folder, screen: { width: this.screen.width, height: this.screen.height } });
+                } catch (error) {
+                    this.startRefused = error.paths ?? [];
+                    this.say('{0} not started: {1}', [key, this.startRefused.length ? this.startRefused.join(', ') : String(error?.message ?? error)], true);
+                    return false;
+                }
+                const page = `${folder}/${(this.examples ?? []).find((one) => one.key === key)?.pages?.[0] ?? `${key}.json`}`;
+                this.example = null, this.trying = false, this.startRefused = [];
+                await this.readAgain(page);
+                this.pasteText = made.paste ?? null;
+                this.say('Made {0}. Added lines to {1}.', [made.written.join(', '), `${folder}/CMakeLists.txt`]);
+                this.wrote(made);
+                await this.loadCode();
+                if (made.paste) this.pasteText = made.paste;
+                this.setTab('page');
                 return true;
             },
 
@@ -1085,6 +1201,8 @@ const dgxUiBuilderStore = (() => {
                 else if (this.canAddPage) this.say('no page yet: New page, under Pages, makes the first');
                 else this.say('no description of a page found: no dgx_ui_tree() in the CMakeLists, no file holding "dgx-ui" and "tree"');
                 await this.makeFonts();
+                await this.loadExamples();
+                await this.loadCode();
             },
 
             // what New page would make of a name and a component's folder: {path, lists, call, names, appearance, wrong}, wrong
@@ -1791,6 +1909,7 @@ const dgxUiBuilderStore = (() => {
             choose(path) {
                 const page = this.project?.pages.find((one) => one.path === path);
                 if (!page) return false;
+                this.example = null, this.startRefused = []; // a page chosen leaves the example looked at
                 if (page.appearance !== this.page?.appearance) this.pick = [];
                 if (page.names !== this.page?.names) this.namesPick = [];
                 this.current = path, this.view = 'page', this.text = 'page', this.cursor = null, this.trying = false, this.events = [];
@@ -1848,7 +1967,7 @@ const dgxUiBuilderStore = (() => {
             // dgx_ui_appearance() is read on its own names file, or by the rule with none, as dgx_ui_c -a reads it
             giveAll() {
                 const page = this.page;
-                if (!page) return;
+                if (!page || this.example) return; // an example looked at holds the panel until it is left
                 const said = this.giveFiles(page);
                 this.verdicts.names = said.names, this.verdicts.appearance = said.appearance;
                 this.loadAppearance();
@@ -2054,7 +2173,7 @@ const dgxUiBuilderStore = (() => {
             // the time given: the page drawn where it changed, its events read; true when pixels were written
             paint(now) {
                 const preview = this.raw.preview;
-                if (!preview || !this.current || now < this.wakeAt) return false;
+                if (!preview || (!this.current && !this.example) || now < this.wakeAt) return false;
                 const drew = preview.paint(now);
                 this.raw.laid = `${this.version}|${this.screen.width}x${this.screen.height}`; // the layout of the page as it is now
                 this.wakeAt = now + Math.min(preview.wake(now), WAKE_MOST);

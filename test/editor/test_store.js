@@ -919,6 +919,60 @@ const boxOf = (store, widgetPath) => {
               'a names file that lacks the look checkbox: the switch\'s own look, not refused for it: ' + named.store.files['main/one.json'].text + JSON.stringify(named.store.verdicts.page));
     }
 
+    /* ---- the pool of examples: one looked at on the panel with no file touched, left; started by the host as the server
+       starts one, the project read again and its page opened, the write kept for Undo; undone after an edit of the new
+       page, the edit said gone with it; a host with no pool: none ---- */
+    {
+        const pool = path.join(__dirname, '..', 'host', 'examples');
+        const read = (key, rel) => fs.readFileSync(path.join(pool, key, 'main', rel), 'utf8');
+        const lists = 'idf_component_register(SRCS "main.c")\n';
+        const files = { 'main/CMakeLists.txt': bytes(lists), 'main/main.c': bytes('void app_main(void) {}\n') };
+        const asked = [];
+        const extra = {
+            examples: async () => [{ key: 'tiny', name: 'Tiny', say: 'a clock', code: 'one function', least: [240, 240], pages: ['tiny.json'], order: 1 }],
+            exampleFiles: async (key) => ({ files: Object.fromEntries(['tiny.c', 'tiny.json', 'tiny_look.json'].map((rel) => [rel, read(key, rel)])), binary: {},
+                                            lines: fs.readFileSync(path.join(pool, key, 'main', 'CMakeLists.txt'), 'utf8').split('\n').slice(1).filter(Boolean),
+                                            main: read(key, 'main.c') }),
+            startExample: async (one) => {
+                asked.push(one);
+                for (const rel of ['tiny.c', 'tiny.json', 'tiny_look.json']) files[`main/${rel}`] = bytes(read('tiny', rel));
+                files['main/CMakeLists.txt'] = bytes(lists + fs.readFileSync(path.join(pool, 'tiny', 'main', 'CMakeLists.txt'), 'utf8').split('\n').slice(1).join('\n'));
+                return { written: ['main/tiny.c', 'main/tiny.json', 'main/tiny_look.json', 'main/main.c'], left: [], lines: [], main: { path: 'main/main.c', did: 'written' },
+                         paste: null, undo: 'w5' };
+            },
+            code: async () => ({ main: { path: 'main/main.c', state: files['main/tiny.c'] ? 'ours' : 'pristine' }, sources: files['main/tiny.c'] ? [{ path: 'main/tiny.c', whose: 'ours' }] : [] }),
+            undo: async () => {
+                for (const rel of ['tiny.c', 'tiny.json', 'tiny_look.json']) delete files[`main/${rel}`];
+                files['main/CMakeLists.txt'] = bytes(lists);
+                return ['main/CMakeLists.txt', 'main/tiny.json'];
+            },
+        };
+        const { store } = await storeOf(files, 'project', true, extra);
+        check(store.examples?.length === 1 && store.examples[0].key === 'tiny' && store.code?.main.state === 'pristine', 'the pool read, the main source pristine');
+        const before = JSON.stringify(Object.keys(store.files));
+        check(await store.lookAt('tiny') && store.verdicts.page.code === 0 && store.trying && JSON.stringify(Object.keys(store.files)) === before,
+              'an example looked at: drawn, tried, no file of the project touched: ' + JSON.stringify(store.verdicts.page));
+        check(same(store.startPlan.map((row) => row.what), ['code', 'page', 'look', 'display', 'lists', 'main']) && store.startPlan.at(-1).state === 'pristine',
+              'what starting from it writes: ' + JSON.stringify(store.startPlan));
+        store.setScreen({ width: 200, height: 200, depth: 16, unit: 1 });
+        check(!store.canStart, 'a screen smaller than the example was made for: not started');
+        store.setScreen({ width: 320, height: 240, depth: 16, unit: 1 });
+        check(store.canStart, 'a screen it was made for: started');
+        store.leaveExample();
+        check(!store.example && !store.trying, 'left');
+        await store.lookAt('tiny');
+        check(await store.startFrom('tiny', 'main') && same(asked[0], { key: 'tiny', folder: 'main', screen: { width: 320, height: 240 } }),
+              'started by the host with the screen: ' + JSON.stringify(asked));
+        check(store.current === 'main/tiny.json' && store.project.pages.length === 1 && store.lastWrite?.id === 'w5' && store.tab === 'page' &&
+              store.code.sources.length === 1, 'the page opened, the write kept, the program\'s files read');
+        store.select([]), store.addChild('label');
+        check(store.dirty.includes('main/tiny.json'), 'the new page edited');
+        check(await store.undoWrite() && !store.files['main/tiny.json'] && store.said.some((one) => one.text === 'The page {0} is taken back with its unsaved changes.'),
+              'undone: the page and its edit gone, said: ' + JSON.stringify(store.said.slice(-3)));
+        const { store: plain } = await storeOf(files, 'project', true);
+        check(plain.examples === null && !(await plain.lookAt('tiny')), 'a host with no pool: none');
+    }
+
     /* ---- a names file begun from the Names tab, by the files of a host that writes in place: the names the page uses by
        the rule, NAMES in its call before APPEARANCE, the page taken on it ---- */
     {
