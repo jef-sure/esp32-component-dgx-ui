@@ -777,9 +777,12 @@ def journaled(journal, root, rels, write):
 
 def written_by(path, asked):
     """The files a call of the forms may write, for the journal: None for a call that writes none of the project's."""
-    if path == "/project/fonts":
+    if path in ("/project/fonts", "/project/code/lacks"):
         return None
     asked = asked if isinstance(asked, dict) else {}
+    if path == "/project/code/add":
+        rel = asked.get("path")
+        return [rel, WRITTEN] if isinstance(rel, str) and not rel.startswith("/") and ".." not in rel.split("/") else []
     folder = asked.get("folder")
     if path in ("/project/font-size", "/project/font-remove"):
         lists = asked.get("lists")
@@ -787,6 +790,9 @@ def written_by(path, asked):
     if not isinstance(folder, str) or not PAGE_FOLDER.fullmatch(folder):
         return []
     rels = [f"{folder}/CMakeLists.txt"] + ([f"{folder}/images.txt"] if path == "/project/images" else [])
+    if path == "/project/program":
+        page = asked.get("page")
+        return rels + [WRITTEN] + ([f"{folder}/{page}.c"] if isinstance(page, str) and PAGE_NAME.fullmatch(page) else [])
     name = asked.get("name")
     if path in ("/project/page", "/project/appearance", "/project/names") and isinstance(name, str) and PAGE_NAME.fullmatch(name):
         rels.append(f"{folder}/{name}.txt" if path == "/project/names" else f"{folder}/{name}.json")
@@ -1685,6 +1691,96 @@ def start_example(root, pool, asked):
     return {"written": written_now, "left": left, "lines": plan["added"], "main": {"path": main["path"], "did": did}, "paste": paste}, None
 
 
+PROGRAM_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_ui_program[ \t]*\(", re.IGNORECASE)
+C_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
+
+
+def program_sources(root):
+    """The program's sources the project's dgx_ui_program() lines name, from the folder of each CMakeLists."""
+    found = []
+    for rel, text in project_lists(root).items():
+        clean = without_comments(text)
+        for call in PROGRAM_CALL.finditer(clean):
+            for word in call_words(clean, call.end()):
+                path = posixpath.normpath(posixpath.join(posixpath.dirname(rel), word))
+                if word.endswith(".c") and not word.startswith("/") and not path.startswith("../") and path not in found:
+                    found.append(path)
+    return found
+
+
+def program_code(root):
+    """The program's files, as the Page tab lists them: the main source and its state, and each source a line names, the
+    builder's while it is as written."""
+    return {"main": main_state(root),
+            "sources": [{"path": rel, "whose": "ours" if state_of(root, rel, None) == "ours" else "yours"} for rel in program_sources(root)
+                        if os.path.isfile(os.path.join(root, rel))]}
+
+
+def code_lacks(root, asked):
+    """The names of the program a page uses that stand as a whole word in no .c of its folder: ({"lacks"}, None). The
+    text of the sources is searched, not parsed."""
+    folder, names = (asked.get("folder"), asked.get("names")) if isinstance(asked, dict) else (None, None)
+    if not isinstance(folder, str) or not PAGE_FOLDER.fullmatch(folder):
+        return None, "a component's folder: main/ or components/<name>/"
+    if not isinstance(names, list) or len(names) > 500 or not all(isinstance(name, str) and C_NAME.fullmatch(name) for name in names):
+        return None, "the names are names of C"
+    texts = []
+    try:
+        entries = sorted(os.listdir(os.path.join(root, folder)))
+    except OSError:
+        entries = []
+    for name in entries:
+        path = os.path.join(root, folder, name)
+        if name.endswith(".c") and os.path.isfile(path) and inside(root, os.path.realpath(path)):
+            with open(path, encoding="utf-8", errors="replace") as source:
+                texts.append(source.read(LONGEST_BODY))
+    return {"lacks": [name for name in names if not any(re.search(rf"(?<![A-Za-z0-9_]){name}(?![A-Za-z0-9_])", text) for text in texts)]}, None
+
+
+def code_add(root, asked):
+    """Text appended to a source of the program the builder wrote and nobody changed since: ({}, None), or (None,
+    "yours") for one that is the person's."""
+    rel, text = (asked.get("path"), asked.get("text")) if isinstance(asked, dict) else (None, None)
+    if not isinstance(rel, str) or rel not in program_sources(root) or not os.path.isfile(os.path.join(root, rel)):
+        return None, "a source of the program a dgx_ui_program() line names"
+    if not isinstance(text, str) or len(text.encode()) > LONGEST_BODY:
+        return None, "the text to add"
+    if state_of(root, rel, None) != "ours":
+        return None, "yours"
+    with open(os.path.join(root, rel), "rb") as source:
+        there = source.read()
+    after = there + (b"" if not there or there.endswith(b"\n") else b"\n") + text.encode()
+    write_file(root, rel, after)
+    keep_written(root, {rel: digest(after)})
+    return {}, None
+
+
+def new_program(root, asked):
+    """The program's part of a page that came from no example: {"folder", "page", "text"}, <folder>/<page>.c made of the
+    text, dgx_ui_program(<page>.c) at the end of the folder's CMakeLists, the source kept in the list. ({"path", "call"},
+    None), or (None, what is wrong): a file there already."""
+    folder, page, text = (asked.get("folder"), asked.get("page"), asked.get("text")) if isinstance(asked, dict) else (None, None, None)
+    lists, listed, problem = component_lists(root, folder)
+    if problem:
+        return None, problem
+    if not isinstance(page, str) or not PAGE_NAME.fullmatch(page) or page.lower().startswith("dgx_"):
+        return None, "a page's name is a name of C of at most 23 characters, not of dgx_"
+    if not isinstance(text, str) or len(text.encode()) > LONGEST_BODY:
+        return None, "the text of the source"
+    rel = f"{folder}/{page}.c"
+    if os.path.lexists(os.path.join(root, rel)):
+        return None, f"{rel}: a file there already"
+    call = f"dgx_ui_program({page}.c)"
+    write_file(root, rel, text.encode())
+    try:
+        write_file(root, lists, with_lines(listed, [call]).encode())
+    except OSError:
+        os.remove(os.path.join(root, rel))
+        raise
+    keep_written(root, {rel: digest(text.encode())})
+    return {"path": rel, "call": call}, None
+
+
 # the types of what editor/ holds, a fixed table: a guess of the system's (mimetypes reads the registry of Windows and
 # /etc/mime.types) that took .js for text/plain would keep the page's scripts from running
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -1809,6 +1905,8 @@ class Calls:
         root = self.root
         if path == "/project":
             return self.answer(request, 200, {"name": project_name(root)})
+        if path == "/project/code":
+            return self.answer(request, 200, program_code(root))
         if path == "/project/faces":
             faces, problem = machine_faces()
             return self.answer(request, 400, {"error": problem}) if problem else self.answer(request, 200, faces)
@@ -1852,7 +1950,7 @@ class Calls:
             return self.answer(request, 403, {"error": "a write from another page"})
         if path not in ("/project/file", "/project/binary", "/project/image", "/project/page", "/project/fonts", "/project/font",
                         "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names", "/project/images", "/project/example",
-                        "/project/undo"):
+                        "/project/code/lacks", "/project/code/add", "/project/program", "/project/undo"):
             return self.answer(request, 404)
         length = request.headers.get("Content-Length", "")
         if not length.isdigit():
@@ -1875,14 +1973,15 @@ class Calls:
                 return self.answer(request, 400, {"error": problem})
             return self.answer(request, 200, {"dgxi": base64.b64encode(made).decode(), "length": len(made)})
         if path in ("/project/page", "/project/fonts", "/project/font", "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names",
-                    "/project/images", "/project/example"):
+                    "/project/images", "/project/example", "/project/code/lacks", "/project/code/add", "/project/program"):
             try:
                 asked = json.loads(data)
             except ValueError:
                 return self.answer(request, 400, {"error": "not JSON"})
             act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/font-size": set_font_size, "/project/font-remove": remove_font,
                    "/project/appearance": new_appearance, "/project/names": new_names, "/project/images": new_images,
-                   "/project/example": lambda root, asked: start_example(root, self.examples, asked)}[path]
+                   "/project/example": lambda root, asked: start_example(root, self.examples, asked),
+                   "/project/code/lacks": code_lacks, "/project/code/add": code_add, "/project/program": new_program}[path]
             rels = example_rels(root, self.examples, asked) if path == "/project/example" else written_by(path, asked)
             try:
                 if rels is None:

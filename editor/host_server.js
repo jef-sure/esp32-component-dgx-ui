@@ -125,6 +125,30 @@ async function dgxUiServerHost(token, prefix = '') {
             const said = await response.json().catch(() => null);
             throw Object.assign(new Error(said?.error ?? `${response.status} ${response.statusText}`), { paths: said?.paths ?? [] });
         },
+        // the program's files: {main: {path, state}, sources: [{path, whose}]}
+        async code() {
+            const response = await call('/project/code');
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
+        // the names of a page that stand in no .c of its folder
+        async codeLacks(folder, names) {
+            const response = await call('/project/code/lacks', { method: 'POST', body: JSON.stringify({ folder, names }), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return (await response.json()).lacks;
+        },
+        // text appended to a source the builder wrote and nobody changed; refused "yours" for one of the person's
+        async codeAdd(path, text) {
+            const response = await call('/project/code/add', { method: 'POST', body: JSON.stringify({ path, text }), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
+        // the program's part of a page, {folder, page, text}: <folder>/<page>.c and its line; {path, call, undo}
+        async addProgram(asked) {
+            const response = await call('/project/program', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
         // a write of a form taken back by the id its answer gave: the paths restored, or refused in its words (a file
         // changed since, a write the server no longer holds)
         async undo(id) {

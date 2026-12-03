@@ -587,6 +587,33 @@ try:
     journal.undo(str(undone), made["undo"])
     check({path: path.read_bytes() for path in undone.rglob("*") if path.is_file()} == before and not module.written(str(undone)),
           "undone: every file and the list as before")
+
+    # the program's files: whose each is, what a folder lacks of a page's names, a text added to a source of the builder's
+    # only, the program's part of a page made with its line
+    code = module.program_code(str(clean))
+    check(code == {"main": {"path": "main/main.c", "state": "ours"}, "sources": [{"path": "main/tiny.c", "whose": "ours"}]}, f"after a start: {code}")
+    lacks, _ = module.code_lacks(str(clean), {"folder": "main", "names": ["tiny_tick", "nowhere", "tiny_ti"]})
+    check(lacks == {"lacks": ["nowhere", "tiny_ti"]}, f"the names a folder lacks, a part of a longer word among them: {lacks}")
+    made, said = module.code_add(str(clean), {"path": "main/tiny.c", "text": "int added;\n"})
+    check(made == {} and (clean / "main" / "tiny.c").read_text().endswith("int added;\n") and module.state_of(str(clean), "main/tiny.c", None) == "ours",
+          f"added to a source of the builder's: still the builder's: {said}")
+    (clean / "main" / "tiny.c").write_bytes((clean / "main" / "tiny.c").read_bytes() + b"/* mine */\n")
+    kept = (clean / "main" / "tiny.c").read_bytes()
+    made, said = module.code_add(str(clean), {"path": "main/tiny.c", "text": "int more;\n"})
+    check(made is None and said == "yours" and (clean / "main" / "tiny.c").read_bytes() == kept and
+          module.program_code(str(clean))["sources"] == [{"path": "main/tiny.c", "whose": "yours"}], "a source of the person's: nothing added, said yours")
+    made, said = module.new_program(str(clean), {"folder": "main", "page": "home", "text": "int home_level;\n"})
+    check(made == {"path": "main/home.c", "call": "dgx_ui_program(home.c)"} and (clean / "main" / "home.c").read_text() == "int home_level;\n" and
+          (clean / "main" / "CMakeLists.txt").read_text().endswith("dgx_ui_program(home.c)\n") and module.state_of(str(clean), "main/home.c", None) == "ours",
+          f"the program's part of a page: its file, its line, kept: {made} {said}")
+    check(module.new_program(str(clean), {"folder": "main", "page": "home", "text": ""})[0] is None, "made twice: refused")
+    code_process, code_port, code_token, said = start(clean, "--port", "0")
+    connection = http.client.HTTPConnection("127.0.0.1", code_port, timeout=10)
+    connection.request("GET", "/project/code", headers={"Host": f"127.0.0.1:{code_port}", "Authorization": f"Bearer {code_token}"})
+    response = connection.getresponse()
+    check(response.status == 200 and json.loads(response.read())["sources"][1] == {"path": "main/home.c", "whose": "ours"}, "GET /project/code")
+    connection.close()
+    stop(code_process)
     check(server_module().examples_of(str(work / "none")) == [] and server_module().examples_of(str(here.parent.parent / "examples")) == [],
           "a pool not there, and the folder of programs that hold no example.json: no example")
 
