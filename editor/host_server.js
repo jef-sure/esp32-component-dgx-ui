@@ -29,8 +29,10 @@ async function dgxUiServerHost(token, prefix = '') {
     };
     const project = await call('/project');
     if (!project.ok) throw await refused(project);
+    const about = await project.json();
     return {
-        name: (await project.json()).name,
+        name: about.name,
+        makesFonts: about.fonts !== false, // a project with no copy of DGX to make fonts by: none asked for, the build makes them
         inPlace: true,
         // the agent beside the builder, by the same token and prefix: its server's /agent/* (tools/dgx_ui_mcp.py)
         agent: (store) => dgxUiAgent(store, token, prefix),

@@ -236,7 +236,7 @@ try:
 
     # the project by the token
     status, body, _ = ask("GET", "/project")
-    check(status == 200 and body == b'{"name": "demo"}', f"the project's name: {status} {body}")
+    check(status == 200 and json.loads(body) == {"name": "demo", "fonts": False}, f"the project's name, no fonts made at once with no copy of DGX: {status} {body}")
     check(ask("GET", "/project", token_given=False)[0] == 401, "no token: refused")
     check(ask("GET", "/project", token_given="x" + token)[0] == 401, "another token: refused")
     check(ask("GET", at("list", ""), host_given="evil.example")[0] == 403, "a call by another Host: refused")

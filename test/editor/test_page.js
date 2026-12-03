@@ -998,7 +998,8 @@ const { chrome, devtools } = require('./chrome');
         /* its main a component, so that the agent's forms of a page and a font may be filled for it */
         const mainLists = path.join(project, 'main', 'CMakeLists.txt');
         fs.writeFileSync(mainLists, 'idf_component_register(SRCS "main.c")\n' + fs.readFileSync(mainLists, 'utf8'));
-        server = spawn('python3', [path.join(ROOT, 'tools', 'dgx_ui_mcp.py'), '--project', project, '--port', '0'], { stdio: ['pipe', 'pipe', 'inherit'] });
+        server = spawn('python3', [path.join(ROOT, 'tools', 'dgx_ui_mcp.py'), '--project', project, '--port', '0', '--examples', path.join(ROOT, 'test', 'host', 'examples')],
+                       { stdio: ['pipe', 'pipe', 'inherit'] });
         let rows = '', ident = 0;
         const waiting = new Map();
         server.stdout.on('data', (data) => {
@@ -1077,6 +1078,17 @@ const { chrome, devtools } = require('./chrome');
         await until(`!document.querySelector('.dgx-ui-builder .font-form') && !${store}.proposal`, 'cancelled: the form and the offer gone');
         const lookOffer = valueOf(await tool('propose_appearance', { name: 'second_look', why: 'colours for the page' }));
         check(/no appearance/.test(lookOffer.error ?? ''), 'propose_appearance for a page that has one: refused: ' + JSON.stringify(lookOffer));
+        /* the pool to the agent: its examples listed; one proposed stands on the panel with its sheet and why, for the person to
+           start from; a key not of the pool answered with the keys there are */
+        const pool = valueOf(await tool('examples'));
+        check(pool.examples?.map((one) => one.key).join() === 'tiny,second', 'the examples listed: ' + JSON.stringify(pool).slice(0, 200));
+        const exampleOffer = valueOf(await tool('propose_example', { key: 'tiny', why: 'a clock, as you asked' }));
+        check(exampleOffer.shown && exampleOffer.writes.includes('main/tiny.json'), 'propose_example: what starting writes: ' + JSON.stringify(exampleOffer));
+        await until(`${store}.example?.key === 'tiny' && (document.querySelector('.dgx-ui-builder .sheet.proposed')?.textContent ?? '').includes('a clock, as you asked')`,
+                    'the example on the panel, its sheet marked with why');
+        const noExample = valueOf(await tool('propose_example', { key: 'nothing', why: 'a try' }));
+        check(noExample.error && noExample.keys?.join() === 'tiny,second', 'an unknown key: the keys there are: ' + JSON.stringify(noExample));
+        await evaluate(`${store}.leaveExample()`);
         /* the fonts an edit makes again, at once or two seconds after the page is given: the server stays till they are made */
         await sleep(2500);
         await until(`!${store}.fontsBusy && Object.values(${store}.fontsNow).every((one) => one.state !== 'making')`, 'the fonts of the agent\'s edits made', 60000);
@@ -1085,8 +1097,7 @@ const { chrome, devtools } = require('./chrome');
         server = null;
 
         /* a start from an example in a project of ESP-IDF's empty program: its page open, the foot with Undo, the tab Page;
-           taken back, the gallery again. The agent's page polled its server, gone now; the fresh project has no copy of
-           DGX to make fonts by: those refusals are expected */
+           taken back, the gallery again. The agent's page polled its server, gone now: that refusal is expected */
         const errorsBeforeFresh = errors.length;
         const started = path.join(folder, 'started');
         fs.mkdirSync(path.join(started, 'main'), { recursive: true });
@@ -1142,7 +1153,7 @@ const { chrome, devtools } = require('./chrome');
               fs.readFileSync(path.join(started, 'main', 'CMakeLists.txt'), 'utf8').includes('dgx_ui_program(home.c)'), 'its file and its line on the disk');
         server.kill('SIGKILL');
         server = null;
-        errors.splice(errorsBeforeFresh, errors.length, ...errors.slice(errorsBeforeFresh).filter((line) => !/\/agent\/updates|status of 400.*\/project\/fonts/.test(line)));
+        errors.splice(errorsBeforeFresh, errors.length, ...errors.slice(errorsBeforeFresh).filter((line) => !/\/agent\/updates/.test(line)));
         fs.rmSync(folder, { recursive: true, force: true });
         check(!errors.length, 'no error in the console: ' + errors.join(' | '));
     } catch (error) {

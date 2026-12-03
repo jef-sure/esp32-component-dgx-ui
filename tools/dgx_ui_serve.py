@@ -1904,7 +1904,9 @@ class Calls:
             return self.answer(request, 401, {"error": "the token of the link"})
         root = self.root
         if path == "/project":
-            return self.answer(request, 200, {"name": project_name(root)})
+            # whether fonts can be made at once: the project has a copy of DGX with its maker, so the page asks for none in vain
+            copy = os.path.join(root, *DGX_COPY.split("/"))
+            return self.answer(request, 200, {"name": project_name(root), "fonts": os.path.isfile(os.path.join(copy, "font2c", "dgx_fonts.py"))})
         if path == "/project/code":
             return self.answer(request, 200, program_code(root))
         if path == "/project/faces":

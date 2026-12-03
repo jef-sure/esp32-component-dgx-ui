@@ -727,7 +727,9 @@ const dgxUiBuilderMount = (() => {
             return { ...words, one, copied, copy, PLAN_WORDS, BOARDS_LINE };
         },
         template: `
-            <aside class="pane properties sheet">
+            <aside class="pane properties sheet" :class="{ proposed: store.proposal?.kind === 'example' }">
+                <p v-if="store.proposal?.kind === 'example'" class="proposed-note">{{ t('The agent proposes this example: look it over and press {0}.', t('Start from this example')) }}
+                    <span v-if="store.proposal.why" class="note">{{ store.proposal.why }}</span></p>
                 <div class="heading">{{ t(one.name ?? one.key) }} <span class="note">{{ t('{0} page(s), {1} widgets', one.pages?.length ?? 1, one.widgets ?? 0) }}</span></div>
                 <p>{{ t(one.say ?? '') }}</p>
                 <div class="group-heading">{{ t('The program’s part') }}</div>

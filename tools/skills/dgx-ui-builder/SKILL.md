@@ -41,9 +41,11 @@ Which names file and appearance a page uses is set by its call in the project's 
 4. `read_file` the file you mean to change. It gives the text as the builder holds it now, edits not saved included.
 5. `edit_file` with the whole new text and a `why` the person reads in the dialog. Read the verdicts it returns. If
    one is refused, mend it and edit again before you go on.
-6. A new page, a font, an appearance: `propose_page`, `propose_font`, `propose_appearance`. Each fills the
-   builder's form and returns what its button would write, or why it would not; the person presses the button, and
-   `page_state` then shows the page, the font or the appearance. Make the font before the appearance, so that the
+6. A new page starts best from an example of the pool when one fits: `examples` lists them, each a page that works with
+   the C it needs, and `propose_example` puts one on the panel with the sheet of what starting from it writes; the person
+   presses Start from this example. Otherwise a new page, a font, an appearance: `propose_page`, `propose_font`,
+   `propose_appearance`. Each fills the builder's form and returns what its button would write, or why it would not; the
+   person presses the button, and `page_state` then shows the page, the font or the appearance. Make the font before the appearance, so that the
    appearance's style `text` takes it. A face is a face of this computer by its PostScript name: a refusal lists those
    near the name given. A size may be a percent of the screen's width or height (`unit`), which the builder counts
    anew for another board.
@@ -69,7 +71,8 @@ Which names file and appearance a page uses is set by its call in the project's 
 <!-- /hosted -->
   The same goes for the project's `CMakeLists.txt`: suggest the line, and leave the edit to the person. A new page, a
   font and an appearance come by the builder's forms, which write their lines: fill them by `propose_page`,
-  `propose_font` and `propose_appearance`, and ask the person to press the button. A font's size the person changes by
+  `propose_font` and `propose_appearance`, or show an example by `propose_example`, and ask the person to press the
+  button. A font's size the person changes by
   Size… beside it. A text takes a font through a style of the appearance.
 - Read the verdicts after every edit. A page that the loader refuses is not drawn, and the program would refuse it
   the same way.

@@ -53,7 +53,8 @@ open, the loader's verdict on it, its names file and appearance; page_image show
 description, a names file or an appearance with edit_file: the whole text, as the builder holds it, and why. The builder puts
 it in as one step the person may undo, and the loader judges it: read its verdict and mend what it refuses. formats tells what
 the loader takes. A new page, a font and an appearance you propose by propose_page, propose_font and propose_appearance: each
-fills the builder's form, and the person presses its button. You do not save: the person saves, so say what you changed and
+fills the builder's form, and the person presses its button. A new page best starts from an example of the pool when one fits:
+examples lists them, propose_example shows one for the person to start from. You do not save: the person saves, so say what you changed and
 ask them to. {DATA} The skill
 dgx-ui-builder, when your client has it, tells the work in full."""
 NOTE = {"type": "string", "description": "why: the person sees it in the builder's dialog"}
@@ -90,6 +91,13 @@ TOOLS = [
      "its button: <folder>/<name>.json of four colours and a style text of the project's first font, its call dgx_ui_appearance() before "
      "the page's line and APPEARANCE in it. Make the font first, so that the style takes it. Nothing is written until the person presses it.",
      "inputSchema": {"type": "object", "required": ["name", "why"], "properties": {"name": {"type": "string"}, "why": NOTE}}},
+    {"name": "examples", "description": "The pool of examples a page may start from, each a page that works with the C it needs: its "
+     "key, name, what it shows (say), what its program's part does (code), what it needs of the board, the least screen it was made for.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "propose_example", "description": "Puts an example of the pool on the builder's panel with the sheet of what starting from it "
+     "writes (its page, appearance, its source of C, the lines of CMakeLists.txt, the main source while it is as the project was made), "
+     "for the person to press Start from this example. Best for a new page when an example fits. Nothing is written until the person presses it.",
+     "inputSchema": {"type": "object", "required": ["key", "why"], "properties": {"key": {"type": "string"}, "why": NOTE}}},
     {"name": "formats", "description": "What the loader takes, as the preview's module describes it: the keys of a description by kind, "
      "what an appearance may say, what a names file may say; the version of dgx-ui this server runs, and the folder of its documentation.", "inputSchema": {"type": "object", "properties": {}}},
     {"name": "wait_for_person", "description": f"Waits for what the person writes in the builder's dialog; returns the new messages, or none after seconds. {DATA}",
@@ -98,8 +106,9 @@ TOOLS = [
      "inputSchema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}}}},
 ]
 ASKED = {"page_state": "state", "page_image": "image", "read_file": "read", "edit_file": "edit", "select": "select", "formats": "formats",
-         "propose_page": "propose_page", "propose_font": "propose_font", "propose_appearance": "propose_appearance"}
-WHYS = ("edit_file", "propose_page", "propose_font", "propose_appearance")  # the tools whose why the person is shown
+         "propose_page": "propose_page", "propose_font": "propose_font", "propose_appearance": "propose_appearance",
+         "examples": "examples", "propose_example": "propose_example"}
+WHYS = ("edit_file", "propose_page", "propose_font", "propose_appearance", "propose_example")  # the tools whose why the person is shown
 NOT_OPEN = "The builder is not open: give the person page_link."
 NOT_ANSWERED = "The builder did not answer in {seconds} s: it may be closed. Give the person page_link."
 
@@ -332,7 +341,7 @@ def result_of(name, run):
 
 
 HOSTED = ("page_state", "page_image", "read_file", "edit_file", "select", "propose_page", "propose_font", "propose_appearance",
-          "formats")  # the tools a host's server gives
+          "examples", "propose_example", "formats")  # the tools a host's server gives
 HOSTED_NOT_OPEN = "The builder is not open: ask the person to open its tab on the page that hosts it."
 HOSTED_NOT_ANSWERED = "The builder did not answer in {seconds} s: it may be closed: ask the person to open its tab on the page that hosts it again."
 HOSTED_WHY = {"type": "string", "description": "why: shown to the person in the dialog of the page that hosts the builder"}

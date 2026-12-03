@@ -120,7 +120,7 @@ def ask(method, path, body=None, host=HOST, auth=True, origin=ORIGIN):
 # the host's tools: the builder's six, by the host's names
 names = [tool["name"] for tool in tools]
 check(names == ["ui_page_state", "ui_page_image", "ui_read_file", "ui_edit_file", "ui_select", "ui_propose_page", "ui_propose_font",
-                "ui_propose_appearance", "ui_formats"], f"the tools: {names}")
+                "ui_propose_appearance", "ui_examples", "ui_propose_example", "ui_formats"], f"the tools: {names}")
 edit = next(tool for tool in tools if tool["name"] == "ui_edit_file")
 check("hosts the builder" in edit["inputSchema"]["properties"]["why"]["description"], "the why: shown in the hosting page's dialog")
 check(all("dialog" not in tool["description"] for tool in tools), "no tool tells of the builder's own dialog")

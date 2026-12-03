@@ -832,7 +832,7 @@ const dgxUiBuilderStore = (() => {
             // whether a font can be added (a host that writes in place, or the server's), and made at once (the server's)
             canSizeFont: (state) => !!state.raw.host && (!!state.raw.host.sizeFont || (!!state.raw.host.inPlace && !state.raw.host.addFont)),
             canAddFont: (state) => !!state.project?.components.length && !!state.raw.host && (!!state.raw.host.addFont || !!state.raw.host.inPlace),
-            canMakeFonts: (state) => typeof state.raw.host?.makeFonts === 'function',
+            canMakeFonts: (state) => typeof state.raw.host?.makeFonts === 'function' && state.raw.host.makesFonts !== false,
             // the gallery stands in place of the panel: a project of no page, or New page pressed; not while an example is looked at
             gallery() {
                 return !!this.project && (this.choosing || !this.project.pages.length) && !this.example;
@@ -1328,6 +1328,7 @@ const dgxUiBuilderStore = (() => {
 
             leaveExample() {
                 this.example = null, this.trying = false, this.startRefused = [];
+                if (this.proposal?.kind === 'example') this.proposal = null;
                 if (this.current) this.giveAll();
                 else this.raw.preview.page(''), this.version++;
             },
@@ -1347,6 +1348,7 @@ const dgxUiBuilderStore = (() => {
                 }
                 const page = `${folder}/${(this.examples ?? []).find((one) => one.key === key)?.pages?.[0] ?? `${key}.json`}`;
                 this.example = null, this.trying = false, this.startRefused = [];
+                if (this.proposal?.kind === 'example') this.proposal = null;
                 await this.readAgain(page);
                 this.pasteText = made.paste ?? null;
                 this.say('Made {0}. Added lines to {1}.', [made.written.join(', '), `${folder}/CMakeLists.txt`]);
@@ -3174,6 +3176,20 @@ const dgxUiBuilderStore = (() => {
                     return { open: this.current, selected: this.selection };
                 }
                 if (kind === 'propose_page' || kind === 'propose_font' || kind === 'propose_appearance') return this.agentPropose(kind.slice(8), args);
+                if (kind === 'examples') {
+                    if (this.examples === null) return { error: 'no pool of examples here: the builder\'s server gives them' };
+                    return { examples: this.examples.map(({ key, name, say, code, needs, least, pages }) => ({ key, name, say, code, needs: needs ?? [], least: least ?? null, pages })) };
+                }
+                if (kind === 'propose_example') {
+                    const key = typeof args.key === 'string' ? args.key : '';
+                    if (!(this.examples ?? []).some((one) => one.key === key))
+                        return { error: `${key || 'no key'}: no such example`, keys: (this.examples ?? []).map((one) => one.key) };
+                    const why = typeof args.why === 'string' ? args.why.trim() : '';
+                    if (!(await this.lookAt(key))) return { error: `${key}: not drawn: ${JSON.stringify(this.verdicts.page)}` };
+                    this.proposal = { n: (this.proposal?.n ?? 0) + 1, kind: 'example', values: { key }, why };
+                    if (why) this.agentWhys = [...this.agentWhys.slice(-9), why];
+                    return { shown: true, writes: this.startPlan.map((row) => row.path), the_person: 'the example is on the panel with its sheet: the person presses Start from this example' };
+                }
                 if (kind === 'formats') return { page: this.raw.format, appearance: this.raw.lookFormat ?? this.raw.preview.appearanceFormat(), names: this.raw.namesFormat };
                 return { error: `no such request: ${kind}` };
             },

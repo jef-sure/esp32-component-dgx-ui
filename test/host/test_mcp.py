@@ -154,7 +154,7 @@ def main():
         check(client.ask("notifications/initialized", notification=True) is None, "a notification answered by nothing")
         tools = [tool["name"] for tool in client.ask("tools/list")["result"]["tools"]]
         check(tools == ["page_link", "page_state", "page_image", "read_file", "edit_file", "select", "propose_page", "propose_font",
-                          "propose_appearance", "formats", "wait_for_person", "say"],
+                          "propose_appearance", "examples", "propose_example", "formats", "wait_for_person", "say"],
               f"the tools: {tools}")
         for name, arguments, why in (("say", {}, "arguments has no text"), ("say", {"text": 1}, "arguments.text is not a string"),
                                      ("wait_for_person", {"seconds": 0}, "out of"), ("select", {"path": "a", "widget": [-1]}, "out of"),
@@ -273,7 +273,7 @@ def main():
         (loose / "pages").mkdir(parents=True)
         (loose / "pages" / "a.json").write_text('{"dgx-ui": 1, "tree": {"kind": "box"}}\n')
         found = Client(loose)
-        check(len(found.ask("tools/list")["result"]["tools"]) == 12, "a folder of a description and no call: the tools")
+        check(len(found.ask("tools/list")["result"]["tools"]) == 14, "a folder of a description and no call: the tools")
         found.close()
 
         # --install: by Claude Code's command, or into .mcp.json
