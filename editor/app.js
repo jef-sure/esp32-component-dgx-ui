@@ -43,6 +43,15 @@ const dgxUiBuilderMount = (() => {
                           style: 'Text style', text: 'Text', text_size: 'Text buffer, bytes', lines: 'Lines', value: 'Value', picture: 'Picture',
                           min: 'Least', max: 'Greatest', step: 'Step', tag: 'Tag', pad: 'Padding', gap: 'Gap', at: 'Place', want: 'Size',
                           on_event: 'Events', tick_ms: 'Tick, ms', take: 'Messages', ctx: 'Data for the function', editor: 'Notes of the editors' };
+    // the properties grouped by what a person is doing; a key of no group goes into Other, after them
+    const FIELD_GROUPS = { content: ['text', 'style', 'lines', 'picture', 'value', 'min', 'max', 'step'], layout: ['flags', 'at', 'want', 'pad', 'gap'],
+                           look: ['look', 'state'], code: ['id', 'on_event', 'tick_ms', 'take', 'ctx', 'tag', 'text_size'] };
+    const GROUP_WORDS = { content: 'Content', layout: 'Layout', look: 'Look', code: 'For the program’s code', other: 'Other' };
+    // what is set for the program's code, said in the heading of its folded group
+    const CODE_SAID_WORDS = { id: 'name {0}', on_event: 'events {0}', tick_ms: 'a tick each {0} ms', take: 'messages {0}', ctx: 'data {0}', tag: 'tag {0}',
+                              text_size: 'a buffer of {0} bytes' };
+    // the two numbers of a pair, by what they are
+    const PAIR_WORDS = { at: ['↔ across', '↕ down'], want: ['↔ wide', '↕ tall'] };
     // what each property does, in a line: the title of its name, and a line under it while it is being edited
     const FIELD_HINTS = { kind: 'what the widget is: a box, a label, a button and so on',
                           id: 'the name the program finds the widget by',
@@ -581,6 +590,7 @@ const dgxUiBuilderMount = (() => {
     // ---- the properties ----
 
     // a control of a key, as the format gives its type
+    let fieldCount = 0;
     const Field = {
         props: ['field'],
         setup(props) {
@@ -709,16 +719,19 @@ const dgxUiBuilderMount = (() => {
                 (field.key !== 'flags' || works(word, field)) && (!entry.word_kinds?.[word] || entry.word_kinds[word].kinds.includes(field.kind)));
             const idle = (field, word) => field.key === 'flags' && said(field, word) && !works(word, field);
             const wordHint = (field, word) => words.flagHint(word) + (idle(field, word) ? ` (${words.t('works nowhere here')})` : '');
+            // the name of the row is the label of its field: a click on it puts the caret there
+            const control = `dgx-ui-field-${++fieldCount}`;
+            const pairWord = (k) => (PAIR_WORDS[props.field.key] ? words.t(PAIR_WORDS[props.field.key][k]) : String(k + 1));
             return { ...words, entry, rawText, pairText, fold, unitOf, numberText, typeNumber, typePair, setUnit, names, choice, choose, typeName, one, hint, offered, wordHint, idle,
-                     NEW_NAME, NULL_NAME, ABSENT, NULL_WORDS, looks, absentText, textBytes, idNote, tickNote, unused, shownWrong };
+                     NEW_NAME, NULL_NAME, ABSENT, NULL_WORDS, looks, absentText, textBytes, idNote, tickNote, unused, shownWrong, control, pairWord };
         },
         template: `
             <div class="field" :data-key="field.key" :class="{ foreign: !entry, absent: !field.present, unused: !!unused }">
-                <span class="key" :title="entry ? field.key + ': ' + fieldHint(field.key) : t('a key its kind takes not: the loader refuses it')">{{ entry ? fieldName(field.key) : field.key }}</span>
+                <label class="key" :id="control + '-key'" :for="control" :title="entry ? field.key + ': ' + fieldHint(field.key) : t('a key its kind takes not: the loader refuses it')">{{ entry ? fieldName(field.key) : field.key }}</label>
                 <template v-if="!entry">
                     <code class="value">{{ one(field.value) }}</code>
                 </template>
-                <select v-else-if="entry.type === 'kind'" :value="field.value" @change="store.setKey('kind', $event.target.value)">
+                <select v-else-if="entry.type === 'kind'" :id="control" :value="field.value" @change="store.setKey('kind', $event.target.value)">
                     <option v-for="kind in store.format.kinds" :key="kind" :value="kind" :title="kind">{{ kindName(kind) }}</option>
                     <option v-if="!store.format.kinds.includes(field.value)" :value="field.value">{{ field.value }}</option>
                 </select>
@@ -729,26 +742,25 @@ const dgxUiBuilderMount = (() => {
                         {{ flagName(word) }}</label>
                 </span>
                 <span v-else-if="entry.type === 'int'" class="pair">
-                    <input type="text" :value="entry.percent ? numberText(null) : rawText(field.raw)" :placeholder="t('not set')" :title="hint"
+                    <input type="text" :id="control" :value="entry.percent ? numberText(null) : rawText(field.raw)" :placeholder="t('not set')" :title="hint"
                            @input="entry.percent ? typeNumber($event.target.value) : store.setNumber(field.key, $event.target.value, fold())">
                     <span v-if="entry.percent" class="units">
                         <button :class="{ here: unitOf(null) === 'pt' }" :title="t('in points')" @click="setUnit(null, 'pt')">{{ t('pt') }}</button>
                         <button :class="{ here: unitOf(null) === '%' }" :title="t('in percent')" @click="setUnit(null, '%')">%</button></span>
                 </span>
                 <span v-else-if="entry.type === 'pair'" class="pair">
-                    <span v-for="k in [0, 1]" :key="k" class="one">
-                        <input type="text" :value="entry.percent ? numberText(k) : pairText(k)" placeholder="—" :title="hint"
-                               :aria-label="field.key === 'at' || field.key === 'want' ? (k === 0 ? t('across') : t('down')) : String(k + 1)"
+                    <label v-for="k in [0, 1]" :key="k" class="one"><span class="axis">{{ pairWord(k) }}</span>
+                        <input type="text" :id="k === 0 ? control : undefined" :value="entry.percent ? numberText(k) : pairText(k)" :title="hint"
                                @input="entry.percent ? typePair(k, $event.target.value)
                                        : k === 0 ? store.setPair(field.key, $event.target.value, pairText(1), fold())
                                        : store.setPair(field.key, pairText(0), $event.target.value, fold())">
                         <span v-if="entry.percent" class="units">
-                            <button :class="{ here: unitOf(k) === 'pt' }" :title="t('in points')" @click="setUnit(k, 'pt')">{{ t('pt') }}</button>
-                            <button :class="{ here: unitOf(k) === '%' }" :title="t('in percent')" @click="setUnit(k, '%')">%</button></span>
-                    </span>
+                            <button :class="{ here: unitOf(k) === 'pt' }" :title="t('in points')" @click.prevent="setUnit(k, 'pt')">{{ t('pt') }}</button>
+                            <button :class="{ here: unitOf(k) === '%' }" :title="t('in percent')" @click.prevent="setUnit(k, '%')">%</button></span>
+                    </label>
                 </span>
                 <span v-else-if="entry.type === 'name'" class="name">
-                    <select :value="choice" @change="choose($event.target.value)">
+                    <select :id="control" :value="choice" @change="choose($event.target.value)">
                         <option :value="ABSENT">{{ absentText }}</option>
                         <template v-if="looks">
                             <option v-for="one in looks.fit" :key="one.name" :value="one.name" :title="one.name">{{ one.shown }}</option>
@@ -762,13 +774,13 @@ const dgxUiBuilderMount = (() => {
                         </template>
                         <option :value="NEW_NAME">{{ entry.min !== undefined ? t('a new name or a number…') : t('a new name…') }}</option>
                     </select>
-                    <input v-if="choice === NEW_NAME" type="text" @input="typeName($event.target.value)"
+                    <input v-if="choice === NEW_NAME" type="text" :aria-labelledby="control + '-key'" @input="typeName($event.target.value)"
                            :value="field.value === null || field.value === undefined ? '' : String(field.value)">
                 </span>
-                <input v-else-if="entry.type === 'text'" type="text" :value="typeof field.value === 'string' ? field.value : ''"
+                <input v-else-if="entry.type === 'text'" type="text" :id="control" :value="typeof field.value === 'string' ? field.value : ''"
                        @input="store.setKey(field.key, $event.target.value, fold())">
                 <span v-else-if="entry.type === 'id'" class="name">
-                    <input type="text" :value="typeof field.value === 'string' ? field.value : ''" :list="'dgx-ui-builder-ids'"
+                    <input type="text" :id="control" :value="typeof field.value === 'string' ? field.value : ''" :list="'dgx-ui-builder-ids'"
                            @input="$event.target.value === '' ? store.removeKey('id') : store.setKey('id', $event.target.value, fold())">
                     <datalist id="dgx-ui-builder-ids"><option v-for="name in store.tables.id ?? []" :key="name" :value="name"></option></datalist>
                 </span>
@@ -1353,7 +1365,21 @@ const dgxUiBuilderMount = (() => {
                     ? 'names' : `${page}_names`;
             }, { immediate: true });
             const namesPlan = computed(() => store.newNamesPlan(namesName.value.trim()));
-            return { ...words, lookName, lookPlan, selectedName, TAB_WORDS, namesName, namesPlan };
+            // the rows of the widget: its kind first, then the groups in their order, Other last; the code's folded, saying what is set
+            const groups = computed(() => {
+                const fields = store.fields.filter((one) => one.key !== 'editor' || one.present);
+                const groupOf = (key) => Object.keys(FIELD_GROUPS).find((group) => FIELD_GROUPS[group].includes(key)) ?? 'other';
+                const list = [...Object.keys(FIELD_GROUPS), 'other'].map((key) => ({ key, fields: fields.filter((one) => one.key !== 'kind' && groupOf(one.key) === key)
+                    .sort((a, b) => (FIELD_GROUPS[key]?.indexOf(a.key) ?? 0) - (FIELD_GROUPS[key]?.indexOf(b.key) ?? 0)) }));
+                return { first: fields.filter((one) => one.key === 'kind'), list: list.filter((group) => group.fields.length) };
+            });
+            const codeOpen = ref(false);
+            const codeSaid = computed(() => {
+                const set = (groups.value.list.find((group) => group.key === 'code')?.fields ?? []).filter((one) => one.present && one.value !== null && one.value !== undefined);
+                return set.length ? set.map((one) => words.t(CODE_SAID_WORDS[one.key] ?? one.key + ' {0}', typeof one.value === 'object' ? JSON.stringify(one.value) : one.value)).join(', ')
+                                  : words.t('nothing set');
+            });
+            return { ...words, lookName, lookPlan, selectedName, TAB_WORDS, namesName, namesPlan, groups, codeOpen, codeSaid, GROUP_WORDS };
         },
         template: `
             <aside class="pane properties">
@@ -1419,7 +1445,15 @@ const dgxUiBuilderMount = (() => {
                 </template>
                 <div v-else-if="store.selected" class="widget-tab">
                     <div class="heading">{{ selectedName }}</div>
-                    <field v-for="field in store.fields.filter((one) => one.key !== 'editor' || one.present)" :key="store.selection.join('.') + '/' + field.key" :field="field"></field>
+                    <field v-for="field in groups.first" :key="store.selection.join('.') + '/' + field.key" :field="field"></field>
+                    <template v-for="group in groups.list" :key="group.key">
+                        <details v-if="group.key === 'code'" class="group code" :open="codeOpen" @toggle="codeOpen = $event.target.open">
+                            <summary>{{ t(GROUP_WORDS.code) }} <span class="note">· {{ codeSaid }}</span></summary>
+                            <field v-for="field in group.fields" :key="store.selection.join('.') + '/' + field.key" :field="field"></field></details>
+                        <div v-else class="group" :data-group="group.key">
+                            <div class="group-heading">{{ t(GROUP_WORDS[group.key]) }}</div>
+                            <field v-for="field in group.fields" :key="store.selection.join('.') + '/' + field.key" :field="field"></field></div>
+                    </template>
                 </div>
                 <p v-else-if="store.page" class="note">{{ t('Select a widget on the panel or in the tree.') }}</p>
                 <agent-pane v-if="store.agent && store.dialog"></agent-pane>

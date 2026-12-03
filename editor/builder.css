@@ -143,6 +143,15 @@
 .dgx-ui-builder .field .pair input { flex: 1 1 0; width: 0; min-width: 3.5em; }
 .dgx-ui-builder .field .percent { padding: 0 5px; }
 .dgx-ui-builder .field .pair .one { display: flex; gap: 2px; align-items: center; flex: 1 1 8.5em; min-width: 0; }
+.dgx-ui-builder .field .pair .one .axis { flex: none; font-size: 11px; color: var(--muted); white-space: nowrap; }
+/* the groups of the properties: a heading of each, the code's folded with what is set in its line */
+.dgx-ui-builder .widget-tab .group { margin-top: 10px; }
+.dgx-ui-builder .widget-tab .group-heading, .dgx-ui-builder .widget-tab .group.code > summary {
+    margin: 0 0 4px; padding-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted);
+}
+.dgx-ui-builder .widget-tab .group.code { margin-top: 10px; }
+.dgx-ui-builder .widget-tab .group.code > summary { cursor: pointer; }
+.dgx-ui-builder .widget-tab .group.code > summary .note { font-weight: 400; }
 .dgx-ui-builder .field .units { flex: none; }
 .dgx-ui-builder .field .units { display: inline-flex; }
 .dgx-ui-builder .field .units button { padding: 0 5px; font-size: 12px; border-radius: 0; }

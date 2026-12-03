@@ -667,7 +667,21 @@ const { chrome, devtools } = require('./chrome');
         check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .widgets .node')].map((one) => one.textContent.trim()).join('|') === 'Box|Label "Text"'`),
               'the tree in words: the kinds, the text');
         check(await addText() === 'Add after: Label', 'Add says where: after the label selected: ' + await addText());
-        const flagWords = await evaluate(`JSON.stringify([...document.querySelectorAll('.dgx-ui-builder .field[data-key="flags"] label')].map((one) => one.dataset.word))`);
+        /* the properties in groups by what a person is doing, the code's folded saying what is set; every field labelled,
+           the numbers of a pair by what they are */
+        await evaluate(`${store}.setKey('id', 'title')`);
+        await until(`(document.querySelector('.dgx-ui-builder .group.code summary')?.textContent ?? '').includes('name title')`, 'the code\'s group says the name set');
+        check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .widget-tab .group-heading')].map((one) => one.textContent.trim()).join('|')`) ===
+              'Content|Layout|Look', 'the groups in their order');
+        check(await evaluate(`document.querySelector('.dgx-ui-builder .group.code summary').textContent.replace(/\\s+/g, ' ').trim()`) ===
+              'For the program’s code · name title', 'the code\'s group folded, saying what is set');
+        check(await evaluate(`!document.querySelector('.dgx-ui-builder .group.code').open`), 'folded');
+        const unlabelled = await evaluate(`JSON.stringify([...document.querySelectorAll('.dgx-ui-builder .properties input, .dgx-ui-builder .properties select')]
+            .filter((one) => !one.labels?.length && !one.getAttribute('aria-label') && !one.getAttribute('aria-labelledby')).map((one) => one.outerHTML.slice(0, 80)))`);
+        check(unlabelled === '[]', 'every field of the pane labelled: ' + unlabelled);
+        check(await evaluate(`document.querySelector('.dgx-ui-builder .field[data-key="want"] .one .axis').textContent.trim()`) === '↔ wide', 'the first number of Size: ↔ wide');
+        await evaluate(`${store}.removeKey('id')`);
+        const flagWords = await evaluate(`JSON.stringify([...document.querySelectorAll('.dgx-ui-builder .field[data-key="flags"] label[data-word]')].map((one) => one.dataset.word))`);
         check(flagWords === '["stretch","canvas","rest"]', 'a label in a column: the flags that work on it alone: ' + flagWords);
         check(await evaluate(`(() => { const id = document.querySelector('.dgx-ui-builder .field[data-key="id"] .key');
                                         return id.textContent.trim() === 'Name for the program' && id.title.startsWith('id: '); })()`),
@@ -762,7 +776,8 @@ const { chrome, devtools } = require('./chrome');
         await evaluate(`(${store}.setTab('properties'), ${store}.select([0]))`);
         const row = (key) => `document.querySelector('.dgx-ui-builder .properties .field[data-key="${key}"]')`;
         await until(`!!(${row('at')})`, 'the label selected, its at shown');
-        check(await evaluate(`${row('at')}.querySelector('input').placeholder === '—'`), 'an empty number of a pair: a dash');
+        check(await evaluate(`${row('at')}.querySelector('.one .axis').textContent.trim() === '↔ across' && ${row('at')}.querySelector('input').value === ''`),
+              'an empty number of a pair: named by what it is');
         await evaluate(`${row('at')}.querySelectorAll('.one')[1].querySelectorAll('.units button')[1].click()`);
         await evaluate(`(() => { const input = ${row('at')}.querySelectorAll('.one')[1].querySelector('input'); input.value = '50'; input.dispatchEvent(new Event('input')); })()`);
         await until(`JSON.stringify(${store}.selected && ${store}.fields.find((one) => one.key === 'at')?.value) === '[0,"50%"]'`,
