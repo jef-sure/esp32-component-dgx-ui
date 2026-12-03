@@ -599,6 +599,7 @@ const dgxUiBuilderMount = (() => {
                     <p v-if="making.length" class="on-panel making">{{ t('the font {0} is being made…', making.join(', ')) }}</p>
                 </div>
                 <p v-if="refusal" class="caption">{{ t('The page as it was last drawn') }}</p>
+                <p v-else-if="store.sampling" class="caption sampling">{{ t('The page in {0}, {1} px', store.sampling.face, store.sampling.size) }}</p>
                 <div v-if="store.events.length" class="events">
                     <div class="heading">{{ t('Events') }}</div>
                     <div v-for="(line, k) in store.events.slice(-10)" :key="store.events.length + '-' + k" class="event" :title="line">{{ eventText(line) }}</div>
@@ -627,6 +628,8 @@ const dgxUiBuilderMount = (() => {
             const add = async () => {
                 if (plan.value && !plan.value.wrong) await store.addFont(store.fontFormFont());
             };
+            // the panel draws the page in the font as it is chosen
+            watch(() => JSON.stringify(store.fontForm), () => store.sampleSoon(), { immediate: true });
             return { ...words, form, plan, shownFaces, add };
         },
         template: `
@@ -641,7 +644,8 @@ const dgxUiBuilderMount = (() => {
                 <select v-model="form.postscript" size="8" :aria-label="t('Face')">
                     <option v-for="one in shownFaces" :key="one.postscript" :value="one.postscript">{{ one.family }} · {{ one.style }}</option></select>
                 <p v-if="store.faces && !store.faces.length" class="note">{{ t('the faces of this computer are not known') }}</p>
-                <p v-else-if="store.faces" class="note">{{ t('{0} faces of this computer.', store.faces.length) }}</p>
+                <p v-else-if="store.faces" class="note">{{ t('{0} faces of this computer.', store.faces.length) }}
+                    {{ store.canMakeFonts ? t('The panel draws the page in the one chosen.') : t('The sample needs the builder’s server.') }}</p>
                 <font-size v-model="form.size"></font-size>
                 <label>{{ t('Edges') }} <select v-model="form.bits">
                     <option :value="4">{{ t('soft, 4 bits') }}</option><option :value="2">{{ t('soft, 2 bits') }}</option>

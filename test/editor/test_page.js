@@ -762,6 +762,8 @@ const { chrome, devtools } = require('./chrome');
                      !!document.querySelector('.dgx-ui-builder .widgets')`, 'Add a font: its form where the tabs were, the tree in view');
         await until(`${store}.faces?.length > 0 && document.querySelector('.dgx-ui-builder .font-form select[size]').value === 'DejaVuSans'`,
                     'the form of a font, the faces of the computer listed, DejaVuSans chosen', 20000);
+        await until(`(document.querySelector('.dgx-ui-builder .caption.sampling')?.textContent ?? '').includes('16 px') && ${store}.sampling?.face.startsWith('DejaVu Sans')`,
+                    'the panel draws the page in the face chosen, said under it', 30000);
         /* the unit before the number: a number typed and the unit chosen after it keeps the number */
         const sizeOf = `document.querySelector('.dgx-ui-builder .font-form .font-size')`;
         check(await evaluate(`${sizeOf}.firstElementChild.tagName === 'SELECT'`), 'the unit first, then the number');

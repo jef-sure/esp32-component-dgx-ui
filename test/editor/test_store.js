@@ -937,6 +937,31 @@ const boxOf = (store, widgetPath) => {
         check(!store.canAddNames && store.newNamesPlan('more').wrong !== null, 'a page with a names file: none begun');
     }
 
+    /* ---- the panel as the sample of the font being chosen: made under the name sample, given in place of the first font
+       of every style, nothing of the project touched; the page's own fonts again when the form closes ---- */
+    {
+        const font = fs.readFileSync(path.join(fontDirectory, 'DejaVuSansBook32.dgxf')).toString('base64');
+        const asked = [], makeFonts = async (fonts) => (asked.push(fonts), { files: Object.fromEntries(fonts.map((one) => [`dgx_font_${one.name}`, font])) });
+        const page = '{"dgx-ui": 1, "name": "home", "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "label", "text": "Hello"}]}}\n';
+        const files = { 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(home.json)\n'), 'main/home.json': bytes(page) };
+        const { store } = await storeOf(files, 'project', true, { makeFonts, faces: async () => [{ postscript: 'DejaVuSans', family: 'DejaVu Sans', style: 'Book' }] });
+        const given = [], giveFont = store.raw.preview.font.bind(store.raw.preview);
+        store.raw.preview.font = (name, bytes) => (given.push([name, !!bytes]), giveFont(name, bytes));
+        paint(store);
+        const imageOf = () => (paint(store), Array.from(store.raw.preview.frame()).join());
+        const before = imageOf(), text = store.files['main/home.json'].text;
+        await store.openFontForm();
+        check(await store.sampleFont() && store.sampling?.size === 16 && given.some(([name, bytes]) => name === 'dgx_font_sample' && bytes) &&
+              asked.at(-1)?.[0]?.name === 'sample' && asked.at(-1)[0].letters.includes('H'), 'the sample made of the page\'s letters and given: ' + JSON.stringify(asked.at(-1)));
+        check(store.verdicts.page.code === 0 && imageOf() !== before, 'the page drawn in it');
+        check(store.files['main/home.json'].text === text && !store.dirtyPaths.length && !files['main/home.json.sample'], 'nothing of the project touched');
+        store.closeFontForm();
+        check(!store.sampling && imageOf() === before, 'the form closed: the page in its own fonts again');
+        const { store: plain } = await storeOf(files, 'project', true);
+        await plain.openFontForm();
+        check(!(await plain.sampleFont()) && !plain.sampling, 'a host that makes no font: no sample');
+    }
+
     /* ---- a font taken out by the files of a host that writes in place: its need and its texts' line; refused while a
        style names it ---- */
     {

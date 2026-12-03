@@ -776,6 +776,7 @@ const dgxUiBuilderStore = (() => {
             lastWrite: null, // the last write of a form to the disk, the server's journal's: {id, said}, taken back by undoWrite()
             proposal: null, // a form the agent filled: {n, kind: 'page' | 'font' | 'appearance', values, why}; the person presses its button
             palette: false, // the kinds to add, shown at once
+            sampling: null, // the page drawn in the font the form says: {face, size}; null, in the page's own fonts
             fontForm: null, // Add a font open in place of the pane beside the panel: {name, postscript, size: {value, unit}, bits, letters, filter}
             agentWhys: [], // the whys of the agent's edits, the last ten: said at the foot where the dialog is the hosting page's
             appearanceError: null, // the appearance's text not read: {at, byte, why}
@@ -1252,7 +1253,10 @@ const dgxUiBuilderStore = (() => {
                 const need = { ...fontNeedOf(needWords(made.call.slice('dgx_font_need('.length, -1), own), one.folder, made.from), percent: one.percent ?? null };
                 this.project.fontNeeds.push(need), this.project.fontsFiles = true;
                 if (this.proposal?.kind === 'font') this.proposal = null;
-                this.fontForm = null;
+                clearTimeout(this.raw.sampleTimer);
+                const sampled = !!this.sampling;
+                this.fontForm = null, this.sampling = null;
+                if (sampled) this.raw.preview.font('dgx_font_sample', null), this.current && this.giveAll(); // the page's own fonts again
                 this.say('{0} at the end of {1}', [plan.call, plan.lists]);
                 this.wrote(made);
                 // the style that asked for a font takes it
@@ -1352,6 +1356,42 @@ const dgxUiBuilderStore = (() => {
             closeFontForm() {
                 this.fontForm = null, this.fontAsk = null;
                 if (this.proposal?.kind === 'font') this.proposal = null;
+                clearTimeout(this.raw.sampleTimer);
+                if (this.sampling) {
+                    this.sampling = null;
+                    this.raw.preview?.font('dgx_font_sample', null);
+                    this.giveAll(); // the page's own files again
+                }
+            },
+
+            // the panel as the sample of the font the form says, a moment after its last change
+            sampleSoon() {
+                clearTimeout(this.raw.sampleTimer);
+                if (this.fontForm && this.canMakeFonts) this.raw.sampleTimer = setTimeout(() => this.sampleFont(), 500);
+            },
+
+            // the font the form says made by the server under the name sample, of the letters of the page open, and the
+            // page drawn with it as the first font of every style; no file of the project touched. False where no font is made
+            async sampleFont() {
+                const one = this.fontFormFont(), host = this.raw.host, file = this.files[this.current];
+                if (!one || !this.canMakeFonts || !file || !/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,62}$/.test(one.postscript ?? '') || sizeWrong(one.size, one.percent))
+                    return false;
+                const letters = [...new Set([...lettersOfText(this.current, file.text), ...one.letters])].join('').replace(/["\\$;\u0000-\u001f\u007f]/g, '');
+                const asked = { name: 'sample', size: one.size, bits: one.bits, postscript: one.postscript, letters: letters || '0' };
+                let made;
+                try {
+                    made = await host.makeFonts([asked]);
+                } catch {
+                    return false;
+                }
+                const encoded = made?.files?.dgx_font_sample;
+                if (!encoded || !this.fontForm) return false;
+                const verdict = this.raw.preview.font('dgx_font_sample', Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)));
+                if (verdict?.code !== 0) return false;
+                const face = (this.faces ?? []).find((entry) => entry.postscript === one.postscript);
+                this.sampling = { face: face ? `${face.family} · ${face.style}` : one.postscript, size: one.size };
+                this.giveAll();
+                return true;
             },
 
             // the font the form says, as Add the font takes it: its size counted, the folder of the page open's component
@@ -1775,8 +1815,34 @@ const dgxUiBuilderStore = (() => {
                 if (!page.names) preview.names(null);
                 const made = this.project.appearances.find((one) => one.path === page.appearance);
                 const itsNames = made && made.from ? (made.names ? textAt(made.names) : null) : undefined;
+                if (this.sampling) return { names, appearance: this.giveSample(page, textAt(page.appearance), itsNames) };
                 const verdict = page.appearance ? preview.appearance(textAt(page.appearance), itsNames) : (preview.appearance(null), null);
                 return { names, appearance: verdict };
+            },
+
+            // the appearance of a page given with the font sample first in every style, a copy: with none, the colours of
+            // Make an appearance and a style of each name the page uses; the names files given the font's line
+            giveSample(page, text, itsNames) {
+                const preview = this.raw.preview, line = 'font sample dgx_font_sample\n';
+                let doc = null;
+                try {
+                    doc = text === null ? null : JSON.parse(text);
+                } catch {
+                    doc = null;
+                }
+                if (doc && typeof doc === 'object') {
+                    for (const style of Object.values(doc.styles ?? {}))
+                        if (style && Array.isArray(style.fonts)) style.fonts = ['sample', ...style.fonts.slice(1)];
+                } else {
+                    const used = Array.isArray(this.tables.style) ? this.tables.style : [];
+                    doc = { 'dgx-ui': 1, name: 'sample', colors: { paper: '#12161e', ink: '#e8e8de', fill: '#2c3c56', border: '#44556a', accent: '#f0a03c' },
+                            styles: Object.fromEntries(['text', ...used].map((name) => [name, { fonts: ['sample'] }])) };
+                }
+                if (page.names) {
+                    const names = this.files[page.names];
+                    preview.names(`${(names && !names.missing ? names.text : '').replace(/\n?$/, '\n')}${line}`);
+                }
+                return preview.appearance(JSON.stringify(doc), typeof itsNames === 'string' ? `${itsNames.replace(/\n?$/, '\n')}${line}` : itsNames);
             },
 
             // the appearance of the page open read into its document, what the module says it may say, and the entry its
