@@ -667,10 +667,17 @@ const { chrome, devtools } = require('./chrome');
         await evaluate(`${store}.choose('main/menu.json')`);
         await until(`${store}.tab === 'names'`, 'a tab chosen holds over the page chosen again');
         await tab('Widget');
-        await evaluate(`document.querySelector('.dgx-ui-builder header .screen-button').click()`);
-        await until(`document.querySelectorAll('.dgx-ui-builder header .screen-controls select').length === 3`, 'the screen\'s fields under its button');
-        await evaluate(`document.querySelector('.dgx-ui-builder header .screen-button').click()`);
-        await until(`!document.querySelector('.dgx-ui-builder header .screen-controls')`, 'and folded again');
+        /* the screen and the zoom in the panel's bar: the screen's fields open over the panel and move nothing */
+        await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });
+        const heights = `[document.querySelector('.dgx-ui-builder header').getBoundingClientRect().height,
+                          document.querySelector('.dgx-ui-builder .stage').getBoundingClientRect().top]`;
+        const closed = await evaluate(heights);
+        await evaluate(`document.querySelector('.dgx-ui-builder .toolbar .screen-button').click()`);
+        await until(`document.querySelectorAll('.dgx-ui-builder .toolbar .screen-controls select').length === 2`, 'the screen\'s fields under its button');
+        check(JSON.stringify(await evaluate(heights)) === JSON.stringify(closed), 'the header and the panel where they were: ' + JSON.stringify([closed, await evaluate(heights)]));
+        await evaluate(`document.querySelector('.dgx-ui-builder .toolbar .screen-button').click()`);
+        await until(`!document.querySelector('.dgx-ui-builder .toolbar .screen-controls')`, 'and folded again');
+        await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
         check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .stage .empty-page button')].map((one) => one.textContent.trim()).join('|')`) ===
               'Add a label|Add a button|All kinds…', 'the empty page offers its first step');
         await evaluate(`${store}.setTab('names')`);

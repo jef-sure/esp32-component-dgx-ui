@@ -436,7 +436,7 @@ DGX_UI_LANGUAGES.ru = {
         'no look yet': 'внешнего вида ещё нет',
         'an empty box': 'пустой контейнер',
         'the font {0} is being made…': 'делается шрифт {0}…',
-        'The screen the panel shows, and its zoom: the board\'s, read from the project': 'Экран, который показывает панель, и масштаб; экран платы берётся из проекта',
+        'The screen the panel shows: the board\'s, read from the project': 'Экран, который показывает панель; экран платы берётся из проекта',
         'the agent: {0}': 'агент: {0}',
         'page {0}: {1}': 'страница {0}: {1}',
         'works nowhere here': 'здесь не действует',

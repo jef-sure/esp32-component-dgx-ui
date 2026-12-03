@@ -585,14 +585,43 @@ const dgxUiBuilderMount = (() => {
                     copied.value = false;
                 }
             };
+            // the screen the panel shows and its zoom, in the panel's bar; its fields under its button, over the panel
+            const screenOpen = ref(false);
+            const screenOf = (key, value) => store.setScreen({ ...store.screen, [key]: +value });
+            const chooseScreen = (label) => {
+                const screen = SCREENS.find((one) => one.label === label);
+                if (screen) store.setScreen({ ...screen, unit: store.screen.unit });
+            };
+            const screenLabel = computed(() => SCREENS.find((one) => one.width === store.screen.width && one.height === store.screen.height)?.label ?? '');
             return { ...words, canvas, section, pressed, moved, released, outline, stale, empty, making, standIns, firstStep, refusal, copied, copyLoader,
-                     eventText, KEY_NAMES, STAND_IN_WORDS };
+                     eventText, screenOpen, screenOf, chooseScreen, screenLabel, KEY_NAMES, STAND_IN_WORDS, SCREENS, DEPTHS, ZOOMS };
         },
         template: `
             <section class="pane panel" ref="section">
                 <div class="toolbar">
                     <label><input type="radio" :checked="!store.trying" @change="store.setTrying(false)"> {{ t('Select') }}</label>
                     <label><input type="radio" :checked="store.trying" @change="store.setTrying(true)"> {{ t('Try') }}</label>
+                    <span class="screen">
+                        <button class="screen-button" :class="{ here: screenOpen }" :aria-expanded="screenOpen" @click="screenOpen = !screenOpen"
+                                :title="t('The screen the panel shows: the board\\'s, read from the project')">
+                            {{ store.screen.width }}×{{ store.screen.height }} · {{ store.screen.depth }} {{ t('bits') }} ▾</button>
+                        <select class="zoom" :value="store.zoom" @change="store.setZoom($event.target.value)" :aria-label="t('Zoom')" :title="t('Zoom')">
+                            <option v-for="zoom in ZOOMS" :key="zoom" :value="zoom">{{ zoom }}×</option></select>
+                        <span v-if="screenOpen" class="screen-controls">
+                            <select :value="screenLabel" @change="chooseScreen($event.target.value)" :aria-label="t('Screen')">
+                                <option value="" disabled>{{ t('a screen of its own') }}</option>
+                                <option v-for="one in SCREENS" :key="one.label" :value="one.label">{{ one.label }}</option></select>
+                            <span><input type="number" min="1" max="4096" :value="store.screen.width" :aria-label="t('Width')"
+                                   @change="screenOf('width', $event.target.value)">
+                            ×<input type="number" min="1" max="4096" :value="store.screen.height" :aria-label="t('Height')"
+                                    @change="screenOf('height', $event.target.value)"></span>
+                            <select :value="store.screen.depth" @change="screenOf('depth', $event.target.value)" :aria-label="t('Depth')">
+                                <option v-for="depth in DEPTHS" :key="depth" :value="depth">{{ depth }} {{ t('bits') }}</option></select>
+                            <label>{{ t('pixels a point') }}
+                                <input type="number" min="1" max="16" :value="store.screen.unit"
+                                       @change="screenOf('unit', $event.target.value)"></label>
+                        </span>
+                    </span>
                 </div>
                 <div class="keys-row">
                     <span v-if="store.trying" class="keys">
@@ -1572,13 +1601,6 @@ const dgxUiBuilderMount = (() => {
             };
             const openFolder = () => open(() => props.host.openFolder());
             const openPicked = (event) => open(() => props.host.fromPicked(event.target.files));
-            const screenOf = (key, value) => store.setScreen({ ...store.screen, [key]: +value });
-            const chooseScreen = (label) => {
-                const screen = SCREENS.find((one) => one.label === label);
-                if (screen) store.setScreen({ ...screen, unit: store.screen.unit });
-            };
-            const screenLabel = computed(() => SCREENS.find((one) => one.width === store.screen.width && one.height === store.screen.height)?.label
-                                               ?? '');
             const onKey = (event) => {
                 if (root.value && event.target !== document.body && !root.value.contains(event.target)) return;
                 const key = event.key.toLowerCase(), command = event.ctrlKey || event.metaKey;
@@ -1602,9 +1624,7 @@ const dgxUiBuilderMount = (() => {
             onUnmounted(() => (document.removeEventListener('keydown', onKey), window.removeEventListener('beforeunload', onLeave)));
             const pageVerdict = computed(() => (store.readError ? null : words.verdictText(store.verdicts.page)));
             const languages = Object.entries(DGX_UI_LANGUAGES).map(([code, language]) => ({ code, title: language.title }));
-            const screenOpen = ref(false); // the fields of the screen and the zoom, under their button
-            return { ...words, screenOpen, root, picker, opening, openFolder, openPicked, screenOf, chooseScreen, screenLabel, pageVerdict, languages,
-                     ZOOMS, DEPTHS, SCREENS };
+            return { ...words, root, picker, opening, openFolder, openPicked, pageVerdict, languages };
         },
         template: `
             <div class="dgx-ui-builder" ref="root">
@@ -1616,25 +1636,6 @@ const dgxUiBuilderMount = (() => {
                     <span v-if="store.project" class="path">{{ store.project.name }}</span>
                     <span class="top">
                         <template v-if="store.current">
-                            <button class="screen-button" :class="{ here: screenOpen }" @click="screenOpen = !screenOpen"
-                                    :title="t('The screen the panel shows, and its zoom: the board\\'s, read from the project')">
-                                {{ store.screen.width }}×{{ store.screen.height }} · {{ store.screen.depth }} {{ t('bits') }} · {{ store.zoom }}× ▾</button>
-                            <span v-if="screenOpen" class="screen-controls">
-                            <select :value="screenLabel" @change="chooseScreen($event.target.value)" :aria-label="t('Screen')">
-                                <option value="" disabled>{{ t('a screen of its own') }}</option>
-                                <option v-for="one in SCREENS" :key="one.label" :value="one.label">{{ one.label }}</option></select>
-                            <input type="number" min="1" max="4096" :value="store.screen.width" :aria-label="t('Width')"
-                                   @change="screenOf('width', $event.target.value)">
-                            ×<input type="number" min="1" max="4096" :value="store.screen.height" :aria-label="t('Height')"
-                                    @change="screenOf('height', $event.target.value)">
-                            <select :value="store.screen.depth" @change="screenOf('depth', $event.target.value)" :aria-label="t('Depth')">
-                                <option v-for="depth in DEPTHS" :key="depth" :value="depth">{{ depth }} {{ t('bits') }}</option></select>
-                            <label>{{ t('pixels a point') }}
-                                <input type="number" min="1" max="16" :value="store.screen.unit"
-                                       @change="screenOf('unit', $event.target.value)"></label>
-                            <select :value="store.zoom" @change="store.setZoom($event.target.value)" :aria-label="t('Zoom')">
-                                <option v-for="zoom in ZOOMS" :key="zoom" :value="zoom">{{ zoom }}×</option></select>
-                            </span>
                             <button @click="store.undo()" :disabled="!store.canUndo" :title="t('Undo') + ' (Ctrl+Z)'">↶</button>
                             <button @click="store.redo()" :disabled="!store.canRedo" :title="t('Redo') + ' (Ctrl+Y)'">↷</button>
                             <button class="save" @click="store.save(true)" :disabled="!store.dirtyPaths.length" :title="store.dirtyPaths.join('\\n') + '\\nCtrl+S'">
