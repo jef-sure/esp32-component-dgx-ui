@@ -87,6 +87,12 @@ async function dgxUiServerHost(token, prefix = '') {
             if (!response.ok) throw await refused(response);
             return response.json();
         },
+        // a font taken out of its component's CMakeLists, {lists, name}: its need and its texts' line; {from}
+        async removeFont(asked) {
+            const response = await call('/project/font-remove', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
         // a names file for a page, {folder, page, name, text}: its file, NAMES in the page's call; {path, from, call}
         async addNames(asked) {
             const response = await call('/project/names', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });

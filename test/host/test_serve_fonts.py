@@ -175,6 +175,24 @@ try:
         check(made is None and words in said, f"a need refused with \"{words}\": {said}")
     check(lists.read_text() == written, "nothing written of a need refused")
 
+    # a font taken out: its need and its dgx_ui_texts(), dgx_fonts_files() kept; a need not of a line of its own, or none,
+    # refused, nothing written
+    made, said = serve.new_font(root, dict(body, name="gone", folder="main", pages=True, letters="0123456789"))
+    made, said = serve.remove_font(root, {"lists": "main/CMakeLists.txt", "name": "gone"})
+    check(made and lists.read_text() == written and made["from"].startswith("main/CMakeLists.txt:"), f"a font added and taken out: {made} {said} {lists.read_text()}")
+    lists.write_text(written + "dgx_font_need(split SIZE 9px\n    LETTERS \"ab\")\ndgx_font_need(other SIZE 9px LETTERS \"a\") dgx_font_need(other2 SIZE 9px LETTERS \"b\")\n")
+    spoiled = lists.read_text()
+    for name, words in (("split", "not a line of its own"), ("other", "not a line of its own"), ("none", "0 needs")):
+        made, said = serve.remove_font(root, {"lists": "main/CMakeLists.txt", "name": name})
+        check(made is None and words in said, f"a font taken out refused with \"{words}\": {said}")
+    check(lists.read_text() == spoiled, "nothing written of a font refused")
+    crlf_lists = b"idf_component_register()\r\ndgx_ui_texts(f_texts f)\r\ndgx_font_need(f SIZE 9px TEXTS ${f_texts})  # size: 5% of the width\r\ndgx_fonts_files()\r\n"
+    lists.write_bytes(crlf_lists)
+    made, said = serve.remove_font(root, {"lists": "main/CMakeLists.txt", "name": "f"})
+    check(made and lists.read_bytes() == b"idf_component_register()\r\ndgx_fonts_files()\r\n" and made["from"] == "main/CMakeLists.txt:2",
+          f"a font of CRLF and a comment taken out, its texts with it: {made} {said} {lists.read_bytes()}")
+    lists.write_text(written)
+
     # the size of a need: its number and what the comment at its line's end says of it, every other byte kept
     for before_size, percent, after_size in (
             ("dgx_font_need(f SIZE 10px TEXTS a.txt)\n", None, "dgx_font_need(f SIZE 24px TEXTS a.txt)\n"),
@@ -273,10 +291,11 @@ try:
     journal, crlf_before = serve.Journal(), crlf.read_bytes()
     for route, asked in (("/project/appearance", {"folder": "components/crlf", "page": "menu.json", "name": "night", "text": look}),
                          ("/project/font", dict(need, name="later")), ("/project/font-size", dict(size, name="body")),
-                         ("/project/names", {"folder": "components/nm", "page": "a.json", "name": "a_names", "text": "value v &v\n"})):
+                         ("/project/names", {"folder": "components/nm", "page": "a.json", "name": "a_names", "text": "value v &v\n"}),
+                         ("/project/font-remove", {"lists": "main/CMakeLists.txt", "name": "body"})):
         befores = {rel: (project / rel).read_bytes() if (project / rel).exists() else None for rel in serve.written_by(route, asked)}
         act = {"/project/appearance": serve.new_appearance, "/project/font": serve.new_font, "/project/font-size": serve.set_font_size,
-               "/project/names": serve.new_names}[route]
+               "/project/names": serve.new_names, "/project/font-remove": serve.remove_font}[route]
         made, said = serve.journaled(journal, root, list(befores), lambda: act(root, asked))
         changed = [rel for rel, data in befores.items() if ((project / rel).read_bytes() if (project / rel).exists() else None) != data]
         restored = journal.undo(root, made["undo"]) if made else None

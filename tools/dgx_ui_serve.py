@@ -670,7 +670,7 @@ def written_by(path, asked):
         return None
     asked = asked if isinstance(asked, dict) else {}
     folder = asked.get("folder")
-    if path == "/project/font-size":
+    if path in ("/project/font-size", "/project/font-remove"):
         lists = asked.get("lists")
         folder = lists[:-len("/CMakeLists.txt")] if isinstance(lists, str) and lists.endswith("/CMakeLists.txt") else None
     if not isinstance(folder, str) or not PAGE_FOLDER.fullmatch(folder):
@@ -1150,6 +1150,53 @@ def set_font_size(root, asked):
     return {"size": size}, None
 
 
+def without_need(listed, name):
+    """A CMakeLists' text, a font's need taken out: its line, a line of the call alone and its comment, and the line
+    dgx_ui_texts(<name>_texts <name>) where there is one. dgx_fonts_files() is kept. (the text, the line of the need), or
+    (None, what is wrong)."""
+    clean, found = without_comments(listed), []
+    for call in NEED_CALL.finditer(clean):
+        words = call_words(clean, call.end())
+        if words and words[0] == name:
+            found.append((call, call_end(clean, call.end())))
+    if len(found) != 1:
+        return None, f"{len(found)} needs of the font {name}: taken out by hand"
+    call, close = found[0]
+    start = clean.rfind("\n", 0, call.start()) + 1
+    end = clean.find("\n", close)
+    end = len(clean) if end < 0 else end + 1
+    if close < 0 or clean[start:call.start()].strip() or "\n" in clean[call.start():close] or clean[close + 1:end].strip():
+        return None, f"the need of the font {name} is not a line of its own: taken out by hand"
+    line = clean.count("\n", 0, start) + 1
+    after, kept = listed[:start] + listed[end:], clean[:start] + clean[end:]
+    texts = list(re.finditer(rf"^[ \t]*dgx_ui_texts[ \t]*\([ \t]*{re.escape(name)}_texts[ \t]+{re.escape(name)}[ \t]*\)[ \t]*\r?(?:\n|$)",
+                             kept, re.MULTILINE | re.IGNORECASE))
+    if len(texts) == 1:
+        after = after[:texts[0].start()] + after[texts[0].end():]
+        line -= texts[0].start() < start
+    return (after, line), None
+
+
+def remove_font(root, asked):
+    """A font taken out of the project, as the builder's Remove of a font asks it: {"lists", "name"}, lists the CMakeLists
+    of a component. ({"from"}, None), or (None, what is wrong)."""
+    lists = asked.get("lists") if isinstance(asked, dict) else None
+    if not isinstance(lists, str) or not lists.endswith("/CMakeLists.txt"):
+        return None, "the CMakeLists of a component"
+    name = asked.get("name")
+    if not isinstance(name, str) or not FONT_NAME.fullmatch(name):
+        return None, "a font's name is a name of C of at most 40 characters"
+    lists, listed, problem = component_lists(root, lists[:-len("/CMakeLists.txt")])
+    if problem:
+        return None, problem
+    done, problem = without_need(listed, name)
+    if problem:
+        return None, f"{lists}: {problem}"
+    after, line = done
+    write_file(root, lists, after.encode())
+    return {"from": f"{lists}:{line}"}, None
+
+
 def font_call(one, texts=()):
     """The need of a font in a CMakeLists: dgx_font_need() of its size in pixels, its face by its PostScript name, the
     texts it carries, files of the component or the variable of a dgx_ui_texts(), and its letters."""
@@ -1464,7 +1511,7 @@ class Calls:
         if not self.from_own_page(request):
             return self.answer(request, 403, {"error": "a write from another page"})
         if path not in ("/project/file", "/project/binary", "/project/image", "/project/page", "/project/fonts", "/project/font",
-                        "/project/font-size", "/project/appearance", "/project/names", "/project/undo"):
+                        "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names", "/project/undo"):
             return self.answer(request, 404)
         length = request.headers.get("Content-Length", "")
         if not length.isdigit():
@@ -1486,12 +1533,12 @@ class Calls:
             if problem:
                 return self.answer(request, 400, {"error": problem})
             return self.answer(request, 200, {"dgxi": base64.b64encode(made).decode(), "length": len(made)})
-        if path in ("/project/page", "/project/fonts", "/project/font", "/project/font-size", "/project/appearance", "/project/names"):
+        if path in ("/project/page", "/project/fonts", "/project/font", "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names"):
             try:
                 asked = json.loads(data)
             except ValueError:
                 return self.answer(request, 400, {"error": "not JSON"})
-            act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/font-size": set_font_size,
+            act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/font-size": set_font_size, "/project/font-remove": remove_font,
                    "/project/appearance": new_appearance, "/project/names": new_names}[path]
             rels = written_by(path, asked)
             try:

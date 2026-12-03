@@ -308,15 +308,6 @@ const dgxUiBuilderMount = (() => {
             const make = async () => {
                 if (!plan.value.wrong && (await store.newPage(pageName.value.trim(), folder.value))) adding.value = false;
             };
-            // Add a font: its name, its face found by a filter of the computer's, its size in pixels or of a percent of the
-            // screen, its edges, letters besides
-            const fontAdding = ref(false), faceFilter = ref('');
-            const font = ref({ name: 'body', postscript: '', size: { value: 16, unit: 'px' }, bits: 4, letters: '0123456789' });
-            const newFont = computed(() => {
-                const { size, percent } = store.sizePlan(font.value.size);
-                return { ...font.value, size, percent, bits: +font.value.bits, folder: folder.value };
-            });
-            const fontPlan = computed(() => store.newFontPlan(newFont.value));
             // the size of a need changed: the one open, its size as typed
             const sizing = ref(null), sizeTyped = ref({ value: 16, unit: 'px' });
             const sizePlan = computed(() => store.sizePlan(sizeTyped.value));
@@ -330,49 +321,18 @@ const dgxUiBuilderMount = (() => {
             const sizeSaid = (need) => (need.percent.of === 'width' ? t('{0}% of the width', need.percent.value) : t('{0}% of the height', need.percent.value));
             const stale = computed(() => store.project.fontNeeds.filter((need) => store.sizeHere(need) !== null));
             const { t } = words;
-            const shownFaces = computed(() => {
-                const words = faceFilter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-                return (store.faces ?? []).filter((one) => words.every((word) => `${one.family} ${one.style} ${one.postscript}`.toLowerCase().includes(word)))
-                    .slice(0, 300);
-            });
-            const startFont = async () => {
-                const taken = new Set(store.project.fontNeeds.map((need) => need.name.toLowerCase()));
-                let name = 'body';
-                for (let k = 2; taken.has(name); ++k) name = `font${k}`;
-                font.value = { ...font.value, name }, fontAdding.value = true;
-                await store.loadFaces();
-                if (!font.value.postscript) font.value.postscript = (store.faces ?? []).find((one) => one.postscript === 'DejaVuSans')?.postscript ?? '';
-            };
-            const makeFont = async () => {
-                if (!fontPlan.value.wrong && (await store.addFont(newFont.value))) fontAdding.value = false;
-            };
             const fontState = (need) => store.fontsNow[need.name] ?? { state: need.made === 'now' ? 'making' : 'build', said: '' };
             // a form the agent filled: the page's or a font's, opened with its values for the person to press its button
             watch(() => store.proposal?.n, async (n) => {
                 const proposal = store.proposal;
                 if (!n || !proposal) return;
-                if (proposal.kind === 'page') {
-                    pageFolder.value = proposal.values.folder, pageName.value = proposal.values.name, adding.value = true;
-                } else if (proposal.kind === 'font') {
-                    await startFont();
-                    const { name, postscript, size, bits, letters } = proposal.values;
-                    font.value = { ...font.value, name, postscript, size: { ...size }, bits, letters };
-                    faceFilter.value = postscript;
-                }
+                if (proposal.kind !== 'page') return;
+                pageFolder.value = proposal.values.folder, pageName.value = proposal.values.name, adding.value = true;
                 await nextTick();
                 showInPane(document.querySelector('.dgx-ui-builder .tree .proposed'));
             });
-            // a style asked for a font: the form opened and shown
-            watch(() => store.fontAsk?.n, async (n) => {
-                if (!n) return;
-                await startFont();
-                await nextTick();
-                showInPane(document.querySelector('.dgx-ui-builder .new-font input'));
-                document.querySelector('.dgx-ui-builder .new-font input')?.focus();
-            });
             return { ...words, label, selectedItem, canInto, canAfter, into, goesInto, paletteKinds, pick, PALETTE_WORDS, KIND_ICONS, onKey, isSelected, isRefused, adding, pageName, pageFolder, folders, plan, startAdding, make,
-                     fontAdding, font, faceFilter, fontPlan, shownFaces, startFont, makeFont, fontState, sizing, sizeTyped, sizePlan, startSizing,
-                     applySize, sizeSaid, stale };
+                     fontState, sizing, sizeTyped, sizePlan, startSizing, applySize, sizeSaid, stale };
         },
         template: `
             <nav class="pane tree">
@@ -405,6 +365,8 @@ const dgxUiBuilderMount = (() => {
                         <span :class="fontState(need).state === 'refused' ? 'wrong' : 'note'">{{ fontState(need).state === 'made' ? t('on the panel')
                             : fontState(need).state === 'making' ? t('being made…') : fontState(need).state === 'build' ? t('made by a build') : t('not made') }}</span>
                         <button v-if="store.canSizeFont && need.made === 'now' && sizing !== need.name" class="size-button" @click="startSizing(need)">{{ t('Size…') }}</button>
+                        <button v-if="store.canAddFont && need.from" class="remove-font" :title="t('its lines taken out of {0}', need.from.split(':')[0])"
+                                @click="store.removeFont(need.name)">{{ t('Remove') }}</button>
                         <div v-if="fontState(need).said" class="wrong said-font">{{ fontState(need).said }}</div>
                         <div v-if="store.sizeHere(need) !== null && sizing !== need.name" class="wrong said-font size-here">
                             {{ t('{0} px on this screen, {1}x{2}', store.sizeHere(need), store.screen.width, store.screen.height) }}
@@ -419,26 +381,7 @@ const dgxUiBuilderMount = (() => {
                     <button v-if="store.canSizeFont && stale.length > 1" class="new-page-button recount" @click="store.recountFonts()">{{ t('Recount all for {0}x{1}', store.screen.width, store.screen.height) }}</button>
                     <p v-if="store.project.fontNeeds.some((need) => fontState(need).state === 'build')" class="note">{{ t(LONG_TEXTS.fontsByBuild) }}</p>
                     <p v-if="store.project.fontNeeds.length" class="note">{{ t(LONG_TEXTS.styleFonts) }}</p>
-                    <div v-if="fontAdding" class="new-page new-font" :class="{ proposed: store.proposal?.kind === 'font' }">
-                        <p v-if="store.proposal?.kind === 'font'" class="proposed-note">{{ t('The agent filled this in: look it over and press {0}.', t('Add the font')) }}</p>
-                        <label>{{ t('Name') }} <input type="text" v-model="font.name" spellcheck="false"></label>
-                        <label>{{ t('Face') }} <input type="text" v-model="faceFilter" :placeholder="t('find: DejaVu, mono, bold…')" spellcheck="false"></label>
-                        <select v-model="font.postscript" size="6" :aria-label="t('Face')">
-                            <option v-for="one in shownFaces" :key="one.postscript" :value="one.postscript">{{ one.family }} · {{ one.style }}</option></select>
-                        <p v-if="store.faces && !store.faces.length" class="note">{{ t('the faces of this computer are not known') }}</p>
-                        <font-size v-model="font.size"></font-size>
-                        <label>{{ t('Edges') }} <select v-model="font.bits">
-                            <option :value="4">{{ t('soft, 4 bits') }}</option><option :value="2">{{ t('soft, 2 bits') }}</option>
-                            <option :value="1">{{ t('sharp, 1 bit') }}</option></select></label>
-                        <label :title="t('characters the program writes at run time, beside the strings of the pages')">{{ t('Letters besides') }}
-                            <input type="text" v-model="font.letters" spellcheck="false"></label>
-                        <p v-if="fontPlan.wrong" class="wrong">{{ t(fontPlan.wrong[0], ...fontPlan.wrong.slice(1)) }}</p>
-                        <p v-else class="note">{{ t('{0} at the end of {1}', fontPlan.call, fontPlan.lists) }}<span v-if="!store.project.fontsFiles">,
-                            dgx_fonts_files()</span></p>
-                        <button @click="makeFont" :disabled="!!fontPlan.wrong">{{ t('Add the font') }}</button>
-                        <button @click="(fontAdding = false), (store.fontAsk = null), (store.proposal = null)">{{ t('Cancel') }}</button>
-                    </div>
-                    <button v-else-if="store.canAddFont" class="new-page-button" @click="startFont">{{ t('Add a font') }}</button>
+                    <button v-if="store.canAddFont" class="new-page-button" :class="{ here: !!store.fontForm }" @click="store.openFontForm()">{{ t('Add a font') }}</button>
                 </details>
                 <div v-if="store.current" class="widgets" tabindex="0" @keydown="onKey">
                     <div class="heading">{{ t('Widgets') }}</div>
@@ -660,6 +603,60 @@ const dgxUiBuilderMount = (() => {
                     <div class="heading">{{ t('Events') }}</div>
                     <div v-for="(line, k) in store.events.slice(-10)" :key="store.events.length + '-' + k" class="event" :title="line">{{ eventText(line) }}</div>
                 </div>
+            </section>
+        `,
+    };
+
+    // ---- Add a font, in place of the pane beside the panel ----
+
+    const FontForm = {
+        components: { FontSize },
+        setup() {
+            const words = useWords(), store = words.store;
+            const form = computed(() => store.fontForm);
+            const plan = computed(() => {
+                store.version;
+                const one = store.fontFormFont();
+                return one ? store.newFontPlan(one) : null;
+            });
+            const shownFaces = computed(() => {
+                const parts = (form.value?.filter ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+                return (store.faces ?? []).filter((one) => parts.every((part) => `${one.family} ${one.style} ${one.postscript}`.toLowerCase().includes(part)))
+                    .slice(0, 300);
+            });
+            const add = async () => {
+                if (plan.value && !plan.value.wrong) await store.addFont(store.fontFormFont());
+            };
+            return { ...words, form, plan, shownFaces, add };
+        },
+        template: `
+            <section class="font-form" :class="{ proposed: store.proposal?.kind === 'font' }" role="dialog" :aria-label="t('Add a font')"
+                     @keydown.escape="store.closeFontForm()">
+                <header><span class="heading">{{ t('Add a font') }}</span>
+                    <button class="close" :title="t('Close (Esc)')" :aria-label="t('Close (Esc)')" @click="store.closeFontForm()">×</button></header>
+                <p v-if="store.proposal?.kind === 'font'" class="proposed-note">{{ t('The agent filled this in: look it over and press {0}.', t('Add the font')) }}</p>
+                <label>{{ t('Name') }} <input type="text" v-model="form.name" spellcheck="false"></label>
+                <p class="note">{{ t('A name of C. A text style names the font by it.') }}</p>
+                <label>{{ t('Face') }} <input type="text" v-model="form.filter" :placeholder="t('find: DejaVu, mono, bold…')" spellcheck="false"></label>
+                <select v-model="form.postscript" size="8" :aria-label="t('Face')">
+                    <option v-for="one in shownFaces" :key="one.postscript" :value="one.postscript">{{ one.family }} · {{ one.style }}</option></select>
+                <p v-if="store.faces && !store.faces.length" class="note">{{ t('the faces of this computer are not known') }}</p>
+                <p v-else-if="store.faces" class="note">{{ t('{0} faces of this computer.', store.faces.length) }}</p>
+                <font-size v-model="form.size"></font-size>
+                <label>{{ t('Edges') }} <select v-model="form.bits">
+                    <option :value="4">{{ t('soft, 4 bits') }}</option><option :value="2">{{ t('soft, 2 bits') }}</option>
+                    <option :value="1">{{ t('sharp, 1 bit') }}</option></select></label>
+                <label :title="t('characters the program writes at run time, beside the strings of the pages')">{{ t('Letters besides') }}
+                    <input type="text" v-model="form.letters" spellcheck="false"></label>
+                <p class="note">{{ t('Letters the program writes while it runs. The pages\\' own texts are taken by themselves.') }}</p>
+                <p v-if="plan?.wrong" class="wrong">{{ t(plan.wrong[0], ...plan.wrong.slice(1)) }}</p>
+                <template v-else-if="plan">
+                    <p class="note">{{ t('This writes, at the end of {0}:', plan.lists) }}</p>
+                    <pre class="writes">{{ plan.lines.join('\\n') }}</pre>
+                </template>
+                <footer>
+                    <button class="primary" @click="add" :disabled="!plan || !!plan.wrong">{{ t('Add the font') }}</button>
+                    <button @click="store.closeFontForm()">{{ t('Cancel') }}</button></footer>
             </section>
         `,
     };
@@ -1460,7 +1457,7 @@ const dgxUiBuilderMount = (() => {
     };
 
     const PropertiesPane = {
-        components: { Field, AppearancePane, NamesPane, AgentPane },
+        components: { Field, AppearancePane, NamesPane, AgentPane, FontForm },
         setup() {
             const words = useWords(), store = words.store;
             const lookName = ref('look');
@@ -1501,6 +1498,8 @@ const dgxUiBuilderMount = (() => {
         },
         template: `
             <aside class="pane properties">
+                <font-form v-if="store.fontForm"></font-form>
+                <template v-else>
                 <p v-if="store.page" class="tabs" role="tablist">
                     <button v-for="(word, tab) in TAB_WORDS" :key="tab" role="tab" :class="{ here: store.tab === tab }" :aria-selected="store.tab === tab"
                             @click="store.setTab(tab)">{{ t(word) }}</button></p>
@@ -1574,6 +1573,7 @@ const dgxUiBuilderMount = (() => {
                     </template>
                 </div>
                 <p v-else-if="store.page" class="note">{{ t('Select a widget on the panel or in the tree.') }}</p>
+                </template>
                 <agent-pane v-if="store.agent && store.dialog"></agent-pane>
             </aside>
         `,

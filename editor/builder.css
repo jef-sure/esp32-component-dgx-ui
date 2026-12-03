@@ -208,6 +208,18 @@
 .dgx-ui-builder footer > * { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dgx-ui-builder footer > .said-last { flex: 1; }
 .dgx-ui-builder .pages .node .dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+/* Add a font, in place of the pane beside the panel: the panel stays in view */
+.dgx-ui-builder .font-form { display: flex; flex-direction: column; gap: 6px; }
+.dgx-ui-builder .font-form > header { display: flex; align-items: center; justify-content: space-between; padding: 0 0 6px; border-bottom: 1px solid var(--line); }
+.dgx-ui-builder .font-form > header .heading { margin: 0; }
+.dgx-ui-builder .font-form > header .close { padding: 0 8px; }
+.dgx-ui-builder .font-form label { display: flex; gap: 6px; align-items: center; }
+.dgx-ui-builder .font-form label > input[type=text], .dgx-ui-builder .font-form label > select { flex: 1; min-width: 0; }
+.dgx-ui-builder .font-form select[size] { width: 100%; }
+.dgx-ui-builder .font-form .note { margin: 0; }
+.dgx-ui-builder .font-form > footer { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.dgx-ui-builder .font-form .primary { background: var(--accent); color: var(--back); border-color: var(--accent); font-weight: 600; }
+.dgx-ui-builder .font-form.proposed { outline: 2px solid var(--accent); outline-offset: 4px; }
 .dgx-ui-builder .writes { margin: 4px 0 8px; padding: 6px 8px; border-radius: 4px; background: var(--soft); font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; }
 .dgx-ui-builder footer > .last-write { display: flex; gap: 6px; align-items: center; flex: 0 1 auto; }
 .dgx-ui-builder footer > .last-write > span { overflow: hidden; text-overflow: ellipsis; }

@@ -937,6 +937,25 @@ const boxOf = (store, widgetPath) => {
         check(!store.canAddNames && store.newNamesPlan('more').wrong !== null, 'a page with a names file: none begun');
     }
 
+    /* ---- a font taken out by the files of a host that writes in place: its need and its texts' line; refused while a
+       style names it ---- */
+    {
+        const lists = 'idf_component_register()\ndgx_ui_appearance(look.json)\ndgx_ui_tree(home.json APPEARANCE look.json)\n' +
+                      'dgx_ui_texts(body_texts body)\ndgx_font_need(body SIZE 16px POSTSCRIPT DejaVuSans TEXTS ${body_texts})\n' +
+                      'dgx_font_need(title SIZE 24px POSTSCRIPT DejaVuSans LETTERS "0123456789")\ndgx_fonts_files()\n';
+        const files = { 'main/CMakeLists.txt': bytes(lists),
+                        'main/home.json': bytes('{"dgx-ui": 1, "name": "home", "tree": {"kind": "box", "children": [{"kind": "label", "text": "a", "style": "big"}]}}\n'),
+                        'main/look.json': bytes('{"dgx-ui": 1, "name": "look", "colors": {"paper": "#000000", "ink": "#ffffff", "fill": "#111111", "border": "#222222"}, ' +
+                                                '"styles": {"big": {"fonts": ["title"]}}}\n') };
+        const { store } = await storeOf(files, 'project', true);
+        check(same(store.project.fontNeeds.map((one) => one.name), ['body', 'title']), 'two fonts: ' + JSON.stringify(store.project.fontNeeds.map((one) => one.name)));
+        check(!(await store.removeFont('title')) && store.said.at(-1).wrong && store.said.at(-1).values[1] === 'main/look.json: big',
+              'a font a style names: refused, the style named: ' + JSON.stringify(store.said.at(-1)));
+        check(await store.removeFont('body') && same(store.project.fontNeeds.map((one) => one.name), ['title']), 'body taken out');
+        check(new TextDecoder().decode(files['main/CMakeLists.txt']) === lists.replace('dgx_ui_texts(body_texts body)\ndgx_font_need(body SIZE 16px POSTSCRIPT DejaVuSans TEXTS ${body_texts})\n', ''),
+              'its two lines gone from the disk: ' + new TextDecoder().decode(files['main/CMakeLists.txt']));
+    }
+
     /* ---- a refused page: the nearest kind, the line and column, the kind put right in one step ---- */
     {
         const page = '{"dgx-ui": 1, "name": "one",\n "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "pictur"}]}}\n';

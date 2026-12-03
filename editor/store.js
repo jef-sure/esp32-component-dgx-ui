@@ -499,6 +499,22 @@ const dgxUiBuilderStore = (() => {
         return { from: `${lists}:${after.split('\n').length - 1 - lines.length + needed.length}`, call, files: !filesCalled };
     }
 
+    // a font taken out by the files of a host that writes in place: its need's line and its texts' line, as
+    // tools/dgx_ui_serve.py remove_font() takes them out
+    async function removeFontByFiles(host, { lists, name }) {
+        const listed = textOf(await host.read(lists));
+        if (listed === null) throw new Error(`${lists}: no such file`);
+        const rows = listed.split('\n'), clean = cmakeWithoutComments(listed).split('\n');
+        const need = new RegExp(`^[ \\t]*dgx_font_need[ \\t]*\\([ \\t]*${name}[ \\t)][^)]*\\)[ \\t]*\\r?$`, 'i');
+        const texts = new RegExp(`^[ \\t]*dgx_ui_texts[ \\t]*\\([ \\t]*${name}_texts[ \\t]+${name}[ \\t]*\\)[ \\t]*\\r?$`, 'i');
+        const at = clean.flatMap((row, k) => (need.test(row) ? [k] : []));
+        const mentioned = clean.filter((row) => new RegExp(`dgx_font_need[ \\t]*\\([ \\t]*${name}\\b`, 'i').test(row)).length;
+        if (at.length !== 1 || mentioned !== 1) throw new Error(`${lists}: the need of the font ${name} is not one line of its own: taken out by hand`);
+        const gone = new Set([at[0], ...clean.flatMap((row, k) => (texts.test(row) ? [k] : []))]);
+        await host.write(lists, rows.filter((_, k) => !gone.has(k)).join('\n'));
+        return { from: `${lists}:${at[0] + 1 - [...gone].filter((k) => k < at[0]).length}` };
+    }
+
     // a new appearance by a host that writes any file of the project: its file, where none is; dgx_ui_appearance() before
     // the line of the page's call and APPEARANCE at the end of the call; as tools/dgx_ui_serve.py new_appearance() does it
     async function addAppearanceByFiles(host, { folder, page, name, text }) {
@@ -760,6 +776,7 @@ const dgxUiBuilderStore = (() => {
             lastWrite: null, // the last write of a form to the disk, the server's journal's: {id, said}, taken back by undoWrite()
             proposal: null, // a form the agent filled: {n, kind: 'page' | 'font' | 'appearance', values, why}; the person presses its button
             palette: false, // the kinds to add, shown at once
+            fontForm: null, // Add a font open in place of the pane beside the panel: {name, postscript, size: {value, unit}, bits, letters, filter}
             agentWhys: [], // the whys of the agent's edits, the last ten: said at the foot where the dialog is the hosting page's
             appearanceError: null, // the appearance's text not read: {at, byte, why}
             appearanceAt: null, // the entry the appearance's verdict stops in: [section, name]
@@ -1210,7 +1227,8 @@ const dgxUiBuilderStore = (() => {
                 else if (sizeWrong(one.size, one.percent)) wrong = sizeWrong(one.size, one.percent);
                 else if (/["\\$;\u0000-\u001f\u007f]/.test(one.letters)) wrong = ['a font\'s letters carry no ", \\, $ nor ;'];
                 else if (!pages && !one.letters) wrong = ['a font of no letters: a page of its component, or letters given'];
-                return { call: (pages ? textsCall(one) + ' ' : '') + withSizeNote(fontCall(one, pages), one.percent), lists, pages, wrong };
+                const lines = [...(pages ? [textsCall(one)] : []), withSizeNote(fontCall(one, pages), one.percent), ...(this.project?.fontsFiles ? [] : ['dgx_fonts_files()'])];
+                return { call: (pages ? textsCall(one) + ' ' : '') + withSizeNote(fontCall(one, pages), one.percent), lists, pages, lines, wrong };
             },
 
             // a font added: its need at the end of its component's CMakeLists, by the server or by the files of a host
@@ -1234,6 +1252,7 @@ const dgxUiBuilderStore = (() => {
                 const need = { ...fontNeedOf(needWords(made.call.slice('dgx_font_need('.length, -1), own), one.folder, made.from), percent: one.percent ?? null };
                 this.project.fontNeeds.push(need), this.project.fontsFiles = true;
                 if (this.proposal?.kind === 'font') this.proposal = null;
+                this.fontForm = null;
                 this.say('{0} at the end of {1}', [plan.call, plan.lists]);
                 this.wrote(made);
                 // the style that asked for a font takes it
@@ -1312,6 +1331,82 @@ const dgxUiBuilderStore = (() => {
             // style null: the form opened alone, as for the appearance a page is to be given
             askFont(style, index, insert = false) {
                 this.fontAsk = { n: (this.fontAsk?.n ?? 0) + 1, appearance: this.page?.appearance ?? null, style, index, insert };
+                return this.openFontForm();
+            },
+
+            // Add a font opened, in place of the pane beside the panel: a name no need has, DejaVuSans where the computer has it,
+            // the values given over them (the agent's)
+            async openFontForm(values = {}) {
+                const taken = new Set((this.project?.fontNeeds ?? []).map((need) => need.name.toLowerCase()));
+                let name = 'body';
+                for (let k = 2; taken.has(name); ++k) name = `font${k}`;
+                this.fontForm = { name, postscript: '', size: { value: 16, unit: 'px' }, bits: 4, letters: '0123456789', filter: '', ...(this.fontForm ?? {}), ...values };
+                if (values.name === undefined && taken.has(this.fontForm.name.toLowerCase())) this.fontForm.name = name;
+                this.palette = false;
+                await this.loadFaces();
+                if (this.fontForm && !this.fontForm.postscript)
+                    this.fontForm.postscript = (this.faces ?? []).find((one) => one.postscript === 'DejaVuSans')?.postscript ?? '';
+                return true;
+            },
+
+            closeFontForm() {
+                this.fontForm = null, this.fontAsk = null;
+                if (this.proposal?.kind === 'font') this.proposal = null;
+            },
+
+            // the font the form says, as Add the font takes it: its size counted, the folder of the page open's component
+            fontFormFont() {
+                const form = this.fontForm;
+                if (!form) return null;
+                const { size, percent } = this.sizePlan(form.size);
+                const folder = this.page?.from?.split('/CMakeLists.txt:')[0];
+                return { name: form.name.trim(), postscript: form.postscript, size, percent, bits: +form.bits, letters: form.letters,
+                         folder: this.project?.components.includes(folder) ? folder : this.project?.components[0] ?? '' };
+            },
+
+            // the styles of the appearances the builder holds that name a font
+            fontUsers(name) {
+                this.version;
+                const users = [], looks = new Set([...(this.project?.appearances ?? []).map((one) => one.path),
+                                                   ...(this.project?.pages ?? []).map((page) => page.appearance)].filter(Boolean));
+                for (const path of looks) {
+                    const file = this.files[path];
+                    if (!file || file.missing) continue;
+                    let doc;
+                    try {
+                        doc = JSON.parse(file.text);
+                    } catch {
+                        continue;
+                    }
+                    for (const [style, body] of Object.entries(doc?.styles ?? {}))
+                        if ((body?.fonts ?? []).some((one) => one === name || one?.font === name)) users.push(`${path}: ${style}`);
+                }
+                return users;
+            },
+
+            // a font taken out of its component's CMakeLists, its texts' line with it; refused while a style names it
+            async removeFont(name) {
+                const need = this.project?.fontNeeds.find((one) => one.name === name), host = this.raw.host;
+                if (!need?.from) return false;
+                const users = this.fontUsers(name);
+                if (users.length) {
+                    this.say('the font {0} is named by {1}: change those styles first', [name, users.join(', ')], true);
+                    return false;
+                }
+                const lists = need.from.split(':')[0];
+                let made;
+                try {
+                    made = host.removeFont ? await host.removeFont({ lists, name }) : await removeFontByFiles(host, { lists, name });
+                } catch (error) {
+                    this.say('the font {0} not taken out: {1}', [name, String(error?.message ?? error)], true);
+                    return false;
+                }
+                this.project.fontNeeds = this.project.fontNeeds.filter((one) => one !== need);
+                delete this.fontsNow[name];
+                this.say('the font {0} taken out of {1}', [name, lists]);
+                this.wrote(made);
+                await this.makeFonts();
+                return true;
             },
 
             // what Make an appearance would write, of the page open: {path, word, lists, call, wrong}
@@ -2697,7 +2792,9 @@ const dgxUiBuilderStore = (() => {
                     const folder = this.project.components[0];
                     const plan = this.newFontPlan({ name, postscript, size: sized.size, percent: sized.percent, bits, letters, folder });
                     if (plan.wrong) return { error: english(plan.wrong) };
-                    return offer({ name, postscript, size: { value, unit }, bits, letters }, { writes: [`${plan.call} at the end of ${plan.lists}`], pixels: sized.size });
+                    const values = { name, postscript, size: { value, unit }, bits, letters };
+                    await this.openFontForm({ ...values, size: { ...values.size }, filter: postscript });
+                    return offer(values, { writes: [`${plan.call} at the end of ${plan.lists}`], pixels: sized.size });
                 }
                 if (!this.page) return { error: 'no page open: select one first' };
                 const plan = this.newAppearancePlan(name);

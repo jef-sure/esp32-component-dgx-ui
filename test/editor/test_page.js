@@ -758,21 +758,23 @@ const { chrome, devtools } = require('./chrome');
         /* a font added by its form, the face of the computer DejaVuSans, made by the project's DGX and drawn at once; an
            appearance made for the page, its style of the font: the label drawn in it */
         await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .fonts button')].find((one) => one.textContent.trim() === 'Add a font').click()`);
-        await until(`${store}.faces?.length > 0 && document.querySelector('.dgx-ui-builder .new-font select[size]').value === 'DejaVuSans'`,
+        await until(`!!document.querySelector('.dgx-ui-builder .properties .font-form') && !document.querySelector('.dgx-ui-builder .properties .tabs') &&
+                     !!document.querySelector('.dgx-ui-builder .widgets')`, 'Add a font: its form where the tabs were, the tree in view');
+        await until(`${store}.faces?.length > 0 && document.querySelector('.dgx-ui-builder .font-form select[size]').value === 'DejaVuSans'`,
                     'the form of a font, the faces of the computer listed, DejaVuSans chosen', 20000);
         /* the unit before the number: a number typed and the unit chosen after it keeps the number */
-        const sizeOf = `document.querySelector('.dgx-ui-builder .new-font .font-size')`;
+        const sizeOf = `document.querySelector('.dgx-ui-builder .font-form .font-size')`;
         check(await evaluate(`${sizeOf}.firstElementChild.tagName === 'SELECT'`), 'the unit first, then the number');
         await evaluate(`(() => { const input = ${sizeOf}.querySelector('input'); input.value = '31.25', input.dispatchEvent(new Event('input')); })()`);
         await evaluate(`(() => { const unit = ${sizeOf}.querySelector('select'); unit.value = 'width', unit.dispatchEvent(new Event('change')); })()`);
-        await until(`${sizeOf}.querySelector('input').value === '31.25' && document.querySelector('.dgx-ui-builder .new-font .size-said').textContent.includes('100 px')`,
+        await until(`${sizeOf}.querySelector('input').value === '31.25' && document.querySelector('.dgx-ui-builder .font-form .size-said').textContent.includes('100 px')`,
                     '31.25 typed, then % of the width: 31.25 % kept, 100 px said');
         await evaluate(`(() => { const unit = ${sizeOf}.querySelector('select'); unit.value = 'px', unit.dispatchEvent(new Event('change')); })()`);
         await until(`${sizeOf}.querySelector('select').value === 'px'`, 'back to pixels');
         await evaluate(`(() => { const input = ${sizeOf}.querySelector('input'); input.value = '16', input.dispatchEvent(new Event('input')); })()`);
-        await until(`document.querySelector('.dgx-ui-builder .new-font .note').textContent.includes('dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS \${body_texts}')`,
+        await until(`document.querySelector('.dgx-ui-builder .font-form .writes').textContent.split('\\n').some((line) => line.startsWith('dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS \${body_texts}'))`,
                     'its line said before');
-        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-font button')].find((one) => one.textContent.trim() === 'Add the font').click()`);
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .font-form button')].find((one) => one.textContent.trim() === 'Add the font').click()`);
         await until(`${store}.fontsNow.body?.state === 'made'`, 'the font made by the project\'s DGX, on the panel', 60000);
         await evaluate(`${store}.fontsNow.body = { state: 'making', said: '' }`);
         await until(`(document.querySelector('.dgx-ui-builder .stage .making')?.textContent ?? '').includes('the font body is being made')`, 'a font being made: said on the panel');
@@ -792,6 +794,13 @@ const { chrome, devtools } = require('./chrome');
         check(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8').startsWith('idf_component_register(SRCS "main.c")\n' +
               'dgx_ui_appearance(look.json)\ndgx_ui_tree(menu.json APPEARANCE look.json)\n') &&
               JSON.parse(fs.readFileSync(path.join(empty, 'main', 'look.json'), 'utf8')).styles.text.fonts[0] === 'body', 'the appearance and its lines on the disk');
+        /* Remove of a font a style names: refused, the style named, nothing taken out */
+        const listsNow = fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .fonts .font-need')].find((one) => one.querySelector('.font-name').textContent === 'body')
+                        .querySelector('.remove-font').click()`);
+        await until(`(document.querySelector('.dgx-ui-builder footer .said-last.wrong')?.textContent ?? '').includes('main/look.json: text')`,
+                    'Remove of a font a style names: refused, the style named');
+        check(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8') === listsNow, 'nothing taken out');
         /* a style's font: a list of the project's fonts; Add a font… from it opens the form under Fonts, and the font added
            goes into the style */
         await evaluate(`(${store}.setTab('appearance'), ${store}.choosePick(['styles', 'text']))`);
@@ -800,12 +809,14 @@ const { chrome, devtools } = require('./chrome');
         check(await evaluate(`[...${fontSelect}.options].map((one) => one.textContent.trim()).join('|')`) === 'body — DejaVuSans 16px|Add a font…',
               'the list: the project\'s fonts by face and size, and Add a font…');
         await evaluate(`(() => { const select = ${fontSelect}; select.value = '\\u0000font'; select.dispatchEvent(new Event('change')); })()`);
-        await until(`!!document.querySelector('.dgx-ui-builder .new-font input') && ${fontSelect}.value === 'body'`, 'Add a font… opens the form, the style keeps its font');
-        await evaluate(`(() => { const inputs = document.querySelectorAll('.dgx-ui-builder .new-font input');
+        await until(`!!document.querySelector('.dgx-ui-builder .font-form input') && ${store}.files['main/look.json'].text.includes('"fonts": ["body"]')`,
+                    'Add a font… opens the form in place of the pane, the style keeps its font');
+        check(await evaluate(`!!document.querySelector('.dgx-ui-builder .widgets') && !!document.querySelector('.dgx-ui-builder .stage')`), 'the tree and the panel stay in view');
+        await evaluate(`(() => { const inputs = document.querySelectorAll('.dgx-ui-builder .font-form input');
                                  inputs[0].value = 'title', inputs[0].dispatchEvent(new Event('input'));
-                                 const size = document.querySelector('.dgx-ui-builder .new-font input[type=number]'); size.value = '24', size.dispatchEvent(new Event('input')); })()`);
-        await until(`(document.querySelector('.dgx-ui-builder .new-font .note')?.textContent ?? '').includes('dgx_font_need(title SIZE 24px')`, 'the new font\'s line said');
-        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-font button')].find((one) => one.textContent.trim() === 'Add the font').click()`);
+                                 const size = document.querySelector('.dgx-ui-builder .font-form input[type=number]'); size.value = '24', size.dispatchEvent(new Event('input')); })()`);
+        await until(`(document.querySelector('.dgx-ui-builder .font-form .writes')?.textContent ?? '').includes('dgx_font_need(title SIZE 24px')`, 'the new font\'s line said');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .font-form button')].find((one) => one.textContent.trim() === 'Add the font').click()`);
         await until(`${store}.fontsNow.title?.state === 'made' && ${store}.files['main/look.json'].text.includes('"fonts": ["title"]') && ${fontSelect}.value === 'title'`,
                     'the font added and made goes into the style that asked', 60000);
         await evaluate(`${store}.setTab('properties')`);
@@ -1005,12 +1016,12 @@ const { chrome, devtools } = require('./chrome');
         check(noFace.error && noFace.faces_near.includes('DejaVuSans'), 'a face not of this computer: refused, the faces near it given: ' + JSON.stringify(noFace).slice(0, 200));
         const fontOffer = valueOf(await tool('propose_font', { name: 'big', postscript: 'DejaVuSans', size: 10, unit: 'width', why: 'the time large' }));
         check(fontOffer.shown && fontOffer.pixels === 32 && /dgx_font_need\(big SIZE 32px/.test(fontOffer.writes[0]), 'propose_font: its line said: ' + JSON.stringify(fontOffer));
-        await until(`(() => { const form = document.querySelector('.dgx-ui-builder .new-font.proposed');
+        await until(`(() => { const form = document.querySelector('.dgx-ui-builder .font-form.proposed');
                               return form && form.querySelector('input').value === 'big' && form.querySelector('select[size]').value === 'DejaVuSans' &&
                                      form.querySelector('.font-size select').value === 'width' && form.querySelector('.font-size input').value === '10'; })()`,
                     'the form of a font filled: its name, its face, 10 % of the width');
-        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-font button')].find((one) => one.textContent.trim() === 'Cancel').click()`);
-        await until(`!document.querySelector('.dgx-ui-builder .new-font') && !${store}.proposal`, 'cancelled: the form and the offer gone');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .font-form button')].find((one) => one.textContent.trim() === 'Cancel').click()`);
+        await until(`!document.querySelector('.dgx-ui-builder .font-form') && !${store}.proposal`, 'cancelled: the form and the offer gone');
         const lookOffer = valueOf(await tool('propose_appearance', { name: 'second_look', why: 'colours for the page' }));
         check(/no appearance/.test(lookOffer.error ?? ''), 'propose_appearance for a page that has one: refused: ' + JSON.stringify(lookOffer));
         /* the fonts an edit makes again, at once or two seconds after the page is given: the server stays till they are made */
