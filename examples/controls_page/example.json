@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 2,
+  "name": "Controls",
+  "say": "A switch, a slider, a stepper and one of three. Each tells the program what the finger did.",
+  "code": "Four functions: the switch, the slider, the stepper and the choice. Each writes what it was told into the line at the bottom.",
+  "least": [320, 240]
+}

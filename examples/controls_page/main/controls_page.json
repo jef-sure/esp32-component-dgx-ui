@@ -1,0 +1,34 @@
+{
+  "dgx-ui": 1,
+  "name": "controls_page",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "pad": 12,
+    "gap": 4,
+    "children": [
+      {"kind": "box", "flags": ["row"], "want": [0, 40], "children": [
+        {"kind": "label", "text": "Light", "flags": ["rest", "stretch"]},
+        {"kind": "switch", "id": "light", "value": "light", "max": 1, "want": [80, 40], "on_event": "light_changed"}
+      ]},
+      {"kind": "box", "flags": ["row"], "want": [0, 24], "children": [
+        {"kind": "label", "text": "Brightness", "flags": ["rest", "stretch"]},
+        {"kind": "label", "id": "brightness_text", "style": "value", "text": "70 %", "text_size": 8, "flags": ["stretch"], "want": [80, 0]}
+      ]},
+      {"kind": "slider", "id": "brightness", "value": "brightness", "max": 100, "step": 5, "want": ["100%", 24], "on_event": "brightness_changed"},
+      {"kind": "box", "flags": ["row"], "want": [0, 40], "gap": 4, "children": [
+        {"kind": "label", "text": "Timer", "flags": ["rest", "stretch"]},
+        {"kind": "button", "id": "less", "style": "key", "text": "-", "flags": ["repeat"], "ctx": -1, "on_event": "timer_step", "want": [44, 40]},
+        {"kind": "label", "id": "timer_text", "style": "key", "text": "15 min", "text_size": 8, "want": [72, 40]},
+        {"kind": "button", "id": "more", "style": "key", "text": "+", "flags": ["repeat"], "ctx": 1, "on_event": "timer_step", "want": [44, 40]}
+      ]},
+      {"kind": "box", "flags": ["row"], "want": [0, 40], "gap": 4, "children": [
+        {"kind": "radio", "id": "off", "look": "choice", "style": "key", "text": "Off", "value": "mode", "step": 0, "flags": ["rest"], "want": [0, 40], "on_event": "mode_chosen"},
+        {"kind": "radio", "id": "auto", "look": "choice", "style": "key", "text": "Auto", "value": "mode", "step": 1, "flags": ["rest"], "want": [0, 40], "on_event": "mode_chosen"},
+        {"kind": "radio", "id": "on", "look": "choice", "style": "key", "text": "On", "value": "mode", "step": 2, "flags": ["rest"], "want": [0, 40], "on_event": "mode_chosen"}
+      ]},
+      {"kind": "box", "flags": ["rest"]},
+      {"kind": "label", "id": "status", "look": "status", "style": "small", "text": "touch a control", "text_size": 40}
+    ]
+  }
+}

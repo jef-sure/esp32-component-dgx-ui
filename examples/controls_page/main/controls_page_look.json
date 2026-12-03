@@ -1,0 +1,19 @@
+{
+  "dgx-ui": 1,
+  "name": "controls_page_look",
+  "colors": {"paper": "#12161e", "ink": "#e8e8de", "fill": "#2c3c56", "border": "#44556a", "accent": "#f0a03c", "dim": "#9aa7b8"},
+  "styles": {
+    "text": {"fonts": ["text"], "flags": ["middle"]},
+    "value": {"fonts": ["text"], "align": "right", "flags": ["middle"]},
+    "key": {"fonts": ["text"], "align": "center", "flags": ["middle"]},
+    "small": {"fonts": ["small"]}
+  },
+  "looks": {
+    "label": {"draw": "text", "params": {"ink": "ink", "paper": null}},
+    "status": {"draw": "text", "params": {"ink": "dim", "paper": null}},
+    "switch": {"draw": "switch", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border"}},
+    "slider": {"draw": "slider", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border", "track_h": 6}},
+    "button": {"draw": "button", "params": {"face": "fill", "pressed": "border", "focused": "ink", "disabled": "paper", "ink": "ink", "ink_disabled": "dim", "shadow": "paper", "depth": 0}},
+    "choice": {"draw": "choice", "params": {"face": "fill", "pressed": "border", "focused": "ink", "disabled": "paper", "ink": "ink", "ink_disabled": "dim", "shadow": "paper", "depth": 0, "chosen": "accent", "chosen_ink": "paper"}}
+  }
+}

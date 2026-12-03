@@ -1,0 +1,18 @@
+# Touches for a run on the computer showing the CYD (DGX_HOST_SCRIPT): ms after the window was made, in pixels of the
+# CYD's glass upright (240 x 320); a point x, y of the screen lying down (320 x 240) is 239 - y, x. The switch Light,
+# the slider dragged from 70 to 30, + three times, then On. After it the light is off, the timer 18 min, On chosen.
+500 mouse down 207 268
+600 mouse up
+1000 mouse down 143 219
+1100 mouse move 143 180
+1200 mouse move 143 140
+1300 mouse move 143 100
+1400 mouse up
+2000 mouse down 107 286
+2100 mouse up
+2400 mouse down 107 286
+2500 mouse up
+2800 mouse down 107 286
+2900 mouse up
+3300 mouse down 63 260
+3400 mouse up

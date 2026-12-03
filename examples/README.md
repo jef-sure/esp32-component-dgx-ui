@@ -6,3 +6,4 @@
 | [thin_paint](thin_paint) | a value a task sends and a clock, the painter drawing only what changes |
 | [controls](controls) | every control of the library, in C |
 | [clock](clock) | a page of the builder's pool: the time in large digits, the date, a bar of the seconds |
+| [controls_page](controls_page) | a page of the builder's pool: a switch, a slider, a stepper and a choice of three, each telling the program |
