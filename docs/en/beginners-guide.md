@@ -71,7 +71,7 @@ replace the last line, `project(hello)`, with `project(my_ui_project)`.
 ## 2. Add dgx-ui
 
 ```sh
-idf.py add-dependency "jef-sure/dgx-ui^0.1.14"
+idf.py add-dependency "jef-sure/dgx-ui^0.1.15"
 idf.py reconfigure
 ```
 

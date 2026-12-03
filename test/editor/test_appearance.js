@@ -240,7 +240,7 @@ const docOf = (text) => description.read(text).doc;
 
     /* a colour typed, and as a panel shows it */
     const names = DgxUiPreview.colorNames();
-    check(names.length === 149 && same(names[0], ['black', '#000000']), 'DGX\'s names: ' + names.length);
+    check(names.length === 150 && same(names[0], ['black', '#000000']), 'DGX\'s names: ' + names.length);
     check(appearance.colorOf('Gainsboro', names) === '#dcdcdc' && appearance.colorOf('DCDCDC', names) === '#dcdcdc' &&
           appearance.colorOf('#F0A03C', names) === '#f0a03c' && appearance.colorOf('dark slate blue', names) === '#483d8b' &&
           appearance.colorOf('nothing', names) === null && appearance.colorOf('#12345', names) === null, 'a colour typed');

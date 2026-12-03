@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.15 - 2026-12-03
 
 - The builder: the size of a font in pixels or in percent of the screen's width or height, the pixels in the CMakeLists
   and the percent in a comment at its line's end; Recount for another screen; Size… for a font there already. Fonts of up
@@ -16,7 +16,8 @@
   the unit of a font's size comes before its number, a font is asked before an appearance; the screen is one button.
 - The builder's agent: propose_page, propose_font and propose_appearance fill the forms of a new page, a font and an
   appearance for the person to press; the why of its edits at the foot of a builder another page hosts.
-- docs: the beginner's guide in two parts, the way with an agent first and the way by hand after it.
+- docs: the beginner's guide in two parts, the way with an agent first and the way by hand after it; named in the README.
+- The preview module made on DGX 0.12.15.
 
 ## 0.1.14 - 2026-11-29
 
