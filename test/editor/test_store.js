@@ -347,8 +347,16 @@ const boxOf = (store, widgetPath) => {
     check(store.files['main/home.json'].text.includes(entry),
           'the screen in "editor"');
     check(JSON.parse(preferences.get('dgx-ui-builder.screen')).width === 480, 'and kept as the last chosen');
+    /* the zoom fitted to the room of the panel while none is chosen: the largest whose panel fits, 1 when none does */
+    check(!store.zoomChosen, 'no zoom chosen yet');
+    store.fitZoom(1000);
+    check(store.zoom === 2, '480 wide in 1000: 2x');
+    store.fitZoom(400);
+    check(store.zoom === 1 && !preferences.has('dgx-ui-builder.zoom'), 'in 400: 1x, nothing kept');
     store.setZoom(3);
     check(store.zoom === 3 && preferences.get('dgx-ui-builder.zoom') === '3', 'the zoom kept');
+    store.fitZoom(400);
+    check(store.zoom === 3, 'a zoom chosen: not fitted any more');
 
     /* a page written by hand, edited: saved in the builder's form after a word, once */
     check(store.dirty.length === 1 && (await store.save()) === null && store.asking && same(store.asking.paths, ['main/home.json']),

@@ -77,7 +77,7 @@ const { chrome, devtools } = require('./chrome');
             if (said.method === 'Runtime.consoleAPICalled' && (said.params.type === 'error' || said.params.type === 'warning'))
                 errors.push(said.params.args.map((arg) => arg.value ?? arg.description).join(' '));
             if (said.method === 'Log.entryAdded' && said.params.entry.level === 'error' && !/favicon/.test(said.params.entry.url ?? ''))
-                errors.push(said.params.entry.text);
+                errors.push(`${said.params.entry.text} ${(said.params.entry.url ?? '').replace(/#.*|\?.*/, '')}`);
         });
         await send('Runtime.enable'), await send('Page.enable'), await send('Log.enable');
         await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -176,13 +176,13 @@ const { chrome, devtools } = require('./chrome');
         const { box, zoom } = label;
         const expected = [label.left + box.x * zoom, label.top + box.y * zoom, box.w * zoom, box.h * zoom];
         check(outline.every((value, k) => Math.abs(value - expected[k]) < 1.5), `the outline on the button's box: ${outline}, ${expected}`);
-        check(await evaluate(`document.querySelector('.dgx-ui-builder .widgets .node.here').textContent.includes('button')`), 'the tree marks it');
+        check(await evaluate(`document.querySelector('.dgx-ui-builder .widgets .node.here').textContent.startsWith('Button')`), 'the tree marks it');
         await evaluate(`${store}.select([0])`);
 
         /* its text typed in the properties */
         const original = await evaluate(`${store}.files['main/home.json'].text`);
         await evaluate(`(() => {
-            const field = [...document.querySelectorAll('.dgx-ui-builder .field')].find((one) => one.querySelector('.key').textContent === 'text');
+            const field = document.querySelector('.dgx-ui-builder .field[data-key="text"]');
             const input = field.querySelector('input'); input.focus(); input.select();
         })()`);
         await send('Input.insertText', { text: 'Hi there' });
@@ -240,7 +240,7 @@ const { chrome, devtools } = require('./chrome');
         const steps = `${store}.raw.histories.get('main/home.json').past.length`;
         const before = await evaluate(steps);
         await evaluate(`(() => {
-            const field = [...document.querySelectorAll('.dgx-ui-builder .field')].find((one) => one.querySelector('.key').textContent === 'text');
+            const field = document.querySelector('.dgx-ui-builder .field[data-key="text"]');
             field.querySelector('input').focus();
         })()`);
         await Promise.all(key('z', 'KeyZ', 90, 2));
@@ -581,18 +581,66 @@ const { chrome, devtools } = require('./chrome');
                     'the page made and open, its box selected, Add at hand');
         check(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8') === 'idf_component_register(SRCS "main.c")\ndgx_ui_tree(menu.json)\n' &&
               JSON.parse(fs.readFileSync(path.join(empty, 'main', 'menu.json'), 'utf8')).name === 'menu', 'the page and its line on the disk');
+        /* a page of nothing but its box: what to do next said on the panel, Add named by where it puts a widget, a font
+           asked before the appearance, the details of the page's call folded */
+        const addText = () => evaluate(`document.querySelector('.dgx-ui-builder .operations .add-button').textContent.trim()`);
+        await until(`!!document.querySelector('.dgx-ui-builder .stage .empty-page')`, 'an empty page: what to do said on the panel');
+        check(await addText() === 'Add into: Box', 'Add says where: into the box selected: ' + await addText());
+        check(await evaluate(`!!document.querySelector('.dgx-ui-builder .files .font-first button') &&
+                              !document.querySelector('.dgx-ui-builder .files > p.path').textContent.includes('made by') &&
+                              document.querySelector('.dgx-ui-builder .files details.more').textContent.includes('made by main/CMakeLists.txt:2')`),
+              'a font asked first; the call of the page under More');
+        await evaluate(`document.querySelector('.dgx-ui-builder header .screen-button').click()`);
+        await until(`document.querySelectorAll('.dgx-ui-builder header .screen-controls select').length === 3`, 'the screen\'s fields under its button');
+        await evaluate(`document.querySelector('.dgx-ui-builder header .screen-button').click()`);
+        await until(`!document.querySelector('.dgx-ui-builder header .screen-controls')`, 'and folded again');
+        await evaluate(`(${store}.setTab('names'), ${store}.addChild('label'))`);
+        await until(`!document.querySelector('.dgx-ui-builder .stage .empty-page') && ${store}.tab === 'properties'`, 'a widget added: the line gone, its properties shown');
+        check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .widgets .node')].map((one) => one.textContent.trim()).join('|') === 'Box|Label "label"'`),
+              'the tree in words: the kinds, the text');
+        check(await addText() === 'Add after: Label', 'Add says where: after the label selected: ' + await addText());
+        const flagWords = await evaluate(`JSON.stringify([...document.querySelectorAll('.dgx-ui-builder .field[data-key="flags"] label')].map((one) => one.dataset.word))`);
+        check(flagWords === '["stretch","canvas","rest"]', 'a label in a column: the flags that work on it alone: ' + flagWords);
+        check(await evaluate(`(() => { const id = document.querySelector('.dgx-ui-builder .field[data-key="id"] .key');
+                                        return id.textContent.trim() === 'Name for the program' && id.title.startsWith('id: '); })()`),
+              'a property by its name, its key in the title');
+        await until(`[...document.querySelectorAll('.dgx-ui-builder footer .note')].some((one) => one.textContent.startsWith('a text with no style: here in Terminus 12') &&
+                                                                                         one.title.startsWith('style of a text that names none'))`,
+                    'a note of the preview in words, its own in the title');
+        await evaluate(`${store}.setKey('flags', ['drag'])`);
+        await until(`document.querySelector('.dgx-ui-builder .field[data-key="flags"] label[data-word="drag"]')?.classList.contains('idle')`,
+                    'a flag said that works not on a label: shown, struck out');
+        await evaluate(`${store}.removeKey('flags')`);
         /* a font added by its form, the face of the computer DejaVuSans, made by the project's DGX and drawn at once; an
            appearance made for the page, its style of the font: the label drawn in it */
-        await evaluate(`${store}.addChild('label')`);
         await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .fonts button')].find((one) => one.textContent.trim() === 'Add a font').click()`);
         await until(`${store}.faces?.length > 0 && document.querySelector('.dgx-ui-builder .new-font select[size]').value === 'DejaVuSans'`,
                     'the form of a font, the faces of the computer listed, DejaVuSans chosen', 20000);
+        /* the unit before the number: a number typed and the unit chosen after it keeps the number */
+        const sizeOf = `document.querySelector('.dgx-ui-builder .new-font .font-size')`;
+        check(await evaluate(`${sizeOf}.firstElementChild.tagName === 'SELECT'`), 'the unit first, then the number');
+        await evaluate(`(() => { const input = ${sizeOf}.querySelector('input'); input.value = '31.25', input.dispatchEvent(new Event('input')); })()`);
+        await evaluate(`(() => { const unit = ${sizeOf}.querySelector('select'); unit.value = 'width', unit.dispatchEvent(new Event('change')); })()`);
+        await until(`${sizeOf}.querySelector('input').value === '31.25' && document.querySelector('.dgx-ui-builder .new-font .size-said').textContent.includes('100 px')`,
+                    '31.25 typed, then % of the width: 31.25 % kept, 100 px said');
+        await evaluate(`(() => { const unit = ${sizeOf}.querySelector('select'); unit.value = 'px', unit.dispatchEvent(new Event('change')); })()`);
+        await until(`${sizeOf}.querySelector('select').value === 'px'`, 'back to pixels');
+        await evaluate(`(() => { const input = ${sizeOf}.querySelector('input'); input.value = '16', input.dispatchEvent(new Event('input')); })()`);
         await until(`document.querySelector('.dgx-ui-builder .new-font .note').textContent.includes('dgx_font_need(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS \${body_texts}')`,
                     'its line said before');
         await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-font button')].find((one) => one.textContent.trim() === 'Add the font').click()`);
         await until(`${store}.fontsNow.body?.state === 'made'`, 'the font made by the project\'s DGX, on the panel', 60000);
+        await evaluate(`${store}.fontsNow.body = { state: 'making', said: '' }`);
+        await until(`(document.querySelector('.dgx-ui-builder .stage .making')?.textContent ?? '').includes('the font body is being made')`, 'a font being made: said on the panel');
+        await evaluate(`${store}.fontsNow.body = { state: 'made', said: '' }`);
         check(/dgx_ui_texts\(body_texts body\)\ndgx_font_need\(body SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS \$\{body_texts\} LETTERS "0123456789"\)\ndgx_fonts_files\(\)\n$/
               .test(fs.readFileSync(path.join(empty, 'main', 'CMakeLists.txt'), 'utf8')), 'its need and dgx_fonts_files() on the disk');
+        /* the form filled as the agent fills it: the name typed in it before replaced, the form marked */
+        await evaluate(`(() => { const input = document.querySelector('.dgx-ui-builder .files .new-page input'); input.value = 'other', input.dispatchEvent(new Event('input')); })()`);
+        const offered = await evaluate(`${store}.agentAnswer('propose_appearance', { name: 'look', why: 'colours for the page' })`);
+        check(offered.shown && offered.writes[0] === 'main/look.json' && offered.style_font === 'body', 'an appearance proposed: its file and its style\'s font said');
+        await until(`document.querySelector('.dgx-ui-builder .files .new-page.proposed input')?.value === 'look' &&
+                     !!document.querySelector('.dgx-ui-builder .files .proposed-note')`, 'the form of an appearance filled and marked');
         await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .files button')].find((one) => one.textContent.trim() === 'Make an appearance').click()`);
         await until(`${store}.page.appearance === 'main/look.json' && ${store}.verdicts.appearance?.code === 0 && ${store}.verdicts.page.code === 0`,
                     'the appearance made, the page drawn on it');
@@ -643,9 +691,9 @@ const { chrome, devtools } = require('./chrome');
         /* points or percent: the switch chosen before a number is typed; one number of a pair, the other 0; a percent typed
            back to points by the switch */
         await evaluate(`(${store}.setTab('properties'), ${store}.select([0]))`);
-        const row = (key) => `[...document.querySelectorAll('.dgx-ui-builder .properties .field')].find((one) => one.querySelector('.key')?.textContent.trim() === '${key}')`;
+        const row = (key) => `document.querySelector('.dgx-ui-builder .properties .field[data-key="${key}"]')`;
         await until(`!!(${row('at')})`, 'the label selected, its at shown');
-        check(await evaluate(`${row('at')}.querySelector('input').placeholder === 'not set'`), 'an empty number: not set');
+        check(await evaluate(`${row('at')}.querySelector('input').placeholder === '—'`), 'an empty number of a pair: a dash');
         await evaluate(`${row('at')}.querySelectorAll('.one')[1].querySelectorAll('.units button')[1].click()`);
         await evaluate(`(() => { const input = ${row('at')}.querySelectorAll('.one')[1].querySelector('input'); input.value = '50'; input.dispatchEvent(new Event('input')); })()`);
         await until(`JSON.stringify(${store}.selected && ${store}.fields.find((one) => one.key === 'at')?.value) === '[0,"50%"]'`,
@@ -732,11 +780,14 @@ const { chrome, devtools } = require('./chrome');
                     'the name typed is the look');
         /* the texts typed above make the fonts again a moment later: the server stays till they are made */
         await sleep(2500);
-        await until(`Object.values(${store}.fontsNow).every((one) => one.state !== 'making')`, 'the fonts of the texts typed made', 60000);
+        await until(`!${store}.fontsBusy && Object.values(${store}.fontsNow).every((one) => one.state !== 'making')`, 'the fonts of the texts typed made', 60000);
         server.kill('SIGKILL');
         server = null;
 
         /* the same project beside an agent: tools/dgx_ui_mcp.py over stdio, as a client of MCP speaks it */
+        /* its main a component, so that the agent's forms of a page and a font may be filled for it */
+        const mainLists = path.join(project, 'main', 'CMakeLists.txt');
+        fs.writeFileSync(mainLists, 'idf_component_register(SRCS "main.c")\n' + fs.readFileSync(mainLists, 'utf8'));
         server = spawn('python3', [path.join(ROOT, 'tools', 'dgx_ui_mcp.py'), '--project', project, '--port', '0'], { stdio: ['pipe', 'pipe', 'inherit'] });
         let rows = '', ident = 0;
         const waiting = new Map();
@@ -791,6 +842,34 @@ const { chrome, devtools } = require('./chrome');
         const heard = valueOf(await tool('wait_for_person', { seconds: 10 }));
         check(heard.messages.includes('Thank you'), 'the person\'s message to wait_for_person: ' + JSON.stringify(heard));
         check(!fs.readFileSync(path.join(project, 'main', 'home.json'), 'utf8').includes('from the agent'), 'nothing saved by the agent');
+        check(await evaluate(`${store}.agentWhys.includes('the greeting longer')`), 'the why of an edit kept for the foot of a hosted builder');
+        /* the forms the agent fills: a page's, pressed by the person and made; a font's of no face refused with the faces
+           near it, then one filled, its unit before its number; an appearance's of the new page; nothing written by the agent */
+        const listsBefore = fs.readFileSync(path.join(project, 'main', 'CMakeLists.txt'), 'utf8');
+        const pageOffer = valueOf(await tool('propose_page', { name: 'second', why: 'a page for the settings' }));
+        check(pageOffer.shown && pageOffer.writes[0] === 'main/second.json', 'propose_page: what its button writes: ' + JSON.stringify(pageOffer));
+        await until(`document.querySelector('.dgx-ui-builder .new-page.proposed input')?.value === 'second' &&
+                     !!document.querySelector('.dgx-ui-builder .new-page.proposed .proposed-note')`, 'the form of a page filled and marked');
+        check(fs.readFileSync(path.join(project, 'main', 'CMakeLists.txt'), 'utf8') === listsBefore && !fs.existsSync(path.join(project, 'main', 'second.json')),
+              'nothing written before the person presses');
+        check(valueOf(await tool('propose_page', { name: 'dgx_page', why: 'a try' })).error, 'a name of dgx_ refused');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-page.proposed button')].find((one) => one.textContent.trim() === 'Make the page').click()`);
+        await until(`${store}.current === 'main/second.json' && !${store}.proposal`, 'pressed: the page made and open, the offer gone');
+        const noFace = valueOf(await tool('propose_font', { name: 'big', postscript: 'DejaVuSans-Nothing', size: 10, unit: 'width', why: 'a try' }));
+        check(noFace.error && noFace.faces_near.includes('DejaVuSans'), 'a face not of this computer: refused, the faces near it given: ' + JSON.stringify(noFace).slice(0, 200));
+        const fontOffer = valueOf(await tool('propose_font', { name: 'big', postscript: 'DejaVuSans', size: 10, unit: 'width', why: 'the time large' }));
+        check(fontOffer.shown && fontOffer.pixels === 32 && /dgx_font_need\(big SIZE 32px/.test(fontOffer.writes[0]), 'propose_font: its line said: ' + JSON.stringify(fontOffer));
+        await until(`(() => { const form = document.querySelector('.dgx-ui-builder .new-font.proposed');
+                              return form && form.querySelector('input').value === 'big' && form.querySelector('select[size]').value === 'DejaVuSans' &&
+                                     form.querySelector('.font-size select').value === 'width' && form.querySelector('.font-size input').value === '10'; })()`,
+                    'the form of a font filled: its name, its face, 10 % of the width');
+        await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .new-font button')].find((one) => one.textContent.trim() === 'Cancel').click()`);
+        await until(`!document.querySelector('.dgx-ui-builder .new-font') && !${store}.proposal`, 'cancelled: the form and the offer gone');
+        const lookOffer = valueOf(await tool('propose_appearance', { name: 'second_look', why: 'colours for the page' }));
+        check(/no appearance/.test(lookOffer.error ?? ''), 'propose_appearance for a page that has one: refused: ' + JSON.stringify(lookOffer));
+        /* the fonts an edit makes again, at once or two seconds after the page is given: the server stays till they are made */
+        await sleep(2500);
+        await until(`!${store}.fontsBusy && Object.values(${store}.fontsNow).every((one) => one.state !== 'making')`, 'the fonts of the agent\'s edits made', 60000);
         server.stdin.end();
         server.kill('SIGKILL');
         server = null;

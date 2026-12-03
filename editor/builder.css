@@ -59,6 +59,7 @@
 }
 .dgx-ui-builder .node:hover { background: var(--soft); }
 .dgx-ui-builder .node.here { background: var(--mark); }
+.dgx-ui-builder .node > .note { margin-left: 0.5em; }
 .dgx-ui-builder .node.refused { outline: 2px solid var(--wrong); outline-offset: -2px; color: var(--wrong); }
 .dgx-ui-builder .widgets:focus { outline: 1px dotted var(--accent); }
 .dgx-ui-builder .operations { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
@@ -83,11 +84,18 @@
 
 .dgx-ui-builder .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 .dgx-ui-builder .toolbar .close { margin-left: auto; }
-.dgx-ui-builder .keys { display: inline-flex; gap: 4px; }
+.dgx-ui-builder .keys { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .dgx-ui-builder .opened { padding: 4px 8px; border: 1px solid var(--accent); border-radius: 4px; }
 .dgx-ui-builder .stage { position: relative; width: fit-content; margin: 0 auto; }
 .dgx-ui-builder .stage canvas { display: block; image-rendering: pixelated; border: 1px solid var(--line); cursor: crosshair; }
 .dgx-ui-builder .stage canvas.stale { opacity: 0.35; filter: grayscale(1); }
+/* a line over the panel: a page with nothing in it, a font being made */
+.dgx-ui-builder .stage .on-panel {
+    position: absolute; left: 8px; right: 8px; margin: 0; padding: 4px 8px; border-radius: 4px; font-size: 13px; pointer-events: none;
+    color: #e6e8ec; background: rgba(20, 24, 32, 0.8);
+}
+.dgx-ui-builder .stage .empty-page { top: 40%; text-align: center; }
+.dgx-ui-builder .stage .making { top: 8px; left: auto; color: #ffd27a; }
 .dgx-ui-builder .outline {
     position: absolute; pointer-events: none; outline: 2px solid var(--accent); outline-offset: -1px; box-shadow: 0 0 0 1px var(--back);
 }
@@ -102,9 +110,13 @@
 .dgx-ui-builder .files .buttons { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
 /* a field: its key, its control and the button that removes it, each in a column of its own, the control taking all of
    its column and no more; a note under them, the whole width */
-.dgx-ui-builder .field { display: grid; grid-template-columns: 76px minmax(0, 1fr) 26px; gap: 2px 6px; align-items: center; padding: 2px 0; }
+.dgx-ui-builder .field { display: grid; grid-template-columns: 96px minmax(0, 1fr) 26px; gap: 2px 6px; align-items: center; padding: 2px 0; }
 .dgx-ui-builder .field > * { grid-column: 2; min-width: 0; }
-.dgx-ui-builder .field > .key { grid-column: 1; font-family: ui-monospace, monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.dgx-ui-builder .field > .key { grid-column: 1; font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
+/* a field's line of what it does: shown while the field is being edited */
+.dgx-ui-builder .field > p.field-hint { display: none; }
+.dgx-ui-builder .field:focus-within > p.field-hint { display: block; }
+.dgx-ui-builder .field .words label.idle { color: var(--muted); text-decoration: line-through; }
 .dgx-ui-builder .field > .remove { grid-column: 3; justify-self: end; }
 .dgx-ui-builder .field > p.note { grid-column: 1 / -1; margin: 0 0 4px; font-size: 12px; }
 .dgx-ui-builder .field > p.shown-value input { width: 8em; margin-left: 6px; }
@@ -119,10 +131,10 @@
 .dgx-ui-builder .field.unused > .key { text-decoration: line-through; color: var(--muted); }
 .dgx-ui-builder .field.unused > :not(.key):not(.remove):not(.note) { opacity: 0.55; }
 .dgx-ui-builder .field input[type=text] { min-width: 0; }
-.dgx-ui-builder .field .pair { display: flex; gap: 6px; min-width: 0; }
-.dgx-ui-builder .field .pair input { flex: 1 1 0; width: 0; min-width: 2.5em; }
+.dgx-ui-builder .field .pair { display: flex; flex-wrap: wrap; gap: 2px 6px; min-width: 0; }
+.dgx-ui-builder .field .pair input { flex: 1 1 0; width: 0; min-width: 3.5em; }
 .dgx-ui-builder .field .percent { padding: 0 5px; }
-.dgx-ui-builder .field .pair .one { display: flex; gap: 2px; align-items: center; flex: 1 1 0; min-width: 0; }
+.dgx-ui-builder .field .pair .one { display: flex; gap: 2px; align-items: center; flex: 1 1 8.5em; min-width: 0; }
 .dgx-ui-builder .field .units { flex: none; }
 .dgx-ui-builder .field .units { display: inline-flex; }
 .dgx-ui-builder .field .units button { padding: 0 5px; font-size: 12px; border-radius: 0; }
@@ -157,8 +169,9 @@
 .dgx-ui-builder .appearance .entries .node { width: auto; }
 .dgx-ui-builder .appearance .form { padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; margin: 4px 0; }
 .dgx-ui-builder .appearance .sub { padding-left: 16px; }
-.dgx-ui-builder .appearance .add { display: flex; gap: 4px; margin: 4px 0; }
-.dgx-ui-builder .appearance .add input[type=text] { flex: 1; }
+.dgx-ui-builder .appearance .add { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.dgx-ui-builder .appearance .add input[type=text] { flex: 1 1 8em; min-width: 6em; }
+.dgx-ui-builder .appearance .add select { flex: 1 1 8em; min-width: 0; }
 .dgx-ui-builder .appearance .bands { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .dgx-ui-builder .appearance .band { display: flex; gap: 3px; }
 .dgx-ui-builder .appearance .band input { width: 5em; }
@@ -179,3 +192,13 @@
 .dgx-ui-builder .agent .messages p.agent { background: var(--soft); }
 .dgx-ui-builder .agent .messages p.person { background: var(--mark); margin-left: 2em; }
 .dgx-ui-builder .agent textarea { width: 100%; font: inherit; }
+/* the screen and the zoom: one button in the header, its fields under it on a line of their own */
+.dgx-ui-builder .screen-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex-basis: 100%; justify-content: flex-end; }
+.dgx-ui-builder .screen-button { white-space: nowrap; }
+.dgx-ui-builder .files details.more { margin: 4px 0; font-size: 12px; }
+.dgx-ui-builder .files details.more summary { font-weight: 400; color: var(--muted); }
+.dgx-ui-builder .files .font-first button { margin-left: 4px; font-size: 12px; }
+.dgx-ui-builder footer > .agent-why { color: var(--accent); }
+/* a form the agent filled, for the person to press its button */
+.dgx-ui-builder .new-page.proposed { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.dgx-ui-builder .new-page .proposed-note { color: var(--accent); font-weight: 600; }

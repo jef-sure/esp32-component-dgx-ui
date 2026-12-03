@@ -41,13 +41,19 @@ Which names file and appearance a page uses is set by its call in the project's 
 4. `read_file` the file you mean to change. It gives the text as the builder holds it now, edits not saved included.
 5. `edit_file` with the whole new text and a `why` the person reads in the dialog. Read the verdicts it returns. If
    one is refused, mend it and edit again before you go on.
-6. `select` to show the person a page and a widget, by its path of child indices: `[]` the root, `[1, 0]` the first
+6. A new page, a font, an appearance: `propose_page`, `propose_font`, `propose_appearance`. Each fills the
+   builder's form and returns what its button would write, or why it would not; the person presses the button, and
+   `page_state` then shows the page, the font or the appearance. Make the font before the appearance, so that the
+   appearance's style `text` takes it. A face is a face of this computer by its PostScript name: a refusal lists those
+   near the name given. A size may be a percent of the screen's width or height (`unit`), which the builder counts
+   anew for another board.
+7. `select` to show the person a page and a widget, by its path of child indices: `[]` the root, `[1, 0]` the first
    child of the root's second child. `page_image` gives the panel as the board draws it, to check how a page looks.
 <!-- standalone -->
-7. `wait_for_person` for what the person writes in the dialog, and `say` to answer there.
+8. `wait_for_person` for what the person writes in the dialog, and `say` to answer there.
 <!-- /standalone -->
 <!-- hosted -->
-7. Talk with the person in the hosting page's dialog: the `why` of each edit is shown there too.
+8. Talk with the person in the hosting page's dialog: the `why` of each edit is shown there too.
 <!-- /hosted -->
 
 ## Rules
@@ -61,11 +67,10 @@ Which names file and appearance a page uses is set by its call in the project's 
 <!-- hosted -->
 - Do not run a build, flash a board, or install an MCP server yourself. You may tell the person the command.
 <!-- /hosted -->
-  The same goes for the project's `CMakeLists.txt`: suggest the line, and leave the edit to the person. A new page
-  the person makes by the builder's New page, under the pages: it writes the page's file and its `dgx_ui_tree()` line.
-  A font by Add a font, under Fonts, which writes its `dgx_font_need()`, and its size, in pixels or in percent of the
-  screen, by Size… beside it; an appearance for a page by Make an
-  appearance, in the side pane. A text takes a font through a style of the appearance.
+  The same goes for the project's `CMakeLists.txt`: suggest the line, and leave the edit to the person. A new page, a
+  font and an appearance come by the builder's forms, which write their lines: fill them by `propose_page`,
+  `propose_font` and `propose_appearance`, and ask the person to press the button. A font's size the person changes by
+  Size… beside it. A text takes a font through a style of the appearance.
 - Read the verdicts after every edit. A page that the loader refuses is not drawn, and the program would refuse it
   the same way.
 - A page is for a program. Ask what the program changes while it runs, and give every widget it reaches an `"id"`:

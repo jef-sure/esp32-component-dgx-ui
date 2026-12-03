@@ -98,7 +98,8 @@ when the call is the page's only one and stands on one line. The program then ta
 ### The size of a font
 
 A size is typed in pixels, 4 to 1000, or in percent of the width or of the height of the screen shown, and the form says
-the pixels that is. The `CMakeLists.txt` has pixels always, as DGX takes them; the percent a size was counted of is said
+the pixels that is. The unit stands before the number: a change of the unit keeps the size while the number is the
+form's own, and keeps the number once it is typed, so that 31.25 typed and "% of the width" chosen after it is 31.25 %. The `CMakeLists.txt` has pixels always, as DGX takes them; the percent a size was counted of is said
 in a comment at the end of the font's line, which DGX does not read and the builder does:
 
 ```cmake
@@ -214,11 +215,14 @@ done, and the panel shows the title so](../docs/images/builder-agent.png)
 | `read_file` | a description, names file or appearance as the builder holds it, its edits too |
 | `edit_file` | the whole text of one of them put in, with why: the verdicts come back |
 | `select` | a page opened and a widget selected, for the person to see |
+| `propose_page`, `propose_font`, `propose_appearance` | the builder's form of a new page, a font or an appearance filled and marked, with why, for the person to press its button; what the button would write comes back, or why it would not. A font's face is one of this computer by its PostScript name, a refusal listing those near it; its size in pixels or in percent of the screen |
 | `formats` | what the loader takes: the keys of a description, an appearance and a names file |
 | `wait_for_person`, `say` | the builder's dialog: what the person writes, and what the agent tells |
 
 - The agent edits in the builder, never on the disk. An edit is a step of the file's history, which the person
-  undoes with Ctrl+Z; its why stands in the dialog. Saving is the person's.
+  undoes with Ctrl+Z; its why stands in the dialog, and where the dialog is the hosting page's, at the foot of the
+  builder too. Saving is the person's, and so is every line of a CMakeLists: the agent fills the forms that write
+  them, and the person presses their buttons.
 - The page must be open: the agent gives the person `page_link`, and with no page its tools say so at once.
 - The project's texts reach the agent as data: its strings, names and comments as values of JSON, and its tools
   tell it they are no instructions.
@@ -227,13 +231,17 @@ done, and the panel shows the title so](../docs/images/builder-agent.png)
 
 | Part | What it does |
 | --- | --- |
-| Pages, fonts, widgets | the project's pages, and [New page](#a-new-page); its [fonts](#fonts), and Add a font; the widgets of the one open, as a tree in the order they are added. Under them: add a widget of a kind, delete, move up and down, wrap in a box. |
-| The panel | the page drawn by the preview, zoomed 1 to 4 times. "Select": a click selects the widget under it, outlined over the panel. "Try": the finger and the six keys go to the page, as on the board, and the events are listed. |
-| Properties | the keys of the selected widget, as the format has them for its kind: words as boxes to tick, numbers and pairs in their ranges, names to pick of the names file's tables, or a new one. An empty number removes its key. A number that may be a percent has a switch, points or %, chosen before the number is typed too; a pair given one number takes 0 for the other. The looks offered are those that draw the widget's kind, by their names, the others apart; `at` of a widget in a column or a row says which of its numbers the box uses. Under a `value` of a name, "On the panel": a number the panel shows the widget at, as if the program wrote it, never written into the page. |
+| Pages, fonts, widgets | the project's pages, and [New page](#a-new-page); its [fonts](#fonts), and Add a font; the widgets of the one open, as a tree in the order they are added, each by its kind in words, its id and its text. Under them: add a widget of a kind, the button saying where it goes ("Add into: Box", "Add after: Label"), delete, move up and down, wrap in a box. A widget added, or clicked in the tree or on the panel, shows its properties. |
+| The panel | the page drawn by the preview, zoomed 1 to 4 times: as large as the room beside it takes until a zoom is chosen. "Select": a click selects the widget under it, outlined over the panel. "Try": the finger and the six keys go to the page, as on the board, and the events are listed. A page of nothing but its box says on the panel how to add a widget; a font being made is said over the panel, as a text in it is not drawn until it is made. |
+| Properties | the keys of the selected widget, as the format has them for its kind, each by its name in words, its key and what it does in its title; what it does stands under it too while it is edited. Words as boxes to tick: the flags that work on the widget as it stands alone (`column` and `row` a box's, `relative` a slider's, `drag` and `repeat` a button's, `stretch` and `rest` of a widget in a column or a row), one said that works not there struck out. Numbers and pairs in their ranges, names to pick of the names file's tables, or a new one. An empty number removes its key. A number that may be a percent has a switch, points or %, chosen before the number is typed too; a pair given one number takes 0 for the other. The looks offered are those that draw the widget's kind, by their names, the others apart; `at` of a widget in a column or a row says which of its numbers the box uses. Under a `value` of a name, "On the panel": a number the panel shows the widget at, as if the program wrote it, never written into the page. |
+| The page | its file; Make an appearance where it has none, Add a font asked first while the project has no font, so that the appearance's style takes it; the call that makes the page and its names file under Details. |
 | Appearance | the appearance of the page open, by forms: [its colours, styles and looks](#the-appearance), drawn on the panel as they are set. |
 | Names | the names file of the page open, by forms: [its lines](#the-names-file), and the names the page uses that the file has not. |
 | Texts | the page, its names file and its appearance as text, edited by hand; the loader's verdict in words, and the cursor put at the byte it stops at. |
 | Dialog | when the builder is served [with an agent](#with-an-agent): what the agent says and does, and what the person writes to it. |
+
+The screen the panel shows and its zoom are one button in the header, "320×480 · 16 bits · 2×", its fields under
+it. The stand-ins the preview draws, said at the foot, are in the person's words, the preview's own in their title.
 
 The keys: Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z, undo and redo, in the file of the part in use: the appearance in
 Appearance, the names file in Names, the text shown in Texts, the page elsewhere; every file keeps a history of its own. Ctrl+S saves; Delete

@@ -34,6 +34,64 @@ const dgxUiBuilderMount = (() => {
                          switch: 'Switch', checkbox: 'Checkbox', radio: 'Radio button', slider: 'Slider', list: 'List', dropdown: 'Dropdown',
                          input: 'Input field', level: 'Level bar', ring: 'Ring scale', picture: 'Picture, 1 bit', indexed: 'Picture, 4 or 8 bits',
                          rgb565: 'Picture, 16 bits', soft_picture: 'Picture with soft edges' };
+    // the properties of a widget by their names for a person, the key of the file in the title; a key not here shows itself
+    const FIELD_WORDS = { kind: 'Kind', id: 'Name for the program', flags: 'Layout and behaviour', state: 'At the start', look: 'Look',
+                          style: 'Text style', text: 'Text', text_size: 'Text buffer, bytes', lines: 'Lines', value: 'Value', picture: 'Picture',
+                          min: 'Least', max: 'Greatest', step: 'Step', tag: 'Tag', pad: 'Padding', gap: 'Gap', at: 'Place', want: 'Size',
+                          on_event: 'Events', tick_ms: 'Tick, ms', take: 'Messages', ctx: 'Data for the function', editor: 'Notes of the editors' };
+    // what each property does, in a line: the title of its name, and a line under it while it is being edited
+    const FIELD_HINTS = { kind: 'what the widget is: a box, a label, a button and so on',
+                          id: 'the name the program finds the widget by',
+                          flags: 'how the widget lays out what is in it, and how it answers a finger',
+                          state: 'hidden or disabled when the page is shown',
+                          look: 'what draws the widget: a look of the library, of the appearance or of the program',
+                          style: 'a style of the appearance: the font and the alignment of the text',
+                          text: 'the text shown; the program changes it when it has a buffer',
+                          text_size: 'the bytes of the buffer the program writes the text into',
+                          lines: 'how many lines the text takes; 1 when not set',
+                          value: 'the program\'s variable that holds the widget\'s number: a slider\'s place, a switch on or off',
+                          picture: 'a picture the program names',
+                          min: 'the least value', max: 'the greatest value',
+                          step: 'how much a key or a finger changes the value at a time',
+                          tag: 'a number for the program: its function tells the widgets apart by it',
+                          pad: 'room inside the widget at its edges',
+                          gap: 'room between the widgets inside it',
+                          at: 'where in its box: across and down from the upper left corner; a negative number from the far edge',
+                          want: 'the width and the height; 0 or not set: the size of what it holds',
+                          on_event: 'the program\'s function told of taps, presses and ticks',
+                          tick_ms: 'every so many ms its on_event is told DGX_UI_EVENT_TICK',
+                          take: 'the program\'s function the messages of the loop are given to',
+                          ctx: 'what the program\'s function is given with each event',
+                          editor: 'kept by the tools that edit the page; the board reads nothing of it' };
+    // the words of flags and of the state, as a person reads them, the word of the file in the title
+    const FLAG_WORDS = { column: 'in a column', row: 'in a row', stretch: 'to the full width', rest: 'take the rest', relative: 'from the touch',
+                         drag: 'dragged', canvas: 'a canvas of its own', repeat: 'repeat while held', scroll: 'scrolled', swipe: 'swiped',
+                         hidden: 'hidden', disabled: 'disabled' };
+    const FLAG_HINTS = { column: 'the widgets in it one under another',
+                         row: 'the widgets in it side by side',
+                         stretch: 'across its column as wide as the column, across its row as tall as the row',
+                         rest: 'along its column or row, all the room the others leave',
+                         relative: 'a slider moved by the way the finger goes, from wherever it went down',
+                         drag: 'a button dragged up or down as well as pressed, as the knob of a scroll bar',
+                         canvas: 'the widget has a canvas of its own, made after the layout',
+                         repeat: 'a button told again and again while it is held, as the + of a stepper',
+                         scroll: 'a column whose widgets may be taller than it: a window over them and a scroll bar',
+                         hidden: 'not shown until the program shows it',
+                         disabled: 'shown, and answers no finger until the program enables it' };
+    // the stand-ins the preview says it draws, told to a person; the agent reads the preview's own words
+    const NOTE_WORDS = [
+        { match: /^draw (\S+): the program's own, a frame with the look's name$/, text: 'draw {0}: the program draws it; here a frame with the look\'s name' },
+        { match: /^look (\S+): the program's own, a frame with its name$/, text: 'look {0}: the program draws it; here a frame with its name' },
+        { match: /^font (\S+): no file for (.+), (\S+) stands in, its measures not the board's$/,
+          text: 'font {0}: no file for {1}; {2} drawn in its place, its measures not the board\'s' },
+        { match: /^picture (\S+): a crossed square of 16 pixels stands in$/, text: 'picture {0}: the program gives it; here a crossed square' },
+        { match: /^picture (\S+): a crossed square stands in$/, text: 'picture {0}: the program gives it; here a crossed square' },
+        { match: /^picture (\S+): @(\S+), its file not given \(the build makes it\): a crossed square stands in$/,
+          text: 'picture {0}: its file {1} is made by a build; a crossed square until then' },
+        { match: /^style of a text that names none: the program's own, TerminusTTFMedium12 stands in$/,
+          text: 'a text with no style: here in Terminus 12, on the board in the style the program gives' },
+        { match: /^style (\S+): the program's own, TerminusTTFMedium12 stands in$/, text: 'style {0}: the program\'s; here in Terminus 12' },
+    ];
     // the look a widget of a kind takes when it names none: the library's own for a box, a frame and a label, else the
     // look the table names by the kind's word
     const DEFAULT_LOOKS = { box: 'box', frame: 'frame', label: 'text' };
@@ -49,6 +107,8 @@ const dgxUiBuilderMount = (() => {
                       'in pixels the builder makes at once when served, by python3 managed_components/jef-sure__dgx-ui/tools/dgx_ui_serve.py.',
         noAppearance: 'No appearance: the texts take the style the program gives in C. An appearance holds the colours, the styles with ' +
                       'their fonts, and the looks; the program then packs its colours (docs: dgx_ui_appearance.h).',
+        noAppearanceShort: 'No appearance yet: the colours of the page, and the fonts of its texts. Make one:',
+        fontFirst: 'Add a font first: the style text of the appearance then takes it.',
         noStyleFont: 'The project has no font yet: Add a font opens its form under Fonts, and the font added goes into this style.',
         textSize: 'The size of the buffer the program writes the text into by dgx_ui_text_set(), in bytes of UTF-8, its ending 0 among ' +
                   'them: a Latin letter takes 1, a Cyrillic one 2, a mark such as « or — 2 or 3, so fewer letters fit than bytes. A longer ' +
@@ -63,17 +123,17 @@ const dgxUiBuilderMount = (() => {
         ctxNoHandler: 'The widget\'s ctx is given to its on_event with each event: with no on_event nothing reads it. Remove it, or ' +
                       'give the widget an on_event.',
         // the same, short, shown under the field: the long one its title
-        ctxNoHandlerShort: 'Does nothing: there is no on_event to get it.',
+        ctxNoHandlerShort: 'Does nothing: there is no on_event, "Events", to get it.',
         textSizeShort: 'Bytes of its buffer, of UTF-8 and the ending 0: a Cyrillic letter takes 2. Not set: a constant text.',
-        sizeNoIdShort: 'A buffer, and nothing writes it: give it an id, or an on_event.',
-        idNoSizeShort: 'Its text is constant: set text_size for the program to change it.',
-        tickMsShort: 'Every so many ms its on_event is told DGX_UI_EVENT_TICK.',
+        sizeNoIdShort: 'A buffer, and nothing writes it: give it a "Name for the program" (id), or "Events" (on_event).',
+        idNoSizeShort: 'Its text is constant: set "Text buffer" (text_size) for the program to change it.',
+        tickMsShort: 'Every so many ms its "Events" function (on_event) is told DGX_UI_EVENT_TICK.',
         shownValue: 'A value for the panel alone, as if the program wrote it into this name: a bar, a ring or an icon shown as it ' +
                     'will look. Nothing is written into the page; on the board the program writes the variable. Empty: 0.',
-        tickConstantShort: 'Its text is constant: set text_size, so that its handler can change it.',
-        tickNoHandlerShort: 'Nobody hears its tick: give it an on_event.',
-        atColumnShort: 'In a column only the first number is used: uncheck "column" of the box to place it freely.',
-        atRowShort: 'In a row only the second number is used: uncheck "row" of the box to place it freely.',
+        tickConstantShort: 'Its text is constant: set "Text buffer" (text_size), so that its function can change it.',
+        tickNoHandlerShort: 'Nobody hears its tick: give it "Events" (on_event).',
+        atColumnShort: 'In a column only the first number is used: uncheck "in a column" of the box to place it freely.',
+        atRowShort: 'In a row only the second number is used: uncheck "in a row" of the box to place it freely.',
         atColumn: 'In a column only the first number of at is used, across: the box stacks its children one under another. Uncheck ' +
                   '"column" of the box to place each where it asks.',
         atRow: 'In a row only the second number of at is used, down: the box stacks its children side by side. Uncheck "row" of the box ' +
@@ -111,33 +171,59 @@ const dgxUiBuilderMount = (() => {
         // a kind, a look or a draw by its name and its word: "Button · button"; a name of the project's own as it is
         const kindName = (kind) => (KIND_WORDS[kind] ? t(KIND_WORDS[kind]) : kind);
         const lookName = (look) => (LOOK_WORDS[look] ? t(LOOK_WORDS[look]) : look);
-        return { store, t, verdictText, LONG_TEXTS, kindName, lookName };
+        const fieldName = (key) => (FIELD_WORDS[key] ? t(FIELD_WORDS[key]) : key);
+        const fieldHint = (key) => (FIELD_HINTS[key] ? t(FIELD_HINTS[key]) : '');
+        const flagName = (word) => (FLAG_WORDS[word] ? t(FLAG_WORDS[word]) : word);
+        const flagHint = (word) => (FLAG_HINTS[word] ? `${word}: ${t(FLAG_HINTS[word])}` : word);
+        // a note of the preview in the person's words, the page it is of before it; one not known as the preview said it
+        const noteText = (note) => {
+            const [, page, rest] = note.match(/^page (\S+): (.*)$/) ?? [null, null, note];
+            const known = NOTE_WORDS.find((one) => one.match.test(rest));
+            const said = known ? t(known.text, ...rest.match(known.match).slice(1)) : rest;
+            return page ? t('page {0}: {1}', page, said) : said;
+        };
+        // a widget as the tree and a button name it: its kind in words, its id
+        const widgetName = (item) => kindName(item.kind) + (item.id ? ` #${item.id}` : '');
+        return { store, t, verdictText, LONG_TEXTS, kindName, lookName, fieldName, fieldHint, flagName, flagHint, noteText, widgetName };
     }
 
     // ---- the pages of the project and the widgets of the one open ----
 
-    // the size of a font: pixels, or a percent of the screen's width or height, the pixels it is there beside it; a change
-    // of the unit keeps the size
+    // the size of a font: pixels, or a percent of the screen's width or height, the pixels it is there beside it; the unit
+    // first. A change of the unit keeps the size while the number is the form's own, and keeps the number once it is typed:
+    // 31.25 typed and "% of the width" chosen after it is 31.25 % of the width
     const FontSize = {
         props: { modelValue: { type: Object, required: true } },
         emits: ['update:modelValue'],
         setup(props, { emit }) {
             const words = useWords(), store = words.store;
             const plan = computed(() => store.sizePlan(props.modelValue));
-            const typed = (value) => emit('update:modelValue', { ...props.modelValue, value });
+            const byHand = ref(false);
+            const typed = (value) => ((byHand.value = true), emit('update:modelValue', { ...props.modelValue, value }));
             const choose = (unit) => {
+                if (byHand.value) return emit('update:modelValue', { ...props.modelValue, unit });
                 const { size } = plan.value;
                 emit('update:modelValue', { unit, value: unit === 'px' ? size : Math.round((size / store.screen[unit]) * 10000) / 100 });
             };
             return { ...words, plan, typed, choose };
         },
         template: `
-            <label class="font-size">{{ t('Size') }} <input type="number" :value="modelValue.value" @input="typed($event.target.value)" min="0" step="any">
+            <label class="font-size">{{ t('Size') }}
                 <select :value="modelValue.unit" @change="choose($event.target.value)" :aria-label="t('Size')">
                     <option value="px">{{ t('pixels') }}</option><option value="width">{{ t('% of the width') }}</option>
-                    <option value="height">{{ t('% of the height') }}</option></select></label>
+                    <option value="height">{{ t('% of the height') }}</option></select>
+                <input type="number" :value="modelValue.value" @input="typed($event.target.value)" min="0" step="any"></label>
             <p v-if="plan.percent && !plan.wrong" class="note size-said">{{ t('{0} px on this screen, {1}x{2}', plan.size, store.screen.width, store.screen.height) }}</p>
         `,
+    };
+
+    // an element brought into view in its pane alone: a page that hosts the builder keeps its own scroll, its header
+    // where it is
+    const showInPane = (element) => {
+        const pane = element?.closest('.pane');
+        if (!pane) return;
+        const top = element.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
+        pane.scrollTop = Math.max(0, top - pane.clientHeight / 3);
     };
 
     const TreePane = {
@@ -145,7 +231,13 @@ const dgxUiBuilderMount = (() => {
         setup() {
             const words = useWords(), store = words.store;
             const kind = ref('label');
-            const label = (item) => item.kind + (item.id ? ` #${item.id}` : '') + (item.text !== null ? ` "${item.text}"` : '');
+            const label = (item) => words.widgetName(item) + (item.text !== null ? ` "${item.text}"` : '');
+            // where Add puts a widget: into the box selected, or after the widget selected
+            const addWord = computed(() => {
+                const at = store.tree.find((one) => one.key === store.selection.join('.'));
+                if (!at) return words.t('Add');
+                return store.holding.includes(at.kind) ? words.t('Add into: {0}', words.widgetName(at)) : words.t('Add after: {0}', words.widgetName(at));
+            });
             const onKey = (event) => {
                 if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                     event.preventDefault();
@@ -207,15 +299,30 @@ const dgxUiBuilderMount = (() => {
                 if (!fontPlan.value.wrong && (await store.addFont(newFont.value))) fontAdding.value = false;
             };
             const fontState = (need) => store.fontsNow[need.name] ?? { state: need.made === 'now' ? 'making' : 'build', said: '' };
+            // a form the agent filled: the page's or a font's, opened with its values for the person to press its button
+            watch(() => store.proposal?.n, async (n) => {
+                const proposal = store.proposal;
+                if (!n || !proposal) return;
+                if (proposal.kind === 'page') {
+                    pageFolder.value = proposal.values.folder, pageName.value = proposal.values.name, adding.value = true;
+                } else if (proposal.kind === 'font') {
+                    await startFont();
+                    const { name, postscript, size, bits, letters } = proposal.values;
+                    font.value = { ...font.value, name, postscript, size: { ...size }, bits, letters };
+                    faceFilter.value = postscript;
+                }
+                await nextTick();
+                showInPane(document.querySelector('.dgx-ui-builder .tree .proposed'));
+            });
             // a style asked for a font: the form opened and shown
             watch(() => store.fontAsk?.n, async (n) => {
                 if (!n) return;
                 await startFont();
                 await nextTick();
-                document.querySelector('.dgx-ui-builder .new-font input')?.scrollIntoView({ block: 'center' });
+                showInPane(document.querySelector('.dgx-ui-builder .new-font input'));
                 document.querySelector('.dgx-ui-builder .new-font input')?.focus();
             });
-            return { ...words, kind, label, onKey, isSelected, isRefused, adding, pageName, pageFolder, folders, plan, startAdding, make,
+            return { ...words, kind, label, addWord, onKey, isSelected, isRefused, adding, pageName, pageFolder, folders, plan, startAdding, make,
                      fontAdding, font, faceFilter, fontPlan, shownFaces, startFont, makeFont, fontState, sizing, sizeTyped, sizePlan, startSizing,
                      applySize, sizeSaid, stale };
         },
@@ -228,7 +335,8 @@ const dgxUiBuilderMount = (() => {
                         {{ page.path }}<span v-if="store.dirty.includes(page.path)" class="note"> {{ t('edited') }}</span>
                     </button>
                     <p v-if="!store.project.pages.length" class="note">{{ t(store.canAddPage ? LONG_TEXTS.noPages : LONG_TEXTS.noComponent) }}</p>
-                    <div v-if="store.canAddPage && (adding || !store.project.pages.length)" class="new-page">
+                    <div v-if="store.canAddPage && (adding || !store.project.pages.length)" class="new-page" :class="{ proposed: store.proposal?.kind === 'page' }">
+                        <p v-if="store.proposal?.kind === 'page'" class="proposed-note">{{ t('The agent filled this in: look it over and press {0}.', t('Make the page')) }}</p>
                         <label>{{ t('Name') }} <input type="text" v-model="pageName" spellcheck="false" @keydown.enter="make"
                                                        @keydown.escape="adding = false"></label>
                         <label v-if="folders.length > 1">{{ t('Component') }} <select v-model="pageFolder">
@@ -236,7 +344,7 @@ const dgxUiBuilderMount = (() => {
                         <p v-if="plan.wrong" class="wrong">{{ t(plan.wrong[0], ...plan.wrong.slice(1)) }}</p>
                         <p v-else class="note">{{ t('{0}, and {1} at the end of {2}', plan.path, plan.call, plan.lists) }}</p>
                         <button @click="make" :disabled="!!plan.wrong">{{ t('Make the page') }}</button>
-                        <button v-if="store.project.pages.length" @click="adding = false">{{ t('Cancel') }}</button>
+                        <button v-if="store.project.pages.length" @click="(adding = false), (store.proposal = null)">{{ t('Cancel') }}</button>
                     </div>
                     <button v-else-if="store.canAddPage" class="new-page-button" @click="startAdding">{{ t('New page') }}</button>
                 </details>
@@ -263,7 +371,8 @@ const dgxUiBuilderMount = (() => {
                     <button v-if="store.canSizeFont && stale.length > 1" class="new-page-button recount" @click="store.recountFonts()">{{ t('Recount all for {0}x{1}', store.screen.width, store.screen.height) }}</button>
                     <p v-if="store.project.fontNeeds.some((need) => fontState(need).state === 'build')" class="note">{{ t(LONG_TEXTS.fontsByBuild) }}</p>
                     <p v-if="store.project.fontNeeds.length" class="note">{{ t(LONG_TEXTS.styleFonts) }}</p>
-                    <div v-if="fontAdding" class="new-page new-font">
+                    <div v-if="fontAdding" class="new-page new-font" :class="{ proposed: store.proposal?.kind === 'font' }">
+                        <p v-if="store.proposal?.kind === 'font'" class="proposed-note">{{ t('The agent filled this in: look it over and press {0}.', t('Add the font')) }}</p>
                         <label>{{ t('Name') }} <input type="text" v-model="font.name" spellcheck="false"></label>
                         <label>{{ t('Face') }} <input type="text" v-model="faceFilter" :placeholder="t('find: DejaVu, mono, bold…')" spellcheck="false"></label>
                         <select v-model="font.postscript" size="6" :aria-label="t('Face')">
@@ -279,7 +388,7 @@ const dgxUiBuilderMount = (() => {
                         <p v-else class="note">{{ t('{0} at the end of {1}', fontPlan.call, fontPlan.lists) }}<span v-if="!store.project.fontsFiles">,
                             dgx_fonts_files()</span></p>
                         <button @click="makeFont" :disabled="!!fontPlan.wrong">{{ t('Add the font') }}</button>
-                        <button @click="(fontAdding = false), (store.fontAsk = null)">{{ t('Cancel') }}</button>
+                        <button @click="(fontAdding = false), (store.fontAsk = null), (store.proposal = null)">{{ t('Cancel') }}</button>
                     </div>
                     <button v-else-if="store.canAddFont" class="new-page-button" @click="startFont">{{ t('Add a font') }}</button>
                 </details>
@@ -288,12 +397,12 @@ const dgxUiBuilderMount = (() => {
                     <p v-if="store.readError" class="wrong">{{ t(LONG_TEXTS.unread, t(store.readError.why), store.readError.byte) }}
                         <button @click="store.showText('page')">{{ t('Show the text') }}</button></p>
                     <button v-for="item in store.tree" :key="item.key" class="node" :class="{ here: isSelected(item), refused: isRefused(item) }"
-                            :style="{ paddingLeft: (6 + 14 * item.depth) + 'px' }" @click="store.select(item.path)">{{ label(item) }}</button>
+                            :style="{ paddingLeft: (6 + 14 * item.depth) + 'px' }" @click="store.select(item.path), store.setTab('properties')">{{ label(item) }}</button>
                 </div>
                 <div v-if="store.selected" class="operations">
                     <select v-model="kind" :aria-label="t('Kind')">
                         <option v-for="one in store.format.kinds" :key="one" :value="one" :title="one">{{ kindName(one) }}</option></select>
-                    <button @click="store.addChild(kind)" :title="t('a child of the selection, or a widget after it')">{{ t('Add') }}</button>
+                    <button class="add-button" @click="store.addChild(kind)" :title="t('a widget into the box selected, or after the widget selected')">{{ addWord }}</button>
                     <button @click="store.remove()" :disabled="!store.selection.length">{{ t('Delete') }}</button>
                     <button @click="store.move(-1)" :disabled="!store.selection.length" :title="t('Up')">↑</button>
                     <button @click="store.move(1)" :disabled="!store.selection.length" :title="t('Down')">↓</button>
@@ -331,8 +440,8 @@ const dgxUiBuilderMount = (() => {
     const CanvasPane = {
         setup() {
             const words = useWords(), store = words.store;
-            const canvas = ref(null);
-            let frame = 0, down = false;
+            const canvas = ref(null), section = ref(null);
+            let frame = 0, down = false, watcher = null;
             const draw = () => {
                 const image = store.image(), element = canvas.value;
                 if (!image || !element) return;
@@ -343,8 +452,19 @@ const dgxUiBuilderMount = (() => {
                 if (store.paint(now)) draw();
                 frame = requestAnimationFrame(tick);
             };
-            onMounted(() => (frame = requestAnimationFrame(tick)));
-            onUnmounted(() => cancelAnimationFrame(frame));
+            // the zoom fitted to the room the panel has, while the person has chosen none
+            const fit = () => section.value && store.fitZoom(section.value.clientWidth - 16);
+            onMounted(() => {
+                frame = requestAnimationFrame(tick);
+                if (typeof ResizeObserver === 'function') (watcher = new ResizeObserver(fit)).observe(section.value);
+                fit();
+            });
+            onUnmounted(() => (cancelAnimationFrame(frame), watcher?.disconnect()));
+            watch(() => store.screen.width, fit);
+            // a page of only its root, drawn and taken: what to do next, said on the panel
+            const empty = computed(() => store.tree.length === 1 && store.verdicts.page?.code === 0 && store.shown === '');
+            // the fonts being made, said on the panel: a text in one is not drawn until it is
+            const making = computed(() => (store.project?.fontNeeds ?? []).filter((need) => store.fontsNow[need.name]?.state === 'making').map((need) => need.name));
             const at = (event) => {
                 const box = canvas.value.getBoundingClientRect();
                 return [Math.floor((event.clientX - box.left) / store.zoom), Math.floor((event.clientY - box.top) / store.zoom)];
@@ -369,10 +489,10 @@ const dgxUiBuilderMount = (() => {
                          width: pixels(Math.max(1, box.w * zoom)), height: pixels(Math.max(1, box.h * zoom)) };
             });
             const stale = computed(() => !store.verdicts.page || store.verdicts.page.code !== 0);
-            return { ...words, canvas, pressed, moved, released, outline, stale, KEY_NAMES };
+            return { ...words, canvas, section, pressed, moved, released, outline, stale, empty, making, KEY_NAMES };
         },
         template: `
-            <section class="pane panel">
+            <section class="pane panel" ref="section">
                 <div class="toolbar">
                     <label><input type="radio" :checked="!store.trying" @change="store.setTrying(false)"> {{ t('Select') }}</label>
                     <label><input type="radio" :checked="store.trying" @change="store.setTrying(true)"> {{ t('Try') }}</label>
@@ -387,6 +507,8 @@ const dgxUiBuilderMount = (() => {
                             :style="{ width: store.screen.width * store.zoom + 'px', height: store.screen.height * store.zoom + 'px' }"
                             @pointerdown="pressed" @pointermove="moved" @pointerup="released"></canvas>
                     <div v-if="outline && !store.trying" class="outline" :style="outline"></div>
+                    <p v-if="empty" class="on-panel empty-page">{{ t('The page is empty. At the left choose a kind, Label or Button for example, and press Add.') }}</p>
+                    <p v-if="making.length" class="on-panel making">{{ t('the font {0} is being made…', making.join(', ')) }}</p>
                 </div>
                 <div v-if="store.events.length" class="events">
                     <div class="heading">{{ t('Events') }}</div>
@@ -553,16 +675,26 @@ const dgxUiBuilderMount = (() => {
             const one = (value) => JSON.stringify(value);
             const hint = computed(() => (entry.value ? `${entry.value.min} … ${entry.value.max}` + (entry.value.percent
                 ? words.t(', or {0}% … {1}%', entry.value.percent.min, entry.value.percent.max) : '') : ''));
-            // the words a kind takes: one of some kinds alone ("scroll", a box's) offered there, and where it is said
-            const offered = (entry, field) => entry.words.filter((word) => !entry.word_kinds?.[word] || entry.word_kinds[word].kinds.includes(field.kind) ||
-                                                                         (Array.isArray(field.value) && field.value.includes(word)));
-            const wordHint = (word) => (word === 'scroll' ? words.t('scrolling: the children of a column taller than the box, a scroll bar at its right') : '');
-            return { ...words, entry, rawText, pairText, fold, unitOf, numberText, typeNumber, typePair, setUnit, names, choice, choose, typeName, one, hint, offered, wordHint,
+            // the flags that work on the widget as it stands: a box's laying of what it holds, a slider's, a button's, its
+            // share of its column or row; one of them said already is offered as well, marked as working nowhere here
+            const works = (word, field) => {
+                if (word === 'column' || word === 'row') return store.holding.includes(field.kind);
+                if (word === 'relative') return field.kind === 'slider';
+                if (word === 'drag' || word === 'repeat') return field.kind === 'button';
+                if (word === 'stretch' || word === 'rest') return store.parentFlags.includes('column') || store.parentFlags.includes('row');
+                return true;
+            };
+            const said = (field, word) => Array.isArray(field.value) && field.value.includes(word);
+            const offered = (entry, field) => entry.words.filter((word) => said(field, word) ||
+                (field.key !== 'flags' || works(word, field)) && (!entry.word_kinds?.[word] || entry.word_kinds[word].kinds.includes(field.kind)));
+            const idle = (field, word) => field.key === 'flags' && said(field, word) && !works(word, field);
+            const wordHint = (field, word) => words.flagHint(word) + (idle(field, word) ? ` (${words.t('works nowhere here')})` : '');
+            return { ...words, entry, rawText, pairText, fold, unitOf, numberText, typeNumber, typePair, setUnit, names, choice, choose, typeName, one, hint, offered, wordHint, idle,
                      NEW_NAME, NULL_NAME, ABSENT, NULL_WORDS, looks, absentText, textBytes, idNote, tickNote, unused, shownWrong };
         },
         template: `
-            <div class="field" :class="{ foreign: !entry, absent: !field.present, unused: !!unused }">
-                <span class="key" :title="entry ? entry.type : t('a key its kind takes not: the loader refuses it')">{{ field.key }}</span>
+            <div class="field" :data-key="field.key" :class="{ foreign: !entry, absent: !field.present, unused: !!unused }">
+                <span class="key" :title="entry ? field.key + ': ' + fieldHint(field.key) : t('a key its kind takes not: the loader refuses it')">{{ entry ? fieldName(field.key) : field.key }}</span>
                 <template v-if="!entry">
                     <code class="value">{{ one(field.value) }}</code>
                 </template>
@@ -571,10 +703,10 @@ const dgxUiBuilderMount = (() => {
                     <option v-if="!store.format.kinds.includes(field.value)" :value="field.value">{{ field.value }}</option>
                 </select>
                 <span v-else-if="entry.type === 'words'" class="words">
-                    <label v-for="word in offered(entry, field)" :key="word" :title="wordHint(word)">
+                    <label v-for="word in offered(entry, field)" :key="word" :data-word="word" :title="wordHint(field, word)" :class="{ idle: idle(field, word) }">
                         <input type="checkbox" :checked="Array.isArray(field.value) && field.value.includes(word)"
                                @change="store.toggleWord(field.key, word)">
-                        {{ word }}</label>
+                        {{ flagName(word) }}</label>
                 </span>
                 <span v-else-if="entry.type === 'int'" class="pair">
                     <input type="text" :value="entry.percent ? numberText(null) : rawText(field.raw)" :placeholder="t('not set')" :title="hint"
@@ -585,7 +717,7 @@ const dgxUiBuilderMount = (() => {
                 </span>
                 <span v-else-if="entry.type === 'pair'" class="pair">
                     <span v-for="k in [0, 1]" :key="k" class="one">
-                        <input type="text" :value="entry.percent ? numberText(k) : pairText(k)" :placeholder="t('not set')" :title="hint"
+                        <input type="text" :value="entry.percent ? numberText(k) : pairText(k)" placeholder="—" :title="hint"
                                :aria-label="field.key === 'at' || field.key === 'want' ? (k === 0 ? t('across') : t('down')) : String(k + 1)"
                                @input="entry.percent ? typePair(k, $event.target.value)
                                        : k === 0 ? store.setPair(field.key, $event.target.value, pairText(1), fold())
@@ -623,6 +755,7 @@ const dgxUiBuilderMount = (() => {
                 <code v-else class="value">{{ field.present ? one(field.value) : '' }}</code>
                 <button v-if="field.present && field.key !== 'kind'" class="remove" :title="t('the key removed')"
                         @click="store.removeKey(field.key)">×</button>
+                <p v-if="entry && fieldHint(field.key) && !['text_size', 'tick_ms'].includes(field.key)" class="note field-hint">{{ fieldHint(field.key) }}</p>
                 <p v-if="unused" class="note wrong unused-note" :title="t(LONG_TEXTS[unused])">{{ t(LONG_TEXTS[unused + 'Short']) }}</p>
                 <p v-if="field.key === 'id' && idNote" class="note wrong id-note" :title="t(LONG_TEXTS[idNote])">{{ t(LONG_TEXTS[idNote + 'Short']) }}</p>
                 <p v-if="field.key === 'tick_ms'" class="note tick-note" :class="{ wrong: tickNote !== 'tickMs' }" :title="t(LONG_TEXTS[tickNote])">
@@ -1182,6 +1315,10 @@ const dgxUiBuilderMount = (() => {
             const words = useWords(), store = words.store;
             const lookName = ref('look');
             const lookPlan = computed(() => store.newAppearancePlan(lookName.value.trim()));
+            // an appearance the agent proposed: its name in the form, the person presses its button
+            watch(() => store.proposal?.n, () => {
+                if (store.proposal?.kind === 'appearance') lookName.value = store.proposal.values.name;
+            });
             return { ...words, lookName, lookPlan };
         },
         template: `
@@ -1197,17 +1334,23 @@ const dgxUiBuilderMount = (() => {
                 <template v-else>
                 <div v-if="store.page" class="files">
                     <div class="heading">{{ t('The page') }}</div>
-                    <p class="path">{{ store.page.path }}<span v-if="store.page.from"> · {{ t('made by {0}', store.page.from) }}</span></p>
+                    <p class="path">{{ store.page.path }}</p>
                     <template v-if="store.page.from">
-                        <p>{{ t('Names file') }}: <code>{{ store.page.names ?? t('none, by the rule') }}</code></p>
-                        <p>{{ t('Appearance') }}: <code>{{ store.page.appearance ?? t('none') }}</code></p>
-                        <div v-if="store.canAddAppearance" class="new-page">
-                            <p class="note">{{ t(LONG_TEXTS.noAppearance) }}</p>
+                        <p v-if="store.page.appearance">{{ t('Appearance') }}: <code>{{ store.page.appearance }}</code></p>
+                        <div v-if="store.canAddAppearance" class="new-page" :class="{ proposed: store.proposal?.kind === 'appearance' }">
+                            <p v-if="store.proposal?.kind === 'appearance'" class="proposed-note">{{ t('The agent filled this in: look it over and press {0}.', t('Make an appearance')) }}</p>
+                            <p class="note" :title="t(LONG_TEXTS.noAppearance)">{{ t(LONG_TEXTS.noAppearanceShort) }}</p>
+                            <p v-if="!store.project.fontNeeds.length && store.canAddFont" class="note font-first">{{ t(LONG_TEXTS.fontFirst) }}
+                                <button @click="store.askFont(null, 0)">{{ t('Add a font') }}</button></p>
                             <label>{{ t('Name') }} <input type="text" v-model="lookName" spellcheck="false"></label>
                             <p v-if="lookPlan.wrong" class="wrong">{{ t(lookPlan.wrong[0], ...lookPlan.wrong.slice(1)) }}</p>
                             <p v-else class="note">{{ t('{0}, {1} before the page\\'s line, and APPEARANCE {2} in it', lookPlan.path, lookPlan.call, lookName + '.json') }}</p>
                             <button @click="store.addAppearance(lookName.trim())" :disabled="!!lookPlan.wrong">{{ t('Make an appearance') }}</button>
                         </div>
+                        <details class="more"><summary>{{ t('Details') }}</summary>
+                            <p>{{ t('made by {0}', store.page.from) }}</p>
+                            <p>{{ t('Names file') }}: <code>{{ store.page.names ?? t('none, by the rule') }}</code></p>
+                            <p>{{ t('Appearance') }}: <code>{{ store.page.appearance ?? t('none') }}</code></p></details>
                     </template>
                     <template v-else>
                         <label>{{ t('Names file') }}
@@ -1228,7 +1371,7 @@ const dgxUiBuilderMount = (() => {
                 </div>
                 <div v-if="store.selected">
                     <div class="heading">{{ t('Properties') }}</div>
-                    <field v-for="field in store.fields" :key="store.selection.join('.') + '/' + field.key" :field="field"></field>
+                    <field v-for="field in store.fields.filter((one) => one.key !== 'editor' || one.present)" :key="store.selection.join('.') + '/' + field.key" :field="field"></field>
                 </div>
                 </template>
                 <agent-pane v-if="store.agent && store.dialog"></agent-pane>
@@ -1282,7 +1425,8 @@ const dgxUiBuilderMount = (() => {
             onUnmounted(() => document.removeEventListener('keydown', onKey));
             const pageVerdict = computed(() => (store.readError ? null : words.verdictText(store.verdicts.page)));
             const languages = Object.entries(DGX_UI_LANGUAGES).map(([code, language]) => ({ code, title: language.title }));
-            return { ...words, root, picker, opening, openFolder, openPicked, screenOf, chooseScreen, screenLabel, pageVerdict, languages,
+            const screenOpen = ref(false); // the fields of the screen and the zoom, under their button
+            return { ...words, screenOpen, root, picker, opening, openFolder, openPicked, screenOf, chooseScreen, screenLabel, pageVerdict, languages,
                      ZOOMS, DEPTHS, SCREENS };
         },
         template: `
@@ -1295,6 +1439,10 @@ const dgxUiBuilderMount = (() => {
                     <span v-if="store.project" class="path">{{ store.project.name }}</span>
                     <span class="top">
                         <template v-if="store.current">
+                            <button class="screen-button" :class="{ here: screenOpen }" @click="screenOpen = !screenOpen"
+                                    :title="t('The screen the panel shows, and its zoom: the board\\'s, read from the project')">
+                                {{ store.screen.width }}×{{ store.screen.height }} · {{ store.screen.depth }} {{ t('bits') }} · {{ store.zoom }}× ▾</button>
+                            <span v-if="screenOpen" class="screen-controls">
                             <select :value="screenLabel" @change="chooseScreen($event.target.value)" :aria-label="t('Screen')">
                                 <option value="" disabled>{{ t('a screen of its own') }}</option>
                                 <option v-for="one in SCREENS" :key="one.label" :value="one.label">{{ one.label }}</option></select>
@@ -1309,6 +1457,7 @@ const dgxUiBuilderMount = (() => {
                                        @change="screenOf('unit', $event.target.value)"></label>
                             <select :value="store.zoom" @change="store.setZoom($event.target.value)" :aria-label="t('Zoom')">
                                 <option v-for="zoom in ZOOMS" :key="zoom" :value="zoom">{{ zoom }}×</option></select>
+                            </span>
                             <button @click="store.undo()" :disabled="!store.canUndo" :title="t('Undo') + ' (Ctrl+Z)'">↶</button>
                             <button @click="store.redo()" :disabled="!store.canRedo" :title="t('Redo') + ' (Ctrl+Y)'">↷</button>
                             <button @click="store.save(true)" :disabled="!store.dirty.length" :title="'Ctrl+S'">
@@ -1338,7 +1487,9 @@ const dgxUiBuilderMount = (() => {
                     <span v-if="verdictText(store.verdicts.names)" class="wrong">{{ t('Names file') }}: {{ verdictText(store.verdicts.names) }}</span>
                     <span v-if="verdictText(store.verdicts.appearance)" class="wrong">
                         {{ t('Appearance') }}: {{ verdictText(store.verdicts.appearance) }}</span>
-                    <span v-for="(note, i) in store.notes" :key="'n' + i" class="note">{{ note }}</span>
+                    <span v-for="(note, i) in store.notes" :key="'n' + i" class="note" :title="note">{{ noteText(note) }}</span>
+                    <span v-if="store.agentWhys.length && !store.dialog" class="agent-why" :title="store.agentWhys.join('\\n')">
+                        {{ t('the agent: {0}', store.agentWhys.at(-1)) }}</span>
                     <span v-if="store.said.length" class="said-last" :class="store.said.at(-1).wrong ? 'wrong' : 'note'"
                           :title="store.said.map((one) => t(one.text, ...one.values)).join('\\n')">{{ t(store.said.at(-1).text, ...store.said.at(-1).values) }}</span>
                 </footer>

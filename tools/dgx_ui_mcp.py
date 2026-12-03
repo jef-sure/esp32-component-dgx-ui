@@ -52,7 +52,9 @@ the link. Then loop: wait_for_person, page_state, and say what helps. page_state
 open, the loader's verdict on it, its names file and appearance; page_image shows the panel as the board draws it. Change a
 description, a names file or an appearance with edit_file: the whole text, as the builder holds it, and why. The builder puts
 it in as one step the person may undo, and the loader judges it: read its verdict and mend what it refuses. formats tells what
-the loader takes. You do not save: the person saves, so say what you changed and ask them to. {DATA} The skill
+the loader takes. A new page, a font and an appearance you propose by propose_page, propose_font and propose_appearance: each
+fills the builder's form, and the person presses its button. You do not save: the person saves, so say what you changed and
+ask them to. {DATA} The skill
 dgx-ui-builder, when your client has it, tells the work in full."""
 NOTE = {"type": "string", "description": "why: the person sees it in the builder's dialog"}
 TOOLS = [
@@ -71,6 +73,23 @@ TOOLS = [
     {"name": "select", "description": "Opens a page in the builder and selects a widget of it, by its path of child indices from the root: "
      "[] the root, [1, 0] the first child of the second.",
      "inputSchema": {"type": "object", "required": ["path"], "properties": {"path": {"type": "string"}, "widget": {"type": "array", "items": {"type": "integer", "minimum": 0}}}}},
+    {"name": "propose_page", "description": "Fills the builder's form of a new page, for the person to press its button: the page's file "
+     "<folder>/<name>.json, a box of a column, and its line dgx_ui_tree() at the end of the component's CMakeLists.txt. Returns what the "
+     "button would write, or why it would not. Nothing is written until the person presses it; page_state then lists the page.",
+     "inputSchema": {"type": "object", "required": ["name", "why"], "properties": {"name": {"type": "string"},
+                     "folder": {"type": "string", "description": "the component's folder, main by default"}, "why": NOTE}}},
+    {"name": "propose_font", "description": "Fills the builder's form of a new font, for the person to press its button: its line "
+     "dgx_font_need() at the end of the component's CMakeLists.txt, made at once for the panel. postscript: a face of this computer by "
+     "its PostScript name (a refusal lists those near it); size in pixels, or in percent of the screen's width or height by unit; "
+     "letters: those the program writes at run time, beside the texts of the pages. Nothing is written until the person presses it.",
+     "inputSchema": {"type": "object", "required": ["name", "postscript", "size", "why"], "properties": {"name": {"type": "string"},
+                     "postscript": {"type": "string"}, "size": {"type": "number"},
+                     "unit": {"type": "string", "enum": ["px", "width", "height"]}, "bits": {"type": "integer", "enum": [1, 2, 4]},
+                     "letters": {"type": "string"}, "why": NOTE}}},
+    {"name": "propose_appearance", "description": "Fills the builder's form of an appearance for the page open, for the person to press "
+     "its button: <folder>/<name>.json of four colours and a style text of the project's first font, its call dgx_ui_appearance() before "
+     "the page's line and APPEARANCE in it. Make the font first, so that the style takes it. Nothing is written until the person presses it.",
+     "inputSchema": {"type": "object", "required": ["name", "why"], "properties": {"name": {"type": "string"}, "why": NOTE}}},
     {"name": "formats", "description": "What the loader takes, as the preview's module describes it: the keys of a description by kind, "
      "what an appearance may say, what a names file may say; the version of dgx-ui this server runs, and the folder of its documentation.", "inputSchema": {"type": "object", "properties": {}}},
     {"name": "wait_for_person", "description": f"Waits for what the person writes in the builder's dialog; returns the new messages, or none after seconds. {DATA}",
@@ -78,7 +97,9 @@ TOOLS = [
     {"name": "say", "description": "Shows a message to the person in the builder's dialog.",
      "inputSchema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}}}},
 ]
-ASKED = {"page_state": "state", "page_image": "image", "read_file": "read", "edit_file": "edit", "select": "select", "formats": "formats"}
+ASKED = {"page_state": "state", "page_image": "image", "read_file": "read", "edit_file": "edit", "select": "select", "formats": "formats",
+         "propose_page": "propose_page", "propose_font": "propose_font", "propose_appearance": "propose_appearance"}
+WHYS = ("edit_file", "propose_page", "propose_font", "propose_appearance")  # the tools whose why the person is shown
 NOT_OPEN = "The builder is not open: give the person page_link."
 NOT_ANSWERED = "The builder did not answer in {seconds} s: it may be closed. Give the person page_link."
 
@@ -223,9 +244,9 @@ def call(desk, link, name, arguments, said=None, not_open=NOT_OPEN, not_answered
     if not desk.open():
         return {"error": not_open, **(own_copy() if name == "formats" else {})}
     unshown = None
-    if name == "edit_file" and said is None:
+    if name in WHYS and said is None:
         desk.add("agent", arguments["why"])
-    elif name == "edit_file":
+    elif name in WHYS:
         try:
             said(arguments["why"])
         except Exception as error:  # the host's failure: the edit goes on, the result says the why was not shown
@@ -253,6 +274,8 @@ def argument_problem(schema, value, at="arguments"):
     kind = schema.get("type")
     if kind and (not isinstance(value, KINDS[kind]) or (kind in ("integer", "number") and isinstance(value, bool))):
         return f"{at} is not {'an' if kind[0] in 'aeiou' else 'a'} {kind}"
+    if "enum" in schema and value not in schema["enum"]:
+        return f"{at} is none of {', '.join(map(str, schema['enum']))}"
     if kind in ("integer", "number") and not schema.get("minimum", value) <= value <= schema.get("maximum", value):
         return f"{at} is out of {schema.get('minimum', '…')}..{schema.get('maximum', '…')}"
     if kind == "object":
@@ -308,7 +331,8 @@ def result_of(name, run):
         return {"content": [{"type": "text", "text": f"{name} failed: {error}"}], "isError": True}
 
 
-HOSTED = ("page_state", "page_image", "read_file", "edit_file", "select", "formats")  # the tools a host's server gives
+HOSTED = ("page_state", "page_image", "read_file", "edit_file", "select", "propose_page", "propose_font", "propose_appearance",
+          "formats")  # the tools a host's server gives
 HOSTED_NOT_OPEN = "The builder is not open: ask the person to open its tab on the page that hosts it."
 HOSTED_NOT_ANSWERED = "The builder did not answer in {seconds} s: it may be closed: ask the person to open its tab on the page that hosts it again."
 HOSTED_WHY = {"type": "string", "description": "why: shown to the person in the dialog of the page that hosts the builder"}

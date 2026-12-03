@@ -647,12 +647,14 @@ const dgxUiBuilderStore = (() => {
             screens: SCREENS,
             screen: { ...SCREENS[0] },
             zoom: 2,
+            zoomChosen: false, // the person chose the zoom: kept; else fitted to the room the panel has (fitZoom())
             project: null,
             files: {}, // path: fileState()
             current: null, // the path of the page open
             version: 0, // a change of the document, which is held raw
             readError: null, // the page's text not read: {at, byte, why}
             verdicts: { names: null, fonts: [], pictures: [], appearance: null, page: null },
+            fontsBusy: false, // the fonts being made: a making runs at a time (makeFonts())
             fontsNow: {}, // a need's name: {state: 'making' | 'made' | 'build' | 'refused', said}, the fonts the builder makes at once
             faces: null, // the faces of the computer, [{postscript, family, style}], asked when a font is added
             drawKinds: {}, // a draw of the library: the kinds it draws
@@ -684,6 +686,8 @@ const dgxUiBuilderStore = (() => {
             namesMissing: [], // the names the page uses that its names file has not, as the module gives them
             agent: false, // an agent beside the builder: its dialog shown
             agentMessages: [], // the dialog: {from: 'person' | 'agent', text}
+            proposal: null, // a form the agent filled: {n, kind: 'page' | 'font' | 'appearance', values, why}; the person presses its button
+            agentWhys: [], // the whys of the agent's edits, the last ten: said at the foot where the dialog is the hosting page's
             appearanceError: null, // the appearance's text not read: {at, byte, why}
             appearanceAt: null, // the entry the appearance's verdict stops in: [section, name]
             raw: Vue.markRaw({ preview: null, host: null, doc: null, spans: [], histories: new Map(), links: new Map(), linkCount: 0, format: null,
@@ -845,7 +849,7 @@ const dgxUiBuilderStore = (() => {
                 const preferences = this.raw.preferences;
                 this.language = preferences.get(PREFERENCES.language) ?? options.language ?? 'en';
                 const zoom = +preferences.get(PREFERENCES.zoom);
-                if (ZOOMS.includes(zoom)) this.zoom = zoom;
+                if (ZOOMS.includes(zoom)) this.zoom = zoom, this.zoomChosen = true;
                 try {
                     const screen = JSON.parse(preferences.get(PREFERENCES.screen) ?? 'null');
                     if (validScreen(screen)) this.screen = { ...this.screen, ...screen };
@@ -933,6 +937,7 @@ const dgxUiBuilderStore = (() => {
                 this.project.pages.push({ path: plan.path, names: plan.names && `${folder}/${plan.names}`,
                                           appearance: plan.appearance && `${folder}/${plan.appearance}`, from: made.from });
                 this.files[plan.path] = fileState(new TextEncoder().encode(text), 'page');
+                if (this.proposal?.kind === 'page') this.proposal = null;
                 this.choose(plan.path);
                 this.say('{0} made, and {1} at the end of {2}', [plan.path, made.call, plan.lists]);
                 return true;
@@ -968,9 +973,24 @@ const dgxUiBuilderStore = (() => {
                 return [...letters].sort().join('');
             },
 
-            // the fonts the builder can make made and given to the panel; each only when its size, depth, face or letters
-            // changed since it was made, the server's pool giving it again of letters it has
+            // the fonts the builder can make made and given to the panel, one making at a time: one asked while another runs
+            // runs after it, once, with the letters of then
             async makeFonts() {
+                if (this.fontsBusy) return void (this.raw.fontsAgain = true);
+                this.fontsBusy = true;
+                try {
+                    do {
+                        this.raw.fontsAgain = false;
+                        await this.makeFontsOnce();
+                    } while (this.raw.fontsAgain);
+                } finally {
+                    this.fontsBusy = false;
+                }
+            },
+
+            // the fonts made once; each only when its size, depth, face or letters changed since it was made, the server's
+            // pool giving it again of letters it has
+            async makeFontsOnce() {
                 const needs = (this.project?.fontNeeds ?? []).filter((need) => need.made === 'now');
                 for (const need of (this.project?.fontNeeds ?? []).filter((one) => one.made !== 'now'))
                     this.fontsNow[need.name] = { state: 'build', said: '' };
@@ -1006,6 +1026,13 @@ const dgxUiBuilderStore = (() => {
             },
 
             // makeFonts() a moment after the last edit, so that typing makes no font a letter
+            // the fonts made again now, not after a pause: a widget added or an agent's edit, no typing to wait for, and the
+            // panel's font has only the letters it had, so that a new text is not drawn till it is made
+            makeFontsNow() {
+                clearTimeout(this.raw.fontsTimer);
+                if (this.canMakeFonts) this.makeFonts();
+            },
+
             fontsSoon() {
                 if (!this.canMakeFonts || !this.project?.fontNeeds.some((need) => need.made === 'now')) return;
                 clearTimeout(this.raw.fontsTimer);
@@ -1058,11 +1085,12 @@ const dgxUiBuilderStore = (() => {
                 const own = new Map(plan.pages ? [[`${one.name}_texts`, one.name]] : []);
                 const need = { ...fontNeedOf(needWords(made.call.slice('dgx_font_need('.length, -1), own), one.folder, made.from), percent: one.percent ?? null };
                 this.project.fontNeeds.push(need), this.project.fontsFiles = true;
+                if (this.proposal?.kind === 'font') this.proposal = null;
                 this.say('{0} at the end of {1}', [plan.call, plan.lists]);
                 // the style that asked for a font takes it
                 const ask = this.fontAsk;
                 this.fontAsk = null;
-                if (ask && this.raw.look && this.page?.appearance === ask.appearance) {
+                if (ask?.style && this.raw.look && this.page?.appearance === ask.appearance) {
                     const path = ['styles', ask.style, 'fonts'];
                     if (ask.insert) this.insertLookItem(path, ask.index, one.name);
                     else this.setLook([...path, ask.index], one.name);
@@ -1129,7 +1157,8 @@ const dgxUiBuilderStore = (() => {
                 return true;
             },
 
-            // a font asked for a variant of a style of the page's appearance: Add a font opened; the font added goes there
+            // a font asked for a variant of a style of the page's appearance: Add a font opened; the font added goes there.
+            // style null: the form opened alone, as for the appearance a page is to be given
             askFont(style, index, insert = false) {
                 this.fontAsk = { n: (this.fontAsk?.n ?? 0) + 1, appearance: this.page?.appearance ?? null, style, index, insert };
             },
@@ -1175,6 +1204,7 @@ const dgxUiBuilderStore = (() => {
                 this.project.appearances.push({ path: plan.path, names: null, from: made.from, prefix: null });
                 this.files[plan.path] = fileState(new TextEncoder().encode(text), 'appearance');
                 this.choose(this.current);
+                if (this.proposal?.kind === 'appearance') this.proposal = null;
                 this.setTab('appearance');
                 this.say('{0} made, and {1}', [plan.path, made.call]);
                 return true;
@@ -1597,7 +1627,9 @@ const dgxUiBuilderStore = (() => {
                     for (let parent = one.parent; holds && parent >= 0 && parent < i; parent = boxes[parent].parent) holds = inside(boxes[parent]);
                     if (holds) found = i;
                 }
-                return found >= 0 ? this.select(pathOf(doc, found)) : false;
+                if (found < 0 || !this.select(pathOf(doc, found))) return false;
+                this.setTab('properties');
+                return true;
             },
 
             // the selection's box on the panel, as the last layout laid it
@@ -1709,6 +1741,8 @@ const dgxUiBuilderStore = (() => {
                 }
                 const extra = format.keys.find((entry) => entry.key === 'text')?.kinds.includes(kind) ? { text: kind } : {};
                 if (!this.edit((doc) => description.addChild(doc, parent, kind, extra, at))) return false;
+                this.setTab('properties'); // the widget added shown with its properties
+                this.makeFontsNow();
                 if (this.verdicts.page.code === NO_LOOK && samePath(this.refusedPath, this.selection)) {
                     description.setKey(doc, this.selection, 'look', null);
                     this.rewrite();
@@ -2381,14 +2415,63 @@ const dgxUiBuilderStore = (() => {
                     return file ? { path: args.path, text: file.missing ? null : file.text, edited: this.dirty.includes(args.path) }
                                 : { error: `${args.path}: not a file the builder holds: ${Object.keys(this.files).join(', ')}` };
                 }
-                if (kind === 'edit') return this.agentEdit(args.path, args.text);
+                if (kind === 'edit') {
+                    if (typeof args.why === 'string' && args.why.trim()) this.agentWhys = [...this.agentWhys.slice(-9), args.why.trim()];
+                    return this.agentEdit(args.path, args.text);
+                }
                 if (kind === 'select') {
                     if (!this.choose(args.path)) return { error: `${args.path}: no page of the project` };
                     if (args.widget && !this.select(args.widget)) return { error: `no widget at ${JSON.stringify(args.widget)}`, open: this.current };
                     return { open: this.current, selected: this.selection };
                 }
+                if (kind === 'propose_page' || kind === 'propose_font' || kind === 'propose_appearance') return this.agentPropose(kind.slice(8), args);
                 if (kind === 'formats') return { page: this.raw.format, appearance: this.raw.lookFormat ?? this.raw.preview.appearanceFormat(), names: this.raw.namesFormat };
                 return { error: `no such request: ${kind}` };
+            },
+
+            // a form of the builder filled by the agent, the page's, a font's or an appearance's, shown for the person to press
+            // its button: what it would write, or why it would not. Nothing is written here
+            async agentPropose(kind, args) {
+                const english = (wrong) => wrong[0].replace(/\{(\d+)\}/g, (all, k) => String(wrong[1 + +k] ?? all));
+                const name = typeof args.name === 'string' ? args.name.trim() : '';
+                const why = typeof args.why === 'string' ? args.why.trim() : '';
+                const offer = (values, said) => {
+                    this.proposal = { n: (this.proposal?.n ?? 0) + 1, kind, values, why };
+                    if (why) this.agentWhys = [...this.agentWhys.slice(-9), why];
+                    return { shown: true, ...said, the_person: 'the form is filled in the builder: the person presses its button' };
+                };
+                if (kind === 'page') {
+                    if (!this.canAddPage) return { error: 'no page can be made here: the project has no component, or its files are not written in place' };
+                    const folders = this.project.components, folder = typeof args.folder === 'string' && args.folder ? args.folder : folders[0];
+                    if (!folders.includes(folder)) return { error: `${folder}: not a component of the project: ${folders.join(', ')}` };
+                    const plan = this.newPagePlan(name, folder);
+                    if (plan.wrong) return { error: english(plan.wrong) };
+                    return offer({ name, folder }, { writes: [plan.path, `${plan.call} at the end of ${plan.lists}`] });
+                }
+                if (kind === 'font') {
+                    if (!this.canAddFont) return { error: 'no font can be added here: the project has no component, or its files are not written in place' };
+                    await this.loadFaces();
+                    const postscript = typeof args.postscript === 'string' ? args.postscript : '';
+                    if (!(this.faces ?? []).some((one) => one.postscript === postscript)) {
+                        const words = postscript.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+                        const near = (this.faces ?? []).filter((one) => words.some((word) => one.postscript.toLowerCase().includes(word))).slice(0, 20);
+                        return { error: `${postscript || 'no postscript'}: no face of this computer by that PostScript name`, faces_near: near.map((one) => one.postscript) };
+                    }
+                    const unit = ['px', 'width', 'height'].includes(args.unit) ? args.unit : 'px';
+                    const value = Number(args.size), bits = [1, 2, 4].includes(args.bits) ? args.bits : 4;
+                    const letters = typeof args.letters === 'string' ? args.letters : '0123456789';
+                    const sized = this.sizePlan({ value, unit });
+                    if (sized.wrong) return { error: english(sized.wrong) };
+                    const folder = this.project.components[0];
+                    const plan = this.newFontPlan({ name, postscript, size: sized.size, percent: sized.percent, bits, letters, folder });
+                    if (plan.wrong) return { error: english(plan.wrong) };
+                    return offer({ name, postscript, size: { value, unit }, bits, letters }, { writes: [`${plan.call} at the end of ${plan.lists}`], pixels: sized.size });
+                }
+                if (!this.page) return { error: 'no page open: select one first' };
+                const plan = this.newAppearancePlan(name);
+                if (plan.wrong) return { error: english(plan.wrong) };
+                this.setTab('properties');
+                return offer({ name }, { writes: [plan.path, `${plan.call} before the page's line`], style_font: this.project.fontNeeds[0]?.name ?? null });
             },
 
             // the whole text of a file of the project put in as one step of its history, the page it is of or that uses it
@@ -2411,6 +2494,7 @@ const dgxUiBuilderStore = (() => {
                     if (!this.raw.doc || !widgetAt(this.raw.doc, this.selection)) this.selection = [];
                 }
                 this.giveAll();
+                this.makeFontsNow();
                 return { path, verdicts: this.agentVerdicts() };
             },
 
@@ -2434,8 +2518,15 @@ const dgxUiBuilderStore = (() => {
 
             setZoom(zoom) {
                 if (!ZOOMS.includes(+zoom)) return;
-                this.zoom = +zoom;
+                this.zoom = +zoom, this.zoomChosen = true;
                 this.raw.preferences.set(PREFERENCES.zoom, String(this.zoom));
+            },
+
+            // the largest zoom whose panel is as wide as the room given at most, 1 when none is; nothing while the person
+            // has chosen a zoom. Kept for the moment only: no preference written
+            fitZoom(room) {
+                if (this.zoomChosen || !(room > 0)) return;
+                this.zoom = [...ZOOMS].reverse().find((zoom) => this.screen.width * zoom <= room) ?? ZOOMS[0];
             },
 
             setLanguage(language) {
