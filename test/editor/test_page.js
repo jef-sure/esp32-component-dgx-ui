@@ -937,6 +937,31 @@ const { chrome, devtools } = require('./chrome');
         })()`);
         await until(`${store}.fields.find((one) => one.key === 'look').value === 'sign' && ${row('look')}.querySelector('input').value === 'sign'`,
                     'the name typed is the look');
+        /* a PNG imported where the picture is chosen: what the import lacks first, begun by its buttons; a PNG dropped and
+           taken gives the picture to the widget, its stand-in gone */
+        await evaluate(`(${store}.select([]), ${store}.addChild('picture', 'into'))`);
+        const pictureRow = `document.querySelector('.dgx-ui-builder .properties .field[data-key="picture"]')`;
+        await until(`(${pictureRow}?.querySelector('.drop')?.textContent ?? '').includes('Begin a names file')`, 'a picture, no names file: what the import lacks');
+        check(await evaluate(`[...${pictureRow}.querySelectorAll('option')].at(-1).textContent.trim() === 'Import a PNG…'`), 'the last entry of the select: Import a PNG…');
+        for (const word of ['Begin a file of pictures', 'Begin a names file'])
+            await evaluate(`[...${pictureRow}.querySelectorAll('.drop button')].find((one) => one.textContent.trim() === '${word}').click()`), await sleep(300);
+        await until(`!!${pictureRow}?.querySelector('.drop .import')`, 'both begun, the picture still selected: the place to drop a PNG');
+        const standIns = await evaluate(`document.querySelectorAll('.dgx-ui-builder .stage .stand-in').length`);
+        await evaluate(`(async () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 4;
+            const paint = canvas.getContext('2d');
+            paint.fillStyle = '#ff0000', paint.fillRect(0, 0, 4, 4), paint.fillStyle = '#0000ff', paint.fillRect(0, 0, 2, 2);
+            const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'));
+            const carried = new DataTransfer();
+            carried.items.add(new File([blob], 'mark.png', { type: 'image/png' }));
+            ${pictureRow}.querySelector('.drop .import').dispatchEvent(new DragEvent('drop', { dataTransfer: carried, bubbles: true, cancelable: true }));
+            return true;
+        })()`);
+        await until(`!!${store}.importing?.made`, 'the PNG dropped: made by the project\'s DGX', 30000);
+        await evaluate(`[...${pictureRow}.querySelectorAll('.drop button')].find((one) => one.textContent.trim() === 'Take it').click()`);
+        await until(`${store}.fields.find((one) => one.key === 'picture')?.value === 'mark' &&
+                     document.querySelectorAll('.dgx-ui-builder .stage .stand-in').length === ${standIns} - 1`, 'taken: the widget\'s picture, one stand-in fewer');
         /* the texts typed above make the fonts again a moment later: the server stays till they are made */
         await sleep(2500);
         await until(`!${store}.fontsBusy && Object.values(${store}.fontsNow).every((one) => one.state !== 'making')`, 'the fonts of the texts typed made', 60000);

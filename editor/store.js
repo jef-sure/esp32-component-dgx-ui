@@ -499,6 +499,19 @@ const dgxUiBuilderStore = (() => {
         return { from: `${lists}:${after.split('\n').length - 1 - lines.length + needed.length}`, call, files: !filesCalled };
     }
 
+    // a file of pictures' needs begun by the files of a host that writes in place, as tools/dgx_ui_serve.py new_images()
+    async function addImagesByFiles(host, { folder }) {
+        const lists = `${folder}/CMakeLists.txt`, path = `${folder}/images.txt`, call = 'dgx_image_needs_file(images.txt)';
+        const listed = textOf(await host.read(lists));
+        if (listed === null || !REGISTER.test(cmakeWithoutComments(listed))) throw new Error(`${lists}: not a component's, no idf_component_register()`);
+        if ((await host.read(path)) !== null) throw new Error(`${path}: a file there already`);
+        const end = listed.includes('\r\n') ? '\r\n' : '\n';
+        const after = listed + (listed === '' || listed.endsWith('\n') ? '' : end) + call + end;
+        await host.write(path, '');
+        await host.write(lists, after);
+        return { path, from: `${lists}:${after.split('\n').length - 1}`, call };
+    }
+
     // a font taken out by the files of a host that writes in place: its need's line and its texts' line, as
     // tools/dgx_ui_serve.py remove_font() takes them out
     async function removeFontByFiles(host, { lists, name }) {
@@ -777,6 +790,7 @@ const dgxUiBuilderStore = (() => {
             proposal: null, // a form the agent filled: {n, kind: 'page' | 'font' | 'appearance', values, why}; the person presses its button
             palette: false, // the kinds to add, shown at once
             sampling: null, // the page drawn in the font the form says: {face, size}; null, in the page's own fonts
+            importFor: null, // the widget a PNG is imported for, by its path: given the picture when it is taken
             fontForm: null, // Add a font open in place of the pane beside the panel: {name, postscript, size: {value, unit}, bits, letters, filter}
             agentWhys: [], // the whys of the agent's edits, the last ten: said at the foot where the dialog is the hosting page's
             appearanceError: null, // the appearance's text not read: {at, byte, why}
@@ -1468,8 +1482,9 @@ const dgxUiBuilderStore = (() => {
             },
 
             // a names file begun for the page open, of the names it uses now; NAMES put into its call
-            async addNames(name) {
-                const plan = this.newNamesPlan(name), host = this.raw.host;
+            // stay: the widget selected and its tab kept, as where a picture's row begins it
+            async addNames(name, stay = false) {
+                const plan = this.newNamesPlan(name), host = this.raw.host, selection = [...this.selection];
                 if (plan.wrong) {
                     this.say(plan.wrong[0], plan.wrong.slice(1), true);
                     return false;
@@ -1485,7 +1500,8 @@ const dgxUiBuilderStore = (() => {
                 this.page.names = plan.path;
                 this.files[plan.path] = fileState(new TextEncoder().encode(plan.text), null);
                 this.choose(this.current);
-                this.setTab('names');
+                if (stay) this.select(selection);
+                else this.setTab('names');
                 this.say('{0} begun, and {1}', [plan.path, made.call]);
                 this.wrote(made);
                 return true;
@@ -1709,6 +1725,36 @@ const dgxUiBuilderStore = (() => {
                 this.pendingCount = Object.keys(this.raw.pending).length;
                 this.say('picture {0}: its PNG, its need and its name written at a save', [one.name]);
                 this.importing = null; // the preview keeps its bytes until the next build gives the board's
+                // the widget it was imported for takes it
+                const widget = this.importFor && this.raw.doc ? widgetAt(this.raw.doc, this.importFor) : null;
+                if (widget && this.raw.format.keys.find((entry) => entry.key === 'picture')?.kinds.includes(kindOf(widget))) {
+                    this.select(this.importFor);
+                    this.setKey('picture', one.name);
+                }
+                this.importFor = null;
+                return one.name;
+            },
+
+            // what an import still lacks before it can begin: the page's names file, a file of pictures' needs
+            importNeeds() {
+                return [...(this.page?.names ? [] : ['names']), ...(this.project?.needsFiles?.length ? [] : ['images'])];
+            },
+
+            // a file of pictures' needs begun, empty, in the page open's component, its call at the end of its CMakeLists
+            async addImages() {
+                const host = this.raw.host, folder = this.page?.from?.split('/CMakeLists.txt:')[0];
+                if (!folder || !this.project.components.includes(folder) || this.project.needsFiles.length) return false;
+                let made;
+                try {
+                    made = host.addImages ? await host.addImages({ folder }) : await addImagesByFiles(host, { folder });
+                } catch (error) {
+                    this.say('{0}: not made: {1}', [`${folder}/images.txt`, String(error?.message ?? error)], true);
+                    return false;
+                }
+                this.project.needsFiles.push(made.path);
+                this.files[made.path] = fileState(new Uint8Array(0), null);
+                this.say('{0} begun, and {1} at the end of {2}', [made.path, made.call, `${folder}/CMakeLists.txt`]);
+                this.wrote(made);
                 return true;
             },
 

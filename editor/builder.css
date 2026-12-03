@@ -220,6 +220,10 @@
 .dgx-ui-builder .font-form > footer { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .dgx-ui-builder .font-form .primary { background: var(--accent); color: var(--back); border-color: var(--accent); font-weight: 600; }
 .dgx-ui-builder .font-form.proposed { outline: 2px solid var(--accent); outline-offset: 4px; }
+/* a picture's row: the place a PNG is dropped on, or what the import needs first */
+.dgx-ui-builder .field .drop { grid-column: 1 / -1; margin: 2px 0 4px; padding: 4px 8px; border: 1px dashed var(--line); border-radius: 4px; }
+.dgx-ui-builder .field .drop p { margin: 2px 0; }
+.dgx-ui-builder .field .drop .import { margin: 0; }
 .dgx-ui-builder .writes { margin: 4px 0 8px; padding: 6px 8px; border-radius: 4px; background: var(--soft); font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; }
 .dgx-ui-builder footer > .last-write { display: flex; gap: 6px; align-items: center; flex: 0 1 auto; }
 .dgx-ui-builder footer > .last-write > span { overflow: hidden; text-overflow: ellipsis; }

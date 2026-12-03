@@ -222,6 +222,23 @@ try:
                        ("build/dgx_images/logo.dgxi", True), ("build/dgx_images/stray.dgxi", False), ("main/art/other.png", False)):
         status, body = call("GET", "/project/file?path=" + path)
         check((status == 200) == held, f"{path} read: {held}, {status} {body[:100]}")
+
+    # a file of pictures' needs begun in a project of none: the file, empty, and its call at the end of the list; refused
+    # where one is there already, nothing written; taken back under the journal
+    fresh = work / "fresh"
+    (fresh / "main").mkdir(parents=True)
+    fresh_lists = fresh / "main" / "CMakeLists.txt"
+    fresh_lists.write_text("idf_component_register()\ndgx_ui_tree(home.json)\n")
+    journal = serve.Journal()
+    asked = {"folder": "main"}
+    made, said = serve.journaled(journal, str(fresh), serve.written_by("/project/images", asked), lambda: serve.new_images(str(fresh), asked))
+    check(made and (fresh / "main" / "images.txt").read_bytes() == b"" and fresh_lists.read_text().endswith("dgx_image_needs_file(images.txt)\n") and
+          made["path"] == "main/images.txt" and made["from"] == "main/CMakeLists.txt:3", f"a file of needs begun: {made} {said}")
+    made_again, said = serve.new_images(str(fresh), asked)
+    check(made_again is None and "already" in said, f"begun twice: refused: {said}")
+    check(serve.new_images(root, asked)[0] is None, "a project of a file of needs: refused")
+    check(sorted(journal.undo(str(fresh), made["undo"])) == ["main/CMakeLists.txt", "main/images.txt"] and not (fresh / "main" / "images.txt").exists() and
+          fresh_lists.read_text() == "idf_component_register()\ndgx_ui_tree(home.json)\n", "taken back: the list as it was, the file gone")
 finally:
     for process in started:
         process.kill()

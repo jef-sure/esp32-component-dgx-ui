@@ -158,7 +158,7 @@ const pictureBitsOf = (one) => (one.colors <= 2 - (one.transparent ? 1 : 0) ? 1 
         check(store.importWeight()?.ram === 20, 'of 16 bits: no picture of DGX in RAM, 20 bytes: ' + JSON.stringify(store.importWeight()));
         await store.importSet('bits', 4);
         store.choose('main/page.json');
-        check(await store.importAccept(), 'taken: ' + JSON.stringify(store.said));
+        check(await store.importAccept() === 'logo', 'taken, its name given back: ' + JSON.stringify(store.said));
         check(store.files['main/names.txt'].text.includes('picture logo @logo'), 'the names file\'s line');
         check(store.files['main/images.txt'].text === '# the pictures\nlogo PNG images/logo.png BITS 4\n', 'the need\'s line: ' + store.files['main/images.txt'].text);
         check(store.dirtyPaths.includes('main/images/logo.png') && !store.dirty.includes('main/images/logo.png'), 'the PNG waits among the files not saved');
@@ -223,6 +223,28 @@ const pictureBitsOf = (one) => (one.colors <= 2 - (one.transparent ? 1 : 0) ? 1 
         check(await store.importAccept(), 'the picture of 16 bits taken');
         check(/^glow PNG images\/glow\.png BITS 16$/m.test(store.files['main/images.txt'].text), 'its need with no BACKGROUND: ' + store.files['main/images.txt'].text);
         void written;
+    }
+
+    /* a PNG imported where the picture is chosen: what the import lacks, begun by the builder; the widget takes the
+       picture once it is taken */
+    {
+        const files = { ...PROJECT, 'main/CMakeLists.txt': 'idf_component_register()\ndgx_ui_tree(page.json APPEARANCE look.json)\n',
+                        'main/page.json': '{"dgx-ui": 1, "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "picture", "look": null}]}}\n' };
+        delete files['main/images.txt'], delete files['main/names.txt'];
+        const { store } = await storeOf(files, true);
+        store.raw.host.inPlace = true; // its files written in place, as a folder opened is
+        store.choose('main/page.json');
+        check(store.importNeeds().join() === 'names,images', 'no names file, no file of needs: both said');
+        check(await store.addImages() && store.importNeeds().join() === 'names' && store.project.needsFiles.join() === 'main/images.txt' &&
+              store.files['main/images.txt'].text === '', 'the file of needs begun: ' + JSON.stringify(store.said.at(-1)));
+        check(await store.addNames('names') && !store.importNeeds().length, 'the names file begun: nothing lacking');
+        const dot = png(2, 2, () => [255, 255, 255, 255]);
+        given.set(dot.bytes, dot.pixels);
+        store.select([0]);
+        store.importFor = [0];
+        await store.importStart([{ name: 'dot.png', bytes: dot.bytes }]);
+        check(await store.importAccept() === 'dot' && store.files['main/page.json'].text.includes('"picture": "dot"') && !store.importFor,
+              'taken: the picture of the widget it was imported for: ' + store.files['main/page.json'].text);
     }
 
     /* no file of needs: refused in words */

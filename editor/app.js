@@ -24,7 +24,7 @@ const dgxUiBuilderMount = (() => {
         ID: 'an id on a second widget, or too many ids',
         MISSING: 'what an appearance must say is not said',
     };
-    const NEW_NAME = '\u0000new', NULL_NAME = '\u0000null', ABSENT = '', ADD_FONT = '\u0000font';
+    const NEW_NAME = '\u0000new', NULL_NAME = '\u0000null', ABSENT = '', ADD_FONT = '\u0000font', IMPORT_PNG = '\u0000png';
     // the names a person reads for the words of the format: the kinds of widgets, and the looks and draws of the library;
     // a list shows the name and, after it, the word the file holds
     const KIND_WORDS = { box: 'Box', frame: 'Frame', label: 'Label', picture: 'Picture', icon: 'Icon', list: 'List', switch: 'Switch',
@@ -708,8 +708,67 @@ const dgxUiBuilderMount = (() => {
     // ---- the properties ----
 
     // a control of a key, as the format gives its type
+    // ---- a picture of PNG files: chosen or dropped, its depth and its name, taken into the names file and the needs ----
+
+    const ImportForm = {
+        props: { widget: { type: Array, default: null } }, // the widget the picture is for, which takes it when it is taken
+        setup(props) {
+            const words = useWords(), store = words.store;
+            // PNG files chosen or dropped, given to the import with their bytes
+            const imported = async (list) => {
+                store.importFor = props.widget ? [...props.widget] : null;
+                const files = [];
+                for (const file of list) files.push({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+                await store.importStart(files);
+            };
+            const chosen = (event) => imported([...event.target.files]).then(() => (event.target.value = ''));
+            const dropped = (event) => imported([...event.dataTransfer.files].filter((file) => /\.png$/i.test(file.name)));
+            const weight = computed(() => (store.importing ? store.importWeight() : null));
+            // the depths the import offers: a mask 4 or 8 bits, a picture with soft edges 16, else any
+            const depths = computed(() => (!store.importing?.soft ? [1, 4, 8, 16] : store.importing.mask ? [4, 8] : [16]));
+            const users = computed(() => (store.importing ? (store.version, store.importUsers()) : { all: [], other: [] }));
+            return { ...words, chosen, dropped, weight, depths, users };
+        },
+        template: `
+            <div class="import-form">
+                <p v-if="!store.canImport()" class="note">{{ t('DGX\\'s writer of the project makes a picture: open the project through dgx_ui_serve.py or dgx_ui_mcp.py.') }}</p>
+                <p v-else-if="!store.importing" class="import" @dragover.prevent @drop.prevent="dropped($event)">
+                    <label class="file">{{ t('Choose PNG files, or drop them here') }}
+                        <input type="file" accept="image/png" multiple @change="chosen($event)"></label></p>
+                <div v-else class="importing">
+                    <p>{{ store.importing.files.map((file) => file.name).join(', ') }}: {{ t('{0} colours', store.importing.colors) }}<span
+                       v-if="store.importing.transparent">, {{ t('with holes') }}</span></p>
+                    <p><label>{{ t('Its name') }} <input type="text" :value="store.importing.name"
+                              @change="store.importSet('name', $event.target.value.trim())"></label>
+                       <label>{{ t('Bits a pixel') }} <select :value="store.importing.bits" @change="store.importSet('bits', +$event.target.value)">
+                           <option v-for="bits in depths" :key="bits" :value="bits">{{ bits }}</option></select></label></p>
+                    <p v-if="store.importing.partly"><label><input type="checkbox" :checked="store.importing.soft"
+                              @change="store.importSet('soft', $event.target.checked)"> {{ t('soft edges, as the PNG has them') }}</label></p>
+                    <p v-if="store.importing.soft && store.importing.mask" class="note">{{ t('A mask: drawn in the ink of the look soft_picture, its edges soft. 8 bits give smoother edges at twice the bytes.') }}</p>
+                    <p v-else-if="store.importing.soft" class="note">{{ t('16 bits with the opacity of every pixel: the look soft_picture draws its edges soft.') }}</p>
+                    <p v-if="store.importing.soft && users.other.length" class="note">{{ t('{0} of its widgets on this page are drawn by another look.', users.other.length) }}
+                       <button @click="store.importDrawSoft()">{{ t('Draw them by soft_picture') }}</button></p>
+                    <p><label v-if="(store.importing.bits === 4 || store.importing.bits === 8) && !store.importing.soft"><input type="checkbox" :checked="store.importing.reduce"
+                              @change="store.importSet('reduce', $event.target.checked)"> {{ t('fewer colours where they do not fit') }}</label>
+                       <label><input type="checkbox" :checked="store.importing.dither" @change="store.importSet('dither', $event.target.checked)">
+                           {{ t('dithered') }}</label>
+                       <label v-if="store.importing.bits === 1">{{ t('lit pixels') }} <select :value="store.importing.ink ?? ''"
+                              @change="store.importSet('ink', $event.target.value || null)">
+                           <option value="">{{ t('the light') }}</option><option value="dark">{{ t('the dark') }}</option></select></label>
+                       <label v-if="store.importing.bits === 16 && store.importing.transparent && !store.importing.soft">{{ t('the holes in the colour') }} #<input type="text"
+                              class="hex" :value="store.importing.background" @change="store.importSet('background', $event.target.value.trim())"></label></p>
+                    <p v-if="store.importing.said" class="wrong">{{ store.importing.said }}</p>
+                    <p v-else-if="weight" class="note">{{ t('{0} bytes of flash and {1} of RAM; the panel draws the bytes the board reads', weight.flash, weight.ram) }}</p>
+                    <p><button @click="store.importAccept()" :disabled="!store.importing.made">{{ t('Take it') }}</button>
+                       <button @click="store.importCancel()">{{ t('Cancel') }}</button></p>
+                </div>
+            </div>
+        `,
+    };
+
     let fieldCount = 0;
     const Field = {
+        components: { ImportForm },
         props: ['field'],
         setup(props) {
             const words = useWords(), store = words.store;
@@ -810,6 +869,7 @@ const dgxUiBuilderMount = (() => {
                 return typeof value === 'string' && names.value.includes(value) ? value : NEW_NAME;
             });
             const choose = (value) => {
+                if (value === IMPORT_PNG) return void (store.importFor = [...store.selection]);
                 typingNew.value = value === NEW_NAME;
                 if (value === NEW_NAME) return;
                 if (value === ABSENT) store.removeKey(props.field.key);
@@ -840,8 +900,15 @@ const dgxUiBuilderMount = (() => {
             // the name of the row is the label of its field: a click on it puts the caret there
             const control = `dgx-ui-field-${++fieldCount}`;
             const pairWord = (k) => (PAIR_WORDS[props.field.key] ? words.t(PAIR_WORDS[props.field.key][k]) : String(k + 1));
+            // a picture's row: a PNG imported where the picture is chosen; what is missing first, with the button that makes it
+            const importing = computed(() => props.field.key === 'picture' && store.canImport());
+            const namesName = computed(() => {
+                const folder = store.page?.from?.split('/CMakeLists.txt:')[0], page = store.page?.path.split('/').pop().replace(/\.json$/, '');
+                return folder && !store.files[`${folder}/names.txt`] ? 'names' : `${page}_names`;
+            });
             return { ...words, entry, rawText, pairText, fold, unitOf, numberText, typeNumber, typePair, setUnit, names, choice, choose, typeName, one, hint, offered, wordHint, idle,
-                     NEW_NAME, NULL_NAME, ABSENT, NULL_WORDS, looks, absentText, textBytes, idNote, tickNote, unused, shownWrong, control, pairWord };
+                     NEW_NAME, NULL_NAME, ABSENT, NULL_WORDS, IMPORT_PNG, looks, absentText, textBytes, idNote, tickNote, unused, shownWrong, control, pairWord,
+                     importing, namesName };
         },
         template: `
             <div class="field" :data-key="field.key" :class="{ foreign: !entry, absent: !field.present, unused: !!unused }">
@@ -892,6 +959,7 @@ const dgxUiBuilderMount = (() => {
                             <option v-for="name in names" :key="name" :value="name">{{ name }}</option>
                         </template>
                         <option :value="NEW_NAME">{{ entry.min !== undefined ? t('a new name or a number…') : t('a new name…') }}</option>
+                        <option v-if="importing" :value="IMPORT_PNG">{{ t('Import a PNG…') }}</option>
                     </select>
                     <input v-if="choice === NEW_NAME" type="text" :aria-labelledby="control + '-key'" @input="typeName($event.target.value)"
                            :value="field.value === null || field.value === undefined ? '' : String(field.value)">
@@ -906,6 +974,16 @@ const dgxUiBuilderMount = (() => {
                 <code v-else class="value">{{ field.present ? one(field.value) : '' }}</code>
                 <button v-if="field.present && field.key !== 'kind'" class="remove" :title="t('the key removed')"
                         @click="store.removeKey(field.key)">×</button>
+                <div v-if="importing" class="drop">
+                    <template v-if="store.importNeeds().length">
+                        <p class="note">{{ t('A PNG is imported once the page has these:') }}</p>
+                        <p v-if="store.importNeeds().includes('names')" class="note"><button @click="store.addNames(namesName, true)">{{ t('Begin a names file') }}</button>
+                            {{ t('the page names its pictures there') }}</p>
+                        <p v-if="store.importNeeds().includes('images')" class="note"><button @click="store.addImages()">{{ t('Begin a file of pictures') }}</button>
+                            {{ t('the build makes the pictures it lists') }}</p>
+                    </template>
+                    <import-form v-else :widget="store.selection"></import-form>
+                </div>
                 <p v-if="entry && fieldHint(field.key) && !['text_size', 'tick_ms'].includes(field.key)" class="note field-hint">{{ fieldHint(field.key) }}</p>
                 <p v-if="unused" class="note wrong unused-note" :title="t(LONG_TEXTS[unused])">{{ t(LONG_TEXTS[unused + 'Short']) }}</p>
                 <p v-if="field.key === 'id' && idNote" class="note wrong id-note" :title="t(LONG_TEXTS[idNote])">{{ t(LONG_TEXTS[idNote + 'Short']) }}</p>
@@ -1280,6 +1358,7 @@ const dgxUiBuilderMount = (() => {
     };
 
     const NamesPane = {
+        components: { ImportForm },
         setup() {
             const words = useWords(), store = words.store;
             const path = computed(() => store.page?.names);
@@ -1321,20 +1400,8 @@ const dgxUiBuilderMount = (() => {
             const typed = (part, value) => {
                 adding.value = { ...adding.value, [part]: value };
             };
-            // PNG files chosen or dropped, given to the import with their bytes
-            const imported = async (list) => {
-                const files = [];
-                for (const file of list) files.push({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
-                await store.importStart(files);
-            };
-            const chosen = (event) => imported([...event.target.files]).then(() => (event.target.value = ''));
-            const dropped = (event) => imported([...event.dataTransfer.files].filter((file) => /\.png$/i.test(file.name)));
-            const weight = computed(() => (store.importing ? store.importWeight() : null));
-            // the depths the import offers: a mask 4 or 8 bits, a picture with soft edges 16, else any
-            const depths = computed(() => (!store.importing?.soft ? [1, 4, 8, 16] : store.importing.mask ? [4, 8] : [16]));
-            const users = computed(() => (store.importing ? (store.version, store.importUsers()) : { all: [], other: [] }));
             return { ...words, path, missingFile, verdict, tables, rowsOf, unknown, unused, bare, partsOf, setPart, fresh, plan, rename,
-                     confirmRename, cancelRename, adding, add, typed, chosen, dropped, weight, depths, users };
+                     confirmRename, cancelRename, adding, add, typed };
         },
         template: `
             <div class="names">
@@ -1386,37 +1453,7 @@ const dgxUiBuilderMount = (() => {
                 </template>
                 <p class="note">{{ t('The C expressions are the program\\'s: dgx_ui_c checks them when the program is built.') }}</p>
                 <div class="heading">{{ t('A picture of PNG files') }}</div>
-                <p v-if="!store.canImport()" class="note">{{ t('DGX\\'s writer of the project makes a picture: open the project through dgx_ui_serve.py or dgx_ui_mcp.py.') }}</p>
-                <p v-else-if="!store.importing" class="import" @dragover.prevent @drop.prevent="dropped($event)">
-                    <label class="file">{{ t('Choose PNG files, or drop them here') }}
-                        <input type="file" accept="image/png" multiple @change="chosen($event)"></label></p>
-                <div v-else class="importing">
-                    <p>{{ store.importing.files.map((file) => file.name).join(', ') }}: {{ t('{0} colours', store.importing.colors) }}<span
-                       v-if="store.importing.transparent">, {{ t('with holes') }}</span></p>
-                    <p><label>{{ t('Its name') }} <input type="text" :value="store.importing.name"
-                              @change="store.importSet('name', $event.target.value.trim())"></label>
-                       <label>{{ t('Bits a pixel') }} <select :value="store.importing.bits" @change="store.importSet('bits', +$event.target.value)">
-                           <option v-for="bits in depths" :key="bits" :value="bits">{{ bits }}</option></select></label></p>
-                    <p v-if="store.importing.partly"><label><input type="checkbox" :checked="store.importing.soft"
-                              @change="store.importSet('soft', $event.target.checked)"> {{ t('soft edges, as the PNG has them') }}</label></p>
-                    <p v-if="store.importing.soft && store.importing.mask" class="note">{{ t('A mask: drawn in the ink of the look soft_picture, its edges soft. 8 bits give smoother edges at twice the bytes.') }}</p>
-                    <p v-else-if="store.importing.soft" class="note">{{ t('16 bits with the opacity of every pixel: the look soft_picture draws its edges soft.') }}</p>
-                    <p v-if="store.importing.soft && users.other.length" class="note">{{ t('{0} of its widgets on this page are drawn by another look.', users.other.length) }}
-                       <button @click="store.importDrawSoft()">{{ t('Draw them by soft_picture') }}</button></p>
-                    <p><label v-if="(store.importing.bits === 4 || store.importing.bits === 8) && !store.importing.soft"><input type="checkbox" :checked="store.importing.reduce"
-                              @change="store.importSet('reduce', $event.target.checked)"> {{ t('fewer colours where they do not fit') }}</label>
-                       <label><input type="checkbox" :checked="store.importing.dither" @change="store.importSet('dither', $event.target.checked)">
-                           {{ t('dithered') }}</label>
-                       <label v-if="store.importing.bits === 1">{{ t('lit pixels') }} <select :value="store.importing.ink ?? ''"
-                              @change="store.importSet('ink', $event.target.value || null)">
-                           <option value="">{{ t('the light') }}</option><option value="dark">{{ t('the dark') }}</option></select></label>
-                       <label v-if="store.importing.bits === 16 && store.importing.transparent && !store.importing.soft">{{ t('the holes in the colour') }} #<input type="text"
-                              class="hex" :value="store.importing.background" @change="store.importSet('background', $event.target.value.trim())"></label></p>
-                    <p v-if="store.importing.said" class="wrong">{{ store.importing.said }}</p>
-                    <p v-else-if="weight" class="note">{{ t('{0} bytes of flash and {1} of RAM; the panel draws the bytes the board reads', weight.flash, weight.ram) }}</p>
-                    <p><button @click="store.importAccept()" :disabled="!store.importing.made">{{ t('Take it') }}</button>
-                       <button @click="store.importCancel()">{{ t('Cancel') }}</button></p>
-                </div>
+                <import-form></import-form>
                 <div v-if="plan" class="asking">
                     <div class="dialog">
                         <p>{{ t('Renaming "{0}" to "{1}" changes it in these files on the names file ({2}):', plan.from, plan.to,

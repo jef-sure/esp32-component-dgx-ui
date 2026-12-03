@@ -675,7 +675,7 @@ def written_by(path, asked):
         folder = lists[:-len("/CMakeLists.txt")] if isinstance(lists, str) and lists.endswith("/CMakeLists.txt") else None
     if not isinstance(folder, str) or not PAGE_FOLDER.fullmatch(folder):
         return []
-    rels = [f"{folder}/CMakeLists.txt"]
+    rels = [f"{folder}/CMakeLists.txt"] + ([f"{folder}/images.txt"] if path == "/project/images" else [])
     name = asked.get("name")
     if path in ("/project/page", "/project/appearance", "/project/names") and isinstance(name, str) and PAGE_NAME.fullmatch(name):
         rels.append(f"{folder}/{name}.txt" if path == "/project/names" else f"{folder}/{name}.json")
@@ -1362,6 +1362,33 @@ def new_names(root, asked):
     return {"path": rel, "from": f"{lists}:{line}", "call": after.splitlines()[line - 1].strip()}, None
 
 
+def new_images(root, asked):
+    """A file of pictures' needs begun, as the builder asks it where a PNG is imported into a project of none: {"folder"}.
+    <folder>/images.txt written empty, and dgx_image_needs_file(images.txt) put at the end of the component's CMakeLists.
+    ({"path", "from", "call"}, None), or (None, what is wrong): a project that has a file of needs already."""
+    if not isinstance(asked, dict):
+        return None, "not an object"
+    folder = asked.get("folder")
+    lists, listed, problem = component_lists(root, folder)
+    if problem:
+        return None, problem
+    if needs_files(root):
+        return None, f"the project has a file of pictures' needs already: {', '.join(sorted(needs_files(root)))}"
+    rel = f"{folder}/images.txt"
+    problem = problem_of(root, rel, writing=True, adding=True)
+    if problem:
+        return None, problem
+    call = "dgx_image_needs_file(images.txt)"
+    after = with_lines(listed, [call])
+    write_file(root, rel, b"")
+    try:
+        write_file(root, lists, after.encode())
+    except OSError:
+        os.remove(os.path.join(root, rel))
+        raise
+    return {"path": rel, "from": f"{lists}:{after.count(chr(10))}", "call": call}, None
+
+
 # the types of what editor/ holds, a fixed table: a guess of the system's (mimetypes reads the registry of Windows and
 # /etc/mime.types) that took .js for text/plain would keep the page's scripts from running
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -1511,7 +1538,7 @@ class Calls:
         if not self.from_own_page(request):
             return self.answer(request, 403, {"error": "a write from another page"})
         if path not in ("/project/file", "/project/binary", "/project/image", "/project/page", "/project/fonts", "/project/font",
-                        "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names", "/project/undo"):
+                        "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names", "/project/images", "/project/undo"):
             return self.answer(request, 404)
         length = request.headers.get("Content-Length", "")
         if not length.isdigit():
@@ -1533,13 +1560,14 @@ class Calls:
             if problem:
                 return self.answer(request, 400, {"error": problem})
             return self.answer(request, 200, {"dgxi": base64.b64encode(made).decode(), "length": len(made)})
-        if path in ("/project/page", "/project/fonts", "/project/font", "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names"):
+        if path in ("/project/page", "/project/fonts", "/project/font", "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names",
+                    "/project/images"):
             try:
                 asked = json.loads(data)
             except ValueError:
                 return self.answer(request, 400, {"error": "not JSON"})
             act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/font-size": set_font_size, "/project/font-remove": remove_font,
-                   "/project/appearance": new_appearance, "/project/names": new_names}[path]
+                   "/project/appearance": new_appearance, "/project/names": new_names, "/project/images": new_images}[path]
             rels = written_by(path, asked)
             try:
                 if rels is None:
