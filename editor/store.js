@@ -3369,7 +3369,27 @@ const dgxUiBuilderStore = (() => {
                         this.say('{0} not saved: {1}', [path, error.message], true);
                     }
                 }
+                if (done.includes(this.current)) await this.followPage();
                 return done;
+            },
+
+            // the source the builder wrote for the open page, kept in step with it after a save: the stubs of what the page
+            // names and the source lacks appended while the source is the builder's; nothing taken out of it, ever
+            async followPage() {
+                const host = this.raw.host;
+                if (typeof host?.codeAdd !== 'function') return;
+                await this.loadCode();
+                const source = this.pageSource;
+                if (source?.whose !== 'ours' || !this.lacks.length) return;
+                const names = [...this.lacks];
+                try {
+                    await host.codeAdd(source.path, this.lacksText);
+                } catch (error) {
+                    this.say('{0} not added to {1}: {2}', [names.join(', '), source.path, String(error?.message ?? error)], true);
+                    return;
+                }
+                this.say('Added {0} to {1}.', [names.join(', '), source.path]);
+                await this.loadCode();
             },
 
             cancelSave() {

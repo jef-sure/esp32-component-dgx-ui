@@ -7,6 +7,8 @@ DGX_UI_LANGUAGES.ru = {
         'read at run time': 'читается программой при работе',
         'not saved': 'не сохранена',
         Widget: 'Виджет',
+        '{0} not added to {1}: {2}': '{0} не добавлено в {1}: {2}',
+        'Added {0} to {1}.': 'В {1} добавлено: {0}.',
         'The program’s code': 'Код программы',
         'The builder’s': 'построителя',
         'As the project was made': 'как при создании проекта',

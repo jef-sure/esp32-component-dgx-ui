@@ -997,6 +997,31 @@ const boxOf = (store, widgetPath) => {
         check(store.programText.startsWith('#include "home.h"') && store.programText.includes('int32_t level;'), 'the text of the page\'s own source');
     }
 
+    /* ---- a source of the builder's follows its page: after a save the stubs of what it lacks appended to it by the host,
+       said; a source of the person's is left, its lacks kept for the person; a save of no new name adds nothing ---- */
+    {
+        const page = '{"dgx-ui": 1, "name": "tiny", "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "label", "text": "a", "tick_ms": 100, "on_event": "tiny_tick"}]}}\n';
+        const source = { text: 'void tiny_tick(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx) {}\n', whose: 'ours' };
+        const added = [];
+        const files = { 'main/CMakeLists.txt': bytes('idf_component_register()\ndgx_ui_tree(tiny.json)\ndgx_ui_program(tiny.c)\n'), 'main/tiny.json': bytes(page) };
+        const extra = {
+            code: async () => ({ main: { path: 'main/main.c', state: 'ours' }, sources: [{ path: 'main/tiny.c', whose: source.whose }] }),
+            codeLacks: async (folder, names) => names.filter((name) => !new RegExp(`\\b${name}\\b`).test(source.text)),
+            codeAdd: async (where, text) => (added.push([where, text]), (source.text += text), {}),
+        };
+        const { store } = await storeOf(files, 'project', true, extra);
+        store.select([0]), store.setKey('on_event', 'again_tick');
+        await store.save(true, true);
+        check(added.length === 1 && added[0][0] === 'main/tiny.c' && added[0][1].startsWith('void again_tick(') && !store.lacks.length &&
+              store.said.some((one) => one.text === 'Added {0} to {1}.'), 'a source of the builder\'s: the stub added, said: ' + JSON.stringify(added));
+        await store.save(true, true);
+        check(added.length === 1, 'a save of no new name: nothing added');
+        source.whose = 'yours';
+        store.setKey('on_event', 'third_tick');
+        await store.save(true, true);
+        check(added.length === 1 && same([...store.lacks], ['third_tick']) && store.handWork === 1, 'a source of the person\'s: nothing added, the lack kept for the person');
+    }
+
     /* ---- a names file begun from the Names tab, by the files of a host that writes in place: the names the page uses by
        the rule, NAMES in its call before APPEARANCE, the page taken on it ---- */
     {
