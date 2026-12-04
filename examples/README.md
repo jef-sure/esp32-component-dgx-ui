@@ -6,6 +6,7 @@
 | [thin_paint](thin_paint) | a value a task sends and a clock, the painter drawing only what changes |
 | [controls](controls) | every control of the library, in C |
 | [clock](clock) | a page of the builder's pool: the time in large digits, the date, a bar of the seconds |
+| [clock_net](clock_net) | a page of the builder's pool: the clock set from the network, which a phone gives the board once by board-setup |
 | [controls_page](controls_page) | a page of the builder's pool: a switch, a slider, a stepper and a choice of three, each telling the program |
 | [settings](settings) | a page of the builder's pool: rows that scroll, their values kept in flash over a restart |
 | [thermostat](thermostat) | a page of the builder's pool: a ring of the temperature wanted, the room's inside it, + and - beside it |

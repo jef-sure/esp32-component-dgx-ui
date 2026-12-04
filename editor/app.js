@@ -685,6 +685,7 @@ const dgxUiBuilderMount = (() => {
                         <span v-else class="card-name">{{ t(one.name) }}</span>
                         <p class="note">{{ t(one.say) }}</p>
                         <p v-if="one.needs?.includes('sensor')" class="note needs">{{ t('Needs a sensor on the board') }}</p>
+                        <p v-if="one.needs?.includes('network')" class="note needs">{{ t('Needs Wi-Fi') }}</p>
                         <p v-if="!reaches(one)" class="note">{{ t('Made for screens of {0} × {1} and more', one.least[0], one.least[1]) }}</p>
                     </div>
                     <div v-if="store.canAddPage" class="card empty">
@@ -725,7 +726,8 @@ const dgxUiBuilderMount = (() => {
                 }
             };
             const BOARDS_LINE = 'idf.py add-dependency "jef-sure/boards"';
-            return { ...words, one, copied, copy, PLAN_WORDS, BOARDS_LINE };
+            const SETUP_LINE = 'idf.py add-dependency "jef-sure/board-setup^0.0.2"';
+            return { ...words, one, copied, copy, PLAN_WORDS, BOARDS_LINE, SETUP_LINE };
         },
         template: `
             <aside class="pane properties sheet" :class="{ proposed: store.proposal?.kind === 'example' }">
@@ -742,11 +744,15 @@ const dgxUiBuilderMount = (() => {
                         <p class="copy-line"><code>{{ BOARDS_LINE }}</code> <button @click="copy('boards', BOARDS_LINE)">{{ copied === 'boards' ? t('Copied') : t('Copy') }}</button></p>
                     </template>
                     <p v-if="one.needs?.includes('sensor')" class="note">{{ t('A sensor of temperature, humidity or CO₂ on the board. A module with one is added in the editor of boards; without it the page still builds and runs, and says “no sensor”.') }}</p>
+                    <template v-if="one.needs?.includes('network')">
+                        <p class="note">{{ t('Wi-Fi from a phone and the time from the network, by board-setup: a QR code on the display the first time. The component, and in sdkconfig.defaults the lines of the example’s, are yours to add.') }}</p>
+                        <p class="copy-line"><code>{{ SETUP_LINE }}</code> <button @click="copy('setup', SETUP_LINE)">{{ copied === 'setup' ? t('Copied') : t('Copy') }}</button></p>
+                    </template>
                 </template>
                 <div class="group-heading">{{ t('Starting from it writes') }}</div>
                 <div class="writes plan">
                     <div v-for="row in store.startPlan" :key="row.path" :data-what="row.what"><code>{{ row.path }}</code>
-                        <span v-if="row.what === 'main'" class="note">{{ row.state === 'pristine' ? t('not changed by you: one line in app_main runs the page')
+                        <span v-if="row.what === 'main'" class="note">{{ row.state === 'pristine' ? t('not changed by you: it becomes the example’s, which runs the page')
                             : row.state === 'ours' ? t('runs a page of an earlier start: the builder shows the lines to add')
                             : row.state === 'none' ? t('no one main source: the builder shows the lines to add')
                             : t('yours: the builder shows the lines to add') }}</span>

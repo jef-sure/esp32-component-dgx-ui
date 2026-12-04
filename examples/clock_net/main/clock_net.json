@@ -1,0 +1,21 @@
+{
+  "dgx-ui": 1,
+  "name": "clock_net",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "children": [
+      {"kind": "box", "flags": ["rest"]},
+      {"kind": "label", "id": "time", "style": "big", "text": "00:00", "text_size": 6, "tick_ms": 1000, "on_event": "clock_net_tick"},
+      {"kind": "label", "id": "date", "look": "date", "style": "text", "text": "waiting for the time", "text_size": 32},
+      {"kind": "box", "flags": ["rest"]},
+      {"kind": "box", "flags": ["row"], "want": [0, 4], "children": [
+        {"kind": "box", "flags": ["rest"]},
+        {"kind": "own", "id": "seconds", "look": "level", "value": "seconds", "max": 59, "want": ["75%", 4]},
+        {"kind": "box", "flags": ["rest"]}
+      ]},
+      {"kind": "box", "want": [0, "4%"]},
+      {"kind": "label", "id": "network", "look": "state", "style": "small", "text": "no network", "text_size": 24, "want": [0, "8%"]}
+    ]
+  }
+}

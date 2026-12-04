@@ -119,13 +119,14 @@ ESP-IDF, нужны свой компилятор C, файлы разработ
 | Страница | Пример |
 | --- | --- |
 | ![Пример «Часы»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-clock.png) | [Часы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/clock/README.md): время крупными цифрами, дата и полоса, которая заполняется секундами |
+| ![Пример «Часы из сети»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-clock_net.png) | [Часы из сети](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/clock_net/README.md): те же часы, время из сети, которую телефон один раз передаёт плате через [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
 | ![Пример «Элементы управления»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-controls_page.png) | [Элементы управления](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/controls_page/README.md): переключатель, ползунок, шаги + и − и выбор одного из трёх; каждый сообщает программе, что сделал палец |
 | ![Пример «Настройки»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-settings.png) | [Настройки](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/settings/README.md): строки, которые прокручиваются пальцем; значения хранятся во флеше и переживают перезапуск |
 | ![Пример «Термостат»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-thermostat.png) | [Термостат](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/thermostat/README.md): кольцо желаемой температуры, внутри — температура в комнате, рядом + и − |
 | ![Пример «Панель»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-dashboard.png) | [Панель](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/dashboard/README.md): четыре числа на виду, у первого — график, который рисуется по столбцу |
 | ![Пример «Меню со страницами»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-menu.png) | [Меню со страницами](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/menu/README.md): шесть кнопок с картинками; одна открывает вторую страницу, её < возвращает назад |
 
-Седьмой, [Weather](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/weather/README.md) — температура, влажность и CO2 с датчика платы, — добавится, когда
+Ещё один, [Weather](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/weather/README.md) — температура, влажность и CO2 с датчика платы, — добавится, когда
 boards научится читать датчики.
 
 ## Что в ней есть

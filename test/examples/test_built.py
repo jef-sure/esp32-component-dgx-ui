@@ -23,6 +23,9 @@ one shows that the way went somewhere.
 Weather reads sensors by two calls of boards, board_sensor_find() and board_sensor_read(). While the boards given has
 them not, its copy is built with the stand-in board_sensor.c beside this file, and the line says so. It is run on a
 board with no sensor, then on one with an SCD40 (BOARD_SENSOR_STANDIN=scd40): the two pictures differ.
+
+An example that asks for jef-sure/board-setup takes it from the folder BOARD_SETUP names, copied as dgx-ui and boards
+are; with none, from the registry by the example's own line.
 """
 import json
 import os
@@ -73,10 +76,19 @@ def copy_example(source, work, ui, boards):
                                                                    "CMakePresets.json", ".boards"))
     for kept in source.glob("sdkconfig.defaults*"):
         shutil.copy(kept, project / kept.name)
+    # board-setup, when the example asks for it: the folder of BOARD_SETUP, else the registry's by its line
+    asked = (source / "main" / "idf_component.yml").read_text()
+    setup = ""
+    if "jef-sure/board-setup" in asked:
+        if os.environ.get("BOARD_SETUP"):
+            folder = component_copy(work, os.environ["BOARD_SETUP"], "jef-sure__board-setup")
+            setup = f"  jef-sure/board-setup:\n    version: \"*\"\n    override_path: \"{folder.resolve()}\"\n"
+        else:
+            setup = next(line for line in asked.splitlines() if "jef-sure/board-setup" in line) + "\n"
     (project / "main" / "idf_component.yml").write_text(
         "dependencies:\n  idf:\n    version: \">=5.5\"\n"
         f"  jef-sure/boards:\n    version: \"*\"\n    override_path: \"{pathlib.Path(boards).resolve()}\"\n"
-        f"  jef-sure/dgx-ui:\n    version: \"*\"\n    override_path: \"{pathlib.Path(ui).resolve()}\"\n")
+        f"  jef-sure/dgx-ui:\n    version: \"*\"\n    override_path: \"{pathlib.Path(ui).resolve()}\"\n" + setup)
     return project
 
 

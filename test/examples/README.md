@@ -11,7 +11,8 @@ The examples of `examples/` are whole projects. Two checks hold every one of the
   on is on again, and on its flash made read-only it starts with its first values. Menu is run again with the first
   two touches of its script alone, which leave it on its second page. Weather is built with `board_sensor.c` beside
   this file in place of boards' sensor calls while the boards given has them not, and run on a board with no sensor
-  and then with an SCD40 (`BOARD_SENSOR_STANDIN=scd40`).
+  and then with an SCD40 (`BOARD_SENSOR_STANDIN=scd40`). An example that asks for jef-sure/board-setup, Clock from
+  the network, takes it from the folder `BOARD_SETUP` names, else from the registry.
 
 ## The probe
 

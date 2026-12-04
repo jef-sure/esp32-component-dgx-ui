@@ -1,0 +1,9 @@
+{
+  "dgx-ui-example": 1,
+  "order": 8,
+  "name": "Clock from the network",
+  "say": "The time and the date from the network, which a phone gives the board once, and the state of the connection.",
+  "code": "One function writes the time every second; main.c starts Wi-Fi by board-setup before the page.",
+  "needs": ["network"],
+  "least": [320, 240]
+}

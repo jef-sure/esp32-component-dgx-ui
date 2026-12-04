@@ -119,13 +119,14 @@ the program draws them on the computer.
 | The page | The example |
 | --- | --- |
 | ![The example Clock](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-clock.png) | [Clock](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/clock/README.md): the time in large digits, the date, a bar that fills with the seconds |
+| ![The example Clock from the network](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-clock_net.png) | [Clock from the network](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/clock_net/README.md): the same clock set from the network, which a phone gives the board once by [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
 | ![The example Controls](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-controls_page.png) | [Controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/controls_page/README.md): a switch, a slider, a stepper and one of three; each tells the program what the finger did |
 | ![The example Settings](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-settings.png) | [Settings](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/settings/README.md): rows that scroll under a finger, their values kept in flash over a restart |
 | ![The example Thermostat](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-thermostat.png) | [Thermostat](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/thermostat/README.md): a ring of the temperature wanted, the room's inside it, + and - beside it |
 | ![The example Dashboard](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-dashboard.png) | [Dashboard](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/dashboard/README.md): four numbers at a glance, the first with a graph drawn a column at a time |
 | ![The example Menu with pages](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-menu.png) | [Menu with pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/menu/README.md): six buttons of pictures; one opens a second page, and its < returns |
 
-A seventh, [Weather](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/weather/README.md), the temperature, the humidity and the CO2 of a sensor of the
+One more, [Weather](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/weather/README.md), the temperature, the humidity and the CO2 of a sensor of the
 board, joins them when boards reads sensors.
 
 ## What is in it
