@@ -12,73 +12,25 @@ dgx-ui — это лёгкий слой виджетов на [DGX](https://gith
 
 Картинки на этих страницах нарисовала сама dgx-ui на виртуальном экране DGX на компьютере.
 
-```c
-enum { MSG_CO2 = 1 };
-typedef struct { int16_t ppm; } co2_t;
-DGX_UI_MESSAGE(co2, MSG_CO2, co2_t) /* gives msg_post_co2() and msg_decode_co2() */
+Самый короткий путь — [руководство для начинающих](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/beginners-guide.md): часы на плате с пустой папки,
+страница собирается в конструкторе в браузере, с агентом или вручную, а дисплей и касание одной строкой настраивает
+[boards](https://github.com/jef-sure/esp32-component-boards).
 
-/* the label catches its own value from the messages */
-static bool co2_take(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
-{
-    co2_t c;
-    if (msg_decode_co2(msg, &c) == ESP_OK) dgx_ui_text_printf(ui, i, "CO2 %d ppm", c.ppm);
-    return false;
-}
+## Страницы, с которых начинают
 
-static dgx_ui_textbox_t      co2_box; /* the text: its buffer and its style are given at the start */
-static const dgx_ui_widget_t root_w = {.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN, .pad = 4};
-static const dgx_ui_widget_t co2_w  = {.kind = DGX_UI_LABEL, .text = &co2_box, .take = co2_take};
+Конструктор страниц предлагает начать свою страницу с одной из этих; каждая — целый проект boards и dgx-ui, который
+собирается как есть: страница, её внешний вид, шрифты и программная часть. Картинки нарисованы dgx-ui так, как их
+рисует программа на компьютере.
 
-/* any task: a value sent and forgotten */
-void sensor_task(void *queue)
-{
-    for (;;) {
-        const co2_t c = {.ppm = read_co2()};
-        msg_post_co2(queue, &c);
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-}
-
-/* the task that owns the display: asleep while nothing changes */
-void ui_loop(dgx_ui_t *ui, dgx_ui_paint_t *paint, QueueHandle_t queue)
-{
-    for (TickType_t wait = 0;;) {
-        dgx_ui_msg_t msg;
-        while (xQueueReceive(queue, &msg, wait) == pdTRUE) {
-            wait = 0;
-            dgx_ui_take(ui, &msg); /* every widget is offered the message */
-            dgx_ui_msg_done(&msg);
-        }
-        const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
-        dgx_ui_time(ui, now);
-        dgx_ui_paint(ui, paint, now); /* draws only what changed */
-        /* till a message comes, or till the moment a widget asks for: a tick at least */
-        const uint32_t ms = dgx_ui_wake(paint, ui, now);
-        wait              = ms == DGX_UI_WAKE_NONE ? portMAX_DELAY : pdMS_TO_TICKS(ms) > 0 ? pdMS_TO_TICKS(ms) : 1;
-    }
-}
-```
-
-## Состояние
-
-Версия 0.1.16. В [реестре компонентов ESP](https://components.espressif.com/components/jef-sure/dgx-ui) она есть как
-`jef-sure/dgx-ui`, в версии 0.1.16: в реестр версия попадает, когда закончен этап работы. С версии 0.1.0 API зафиксирован: то, что сломало бы программу, выйдет как 0.2, а 0.1 только исправляется и дополняется. Что в ней есть, перечислено в разделе [Что в ней есть](#что-в-ней-есть), что она оставляет другим
-библиотекам — в разделе [Что она оставляет другим](#что-она-оставляет-другим).
-
-## Быстрый старт
-
-В `main/idf_component.yml` проекта:
-
-```yaml
-dependencies:
-  jef-sure/dgx-ui: "^0.1.16"
-```
-
-или `idf.py add-dependency "jef-sure/dgx-ui^0.1.16"`, который сам пишет эту строку.
-
-Нужны ESP-IDF 5.2 или новее и DGX 0.12.13 или новее из ветки 0.12; DGX подтянется сама, из реестра. Начните со страницы
-[Начало работы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/getting-started.md): там круглая шкала CO2, значения которой присылает датчик SCD41 из своей
-задачи, — на плате или в окне на компьютере.
+| Страница | Пример |
+| --- | --- |
+| ![Пример «Часы»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-clock.png) | [Часы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/clock/README.md): время крупными цифрами, дата и полоса, которая заполняется секундами |
+| ![Пример «Часы из сети»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-clock_net.png) | [Часы из сети](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/clock_net/README.md): те же часы, время из сети, которую телефон один раз передаёт плате через [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
+| ![Пример «Элементы управления»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-controls_page.png) | [Элементы управления](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/controls_page/README.md): переключатель, ползунок, шаги + и − и выбор одного из трёх; каждый сообщает программе, что сделал палец |
+| ![Пример «Настройки»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-settings.png) | [Настройки](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/settings/README.md): строки, которые прокручиваются пальцем; значения хранятся во флеше и переживают перезапуск |
+| ![Пример «Термостат»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-thermostat.png) | [Термостат](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/thermostat/README.md): кольцо желаемой температуры, внутри — температура в комнате, рядом + и − |
+| ![Пример «Панель»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-dashboard.png) | [Панель](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/dashboard/README.md): четыре числа на виду, у первого — график, который рисуется по столбцу |
+| ![Пример «Меню со страницами»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-menu.png) | [Меню со страницами](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/menu/README.md): шесть кнопок с картинками; одна открывает вторую страницу, её < возвращает назад |
 
 ## Документация
 
@@ -110,24 +62,71 @@ ESP-IDF, нужны свой компилятор C, файлы разработ
 шрифт: шрифты, которые идут с DGX, готовы, и hello набран двумя из них. См.
 [Сглаженные буквы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/cookbook.md#сглаженные-буквы).
 
-## Страницы, с которых начинают
+## Быстрый старт
 
-Конструктор страниц предлагает начать свою страницу с одной из этих; каждая — целый проект boards и dgx-ui, который
-собирается как есть: страница, её внешний вид, шрифты и программная часть. Картинки нарисованы dgx-ui так, как их
-рисует программа на компьютере.
+В `main/idf_component.yml` проекта:
 
-| Страница | Пример |
-| --- | --- |
-| ![Пример «Часы»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-clock.png) | [Часы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/clock/README.md): время крупными цифрами, дата и полоса, которая заполняется секундами |
-| ![Пример «Часы из сети»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-clock_net.png) | [Часы из сети](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/clock_net/README.md): те же часы, время из сети, которую телефон один раз передаёт плате через [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
-| ![Пример «Элементы управления»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-controls_page.png) | [Элементы управления](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/controls_page/README.md): переключатель, ползунок, шаги + и − и выбор одного из трёх; каждый сообщает программе, что сделал палец |
-| ![Пример «Настройки»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-settings.png) | [Настройки](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/settings/README.md): строки, которые прокручиваются пальцем; значения хранятся во флеше и переживают перезапуск |
-| ![Пример «Термостат»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-thermostat.png) | [Термостат](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/thermostat/README.md): кольцо желаемой температуры, внутри — температура в комнате, рядом + и − |
-| ![Пример «Панель»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-dashboard.png) | [Панель](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/dashboard/README.md): четыре числа на виду, у первого — график, который рисуется по столбцу |
-| ![Пример «Меню со страницами»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-menu.png) | [Меню со страницами](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/menu/README.md): шесть кнопок с картинками; одна открывает вторую страницу, её < возвращает назад |
+```yaml
+dependencies:
+  jef-sure/dgx-ui: "^0.1.16"
+```
 
-Ещё один, [Weather](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/weather/README.md) — температура, влажность и CO2 с датчика платы, — добавится, когда
-boards научится читать датчики.
+или `idf.py add-dependency "jef-sure/dgx-ui^0.1.16"`, который сам пишет эту строку.
+
+Нужны ESP-IDF 5.2 или новее и DGX 0.12.13 или новее из ветки 0.12; DGX подтянется сама, из реестра. Начните со страницы
+[Начало работы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/getting-started.md): там круглая шкала CO2, значения которой присылает датчик SCD41 из своей
+задачи, — на плате или в окне на компьютере.
+
+Программа на dgx-ui вкратце: значение, которое присылает задача, надпись, которая его забирает, и цикл задачи, которой
+принадлежит дисплей. `dgx_ui_run()` из `dgx_ui_run.h` — этот цикл в готовом виде: страницы, с которых начинают, запускаются
+им одним вызовом.
+
+```c
+enum { MSG_CO2 = 1 };
+typedef struct { int16_t ppm; } co2_t;
+DGX_UI_MESSAGE(co2, MSG_CO2, co2_t) /* gives msg_post_co2() and msg_decode_co2() */
+
+/* the label catches its own value from the messages */
+static bool co2_take(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
+{
+    co2_t c;
+    if (msg_decode_co2(msg, &c) == ESP_OK) dgx_ui_text_printf(ui, i, "CO2 %d ppm", c.ppm);
+    return false;
+}
+
+static dgx_ui_textbox_t      co2_box; /* the text: its buffer and its style are given at the start */
+static const dgx_ui_widget_t root_w = {.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN, .pad = 4};
+static const dgx_ui_widget_t co2_w  = {.kind = DGX_UI_LABEL, .text = &co2_box, .take = co2_take};
+
+/* any task: the value posted as a message; the task does not wait for it */
+void sensor_task(void *queue)
+{
+    for (;;) {
+        const co2_t c = {.ppm = read_co2()};
+        msg_post_co2(queue, &c);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+}
+
+/* the task that owns the display: asleep while nothing changes */
+void ui_loop(dgx_ui_t *ui, dgx_ui_paint_t *paint, QueueHandle_t queue)
+{
+    for (TickType_t wait = 0;;) {
+        dgx_ui_msg_t msg;
+        while (xQueueReceive(queue, &msg, wait) == pdTRUE) {
+            wait = 0;
+            dgx_ui_take(ui, &msg); /* every widget is offered the message */
+            dgx_ui_msg_done(&msg);
+        }
+        const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
+        dgx_ui_time(ui, now);
+        dgx_ui_paint(ui, paint, now); /* draws only what changed */
+        /* till a message comes, or till the moment a widget asks for: a tick at least */
+        const uint32_t ms = dgx_ui_wake(paint, ui, now);
+        wait              = ms == DGX_UI_WAKE_NONE ? portMAX_DELAY : pdMS_TO_TICKS(ms) > 0 ? pdMS_TO_TICKS(ms) : 1;
+    }
+}
+```
 
 ## Что в ней есть
 
@@ -238,6 +237,12 @@ boards научится читать датчики.
 | прокручиваемый контейнер, если у виджета указан его облик | ещё около 5,8 КБ |
 | картинки RGB565 и рамка из девяти картинок на дисплее в 18 или 24 бита, если программа пользуется их полосами | ещё около 1,4 КБ |
 | штриховка дисплея в один бит, если в программе есть драйвер такого дисплея из DGX | ещё около 0,3 КБ |
+
+## Состояние
+
+Версия 0.1.16. В [реестре компонентов ESP](https://components.espressif.com/components/jef-sure/dgx-ui) она есть как
+`jef-sure/dgx-ui`, в версии 0.1.16: в реестр версия попадает, когда закончен этап работы. С версии 0.1.0 API зафиксирован: то, что сломало бы программу, выйдет как 0.2, а 0.1 только исправляется и дополняется. Что в ней есть, перечислено в разделе [Что в ней есть](#что-в-ней-есть), что она оставляет другим
+библиотекам — в разделе [Что она оставляет другим](#что-она-оставляет-другим).
 
 ## Лицензия
 

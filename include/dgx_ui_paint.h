@@ -79,7 +79,7 @@ typedef struct dgx_ui_canvases_t dgx_ui_canvases_t;
 /** @brief The painter's part of scrolling boxes (dgx_ui_look_scroll), set by their look's first draw. */
 typedef struct dgx_ui_scroller_t dgx_ui_scroller_t;
 
-/** @brief How a tree is drawn on a screen. Filled by the program; the members after `cover` are the painter's. */
+/** @brief How a tree is drawn on a screen. Filled by the program; the members after `cover` are private, the painter's. */
 struct dgx_ui_paint_t {
     /* the program's: named in its initialiser, in this order */
     dgx_screen_t                    *scr;             ///< where
@@ -129,7 +129,7 @@ struct dgx_ui_paint_t {
     const dgx_ui_t                  *popup_over;      ///< while a tree is drawn: the popup over it, whose rectangle and
                                                       ///< those of the popups over it are covers after the keyboard's
                                                       ///< band; NULL none
-    /* the painter's: neither read nor written by a program or a look */
+    /* private: the painter's own; neither a program nor a look reads or writes them, and they may change in any version */
     dgx_screen_t                    *rgb565;          ///< the look of RGB565: a virtual screen pointed at each picture,
                                                       ///< made at its first need
     dgx_screen_t                    *indexed;         ///< the frame of nine pictures: an 8-bit virtual screen over

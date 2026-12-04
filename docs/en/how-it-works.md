@@ -6,6 +6,30 @@ This page explains how dgx-ui works: what parts it is made of, and what rules ea
 first program runs and you want to know why it is written the way it is. The [Cookbook](cookbook.md) shows the same
 things as code, and the [API reference](api.md) lists every call.
 
+## The words of these pages
+
+These pages say some things in words of their own. The usual names:
+
+| Here | Usually | What it is |
+| ---- | ------- | ---------- |
+| a widget | a widget, a control | a box, a label, a button and so on: a constant `dgx_ui_widget_t` the program writes, and its node in the tree |
+| the tree | the widget tree | the widgets of one screen, in an array the program gives |
+| the place of a value | a value pointer | `value` of a widget: the program's `int32_t` a slider or a switch shows and sets |
+| told | an event, a callback | `on_event()` of the widget called with a `DGX_UI_EVENT_*` |
+| take, a message | a message handler | `take()` of a widget offered each message of the queue; `true` claims it |
+| sent and forgotten | posted, fire-and-forget | a message put on the queue of the task that owns the display; the sender waits for nothing |
+| a look | a renderer and its style | a draw function and its parameters: how a kind of widget is drawn |
+| the painter | the renderer | `dgx_ui_paint()`, which draws only what changed |
+| a pass | a frame | one `dgx_ui_paint()` |
+| laid, the layout | the layout | the boxes worked out of rows, columns and sizes |
+| a point | a logical pixel | `unit` pixels of the screen |
+| the paper, the ink | the background, the foreground | the colours under a widget and of its text or mark |
+| a widget of the program's own | a custom widget | kind `DGX_UI_OWN`, drawn by a look of the program's |
+| a description | a layout file | a page in JSON, loaded while the program runs or made C when it is built |
+| an appearance | a theme | colours, text styles and looks in JSON, for all the pages |
+| a names file | a symbol table | the names a description may use and the C each leads to |
+| the loop | the main loop | the task that owns the display: it takes messages, counts time, paints and waits |
+
 ## The parts
 
 | Header | What it is | Calls DGX |
@@ -73,8 +97,9 @@ tree: a `static const` object, or memory the program owns. A compound literal ma
 function, and the tree would point into its dead stack.
 
 A widget is known by its number: `dgx_ui_add()` returns it, and every call takes `(ui, i)`. The slot of a widget
-removed is given to the next one added, so a number kept by the program may come to name another widget. A widget
-that comes and goes is better found by its tag, `dgx_ui_find()`.
+removed is given to the next one added, so a number kept by the program may come to name another widget. In a tree
+where widgets are removed, a number is good for the turn of the loop it was taken in: the program takes it anew at
+the start of each turn, by its tag, `dgx_ui_find()`, and keeps none from an earlier turn.
 
 The first nodes are in an array the program gives to `dgx_ui_init()`. When it is full, the library allocates a block of
 64 nodes, 1792 bytes<!-- sizeof dgx_ui_node_t * DGX_UI_BLOCK -->, and another when that is full. Nodes do not move.

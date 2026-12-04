@@ -83,7 +83,7 @@ typedef struct dgx_ui_text_style_t {
     uint16_t                     scroll_ms; ///< an important text: a line up every so many ms; 0 by hand
 } dgx_ui_text_style_t;
 
-/** Flags of a text box, the library's. */
+/** Flags of a text box: private, the library's; dgx_ui_text_state() tells what a program may know of them. */
 enum {
     DGX_UI_TEXTBOX_START   = 1u << 0, ///< the times of scrolling and appearing start at the next pass of the painter
     DGX_UI_TEXTBOX_CAME    = 1u << 1, ///< all its letters came: no time counted for them any more
@@ -104,13 +104,14 @@ enum {
  * top and the letters come.
  */
 struct dgx_ui_textbox_t {
-    char                      *buf;       ///< the program's: the string, cut to the size
+    char                      *buf;       ///< public, the program's: the string, cut to the size
     uint16_t                   size;      ///< bytes of buf, the 0 at the end included; 0: a constant's, never written
     uint8_t                    lines;     ///< the lines it shows: its height is so many lines of the first variant
-    uint8_t                    variant;   ///< the variant the text was fitted in, by the painter
+    uint8_t                    variant;   ///< public, read-only: the variant the text was fitted in, by the painter
     const dgx_ui_text_style_t *style;
     uint16_t                   top;       ///< the first line shown: an important text scrolls, else dgx_ui_text_scroll(); a list's first row shown, kept with its pick in view
     uint16_t                   letter_ms; ///< appearing: a letter every so many ms; 0 all at once
+    /* the rest private: the library's own, and they may change in any version */
     uint32_t                   since_ms;  ///< when the text was first drawn: its scroll and its letters count from it
     uint16_t                   letters_drawn; ///< the look of lines: the letters come when it last drew; handwriting: the ms of its time written
     uint16_t                   total_lines, total_letters; ///< the look of lines: of the text laid, while COUNTED

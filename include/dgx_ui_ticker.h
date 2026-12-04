@@ -18,7 +18,10 @@
 extern "C" {
 #endif
 
-/** @brief A ticker: the program's, made by dgx_ui_ticker_start(). */
+/**
+ * @brief A ticker: the program's, made by dgx_ui_ticker_start(). Its members are private, the library's own, but
+ * on_its_way, public and read-only, which a program reads after dgx_ui_ticker_stop().
+ */
 typedef struct dgx_ui_ticker_t {
     void            *timer;      ///< the timer of the target: an esp_timer, or a timer of FreeRTOS on linux
     QueueHandle_t    queue;

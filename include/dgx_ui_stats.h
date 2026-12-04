@@ -169,9 +169,9 @@ typedef struct dgx_ui_frame_stats_t {
     uint32_t transitions;      ///< the transitions measured from their first frame to their end
     uint32_t shown_periods;    ///< the periods between the starts of their frames: a frame fewer each
     uint64_t shown_us;         ///< from the start of the first frame of each to the start of its last: the rate shown
-    int64_t  run_start_us;     ///< the library's: when the first frame of the transition running began
-    uint32_t run_frames;       ///< the library's: its frames so far
-    bool     run_seen;         ///< the library's: the first frame of the transition running was measured here
+    int64_t  run_start_us;     ///< private, the library's: when the first frame of the transition running began
+    uint32_t run_frames;       ///< private, the library's: its frames so far
+    bool     run_seen;         ///< private, the library's: the first frame of the transition running was measured here
 } dgx_ui_frame_stats_t;
 
 /**

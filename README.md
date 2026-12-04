@@ -12,73 +12,25 @@ draws straight on the display.
 
 The pictures of these pages are drawn by dgx-ui itself, on a virtual screen of DGX on a computer.
 
-```c
-enum { MSG_CO2 = 1 };
-typedef struct { int16_t ppm; } co2_t;
-DGX_UI_MESSAGE(co2, MSG_CO2, co2_t) /* gives msg_post_co2() and msg_decode_co2() */
+The shortest way in is [the beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/en/beginners-guide.md): a clock on a board from an empty folder,
+its page made in a builder in the browser, with an agent or by hand, and the display and the touch set up by
+[boards](https://github.com/jef-sure/esp32-component-boards) in one line.
 
-/* the label catches its own value from the messages */
-static bool co2_take(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
-{
-    co2_t c;
-    if (msg_decode_co2(msg, &c) == ESP_OK) dgx_ui_text_printf(ui, i, "CO2 %d ppm", c.ppm);
-    return false;
-}
+## Pages to start from
 
-static dgx_ui_textbox_t      co2_box; /* the text: its buffer and its style are given at the start */
-static const dgx_ui_widget_t root_w = {.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN, .pad = 4};
-static const dgx_ui_widget_t co2_w  = {.kind = DGX_UI_LABEL, .text = &co2_box, .take = co2_take};
+The builder of pages offers these pages to start a page of your own from, each a whole project of boards and dgx-ui
+that builds as it is: the page, its appearance, its fonts and its program's part. Its pictures are drawn by dgx-ui, as
+the program draws them on the computer.
 
-/* any task: a value sent and forgotten */
-void sensor_task(void *queue)
-{
-    for (;;) {
-        const co2_t c = {.ppm = read_co2()};
-        msg_post_co2(queue, &c);
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-}
-
-/* the task that owns the display: asleep while nothing changes */
-void ui_loop(dgx_ui_t *ui, dgx_ui_paint_t *paint, QueueHandle_t queue)
-{
-    for (TickType_t wait = 0;;) {
-        dgx_ui_msg_t msg;
-        while (xQueueReceive(queue, &msg, wait) == pdTRUE) {
-            wait = 0;
-            dgx_ui_take(ui, &msg); /* every widget is offered the message */
-            dgx_ui_msg_done(&msg);
-        }
-        const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
-        dgx_ui_time(ui, now);
-        dgx_ui_paint(ui, paint, now); /* draws only what changed */
-        /* till a message comes, or till the moment a widget asks for: a tick at least */
-        const uint32_t ms = dgx_ui_wake(paint, ui, now);
-        wait              = ms == DGX_UI_WAKE_NONE ? portMAX_DELAY : pdMS_TO_TICKS(ms) > 0 ? pdMS_TO_TICKS(ms) : 1;
-    }
-}
-```
-
-## Status
-
-Version 0.1.16. The [ESP Component Registry](https://components.espressif.com/components/jef-sure/dgx-ui) has it as
-`jef-sure/dgx-ui`, at 0.1.16: the registry gets a version when a stretch of work is finished. Its API is fixed since 0.1.0: one that would break a program is 0.2, and 0.1 only mends and adds. What it has is listed under [What is in it](#what-is-in-it), what it leaves to other libraries under
-[What it leaves to others](#what-it-leaves-to-others).
-
-## Quick start
-
-In `main/idf_component.yml` of the project:
-
-```yaml
-dependencies:
-  jef-sure/dgx-ui: "^0.1.16"
-```
-
-or `idf.py add-dependency "jef-sure/dgx-ui^0.1.16"`, which writes that line.
-
-It needs ESP-IDF 5.2 or later and DGX 0.12.13 or a later 0.12; DGX comes by itself, from the registry. Start with
-[Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/en/getting-started.md): a round CO2 scale fed by an SCD41 sensor from a task of its own,
-on a board or in a window on the computer.
+| The page | The example |
+| --- | --- |
+| ![The example Clock](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-clock.png) | [Clock](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/clock/README.md): the time in large digits, the date, a bar that fills with the seconds |
+| ![The example Clock from the network](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-clock_net.png) | [Clock from the network](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/clock_net/README.md): the same clock set from the network, which a phone gives the board once by [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
+| ![The example Controls](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-controls_page.png) | [Controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/controls_page/README.md): a switch, a slider, a stepper and one of three; each tells the program what the finger did |
+| ![The example Settings](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-settings.png) | [Settings](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/settings/README.md): rows that scroll under a finger, their values kept in flash over a restart |
+| ![The example Thermostat](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-thermostat.png) | [Thermostat](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/thermostat/README.md): a ring of the temperature wanted, the room's inside it, + and - beside it |
+| ![The example Dashboard](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-dashboard.png) | [Dashboard](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/dashboard/README.md): four numbers at a glance, the first with a graph drawn a column at a time |
+| ![The example Menu with pages](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-menu.png) | [Menu with pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/menu/README.md): six buttons of pictures; one opens a second page, and its < returns |
 
 ## Documentation
 
@@ -110,24 +62,70 @@ the families, with "no face allowed by the rules". A program of your own needs n
 to be made: the fonts DGX ships are ready, and hello is written in two of them. See
 [Letters with soft edges](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/en/cookbook.md#letters-with-soft-edges).
 
-## Pages to start from
+## Quick start
 
-The builder of pages offers these pages to start a page of your own from, each a whole project of boards and dgx-ui
-that builds as it is: the page, its appearance, its fonts and its program's part. Its pictures are drawn by dgx-ui, as
-the program draws them on the computer.
+In `main/idf_component.yml` of the project:
 
-| The page | The example |
-| --- | --- |
-| ![The example Clock](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-clock.png) | [Clock](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/clock/README.md): the time in large digits, the date, a bar that fills with the seconds |
-| ![The example Clock from the network](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-clock_net.png) | [Clock from the network](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/clock_net/README.md): the same clock set from the network, which a phone gives the board once by [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
-| ![The example Controls](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-controls_page.png) | [Controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/controls_page/README.md): a switch, a slider, a stepper and one of three; each tells the program what the finger did |
-| ![The example Settings](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-settings.png) | [Settings](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/settings/README.md): rows that scroll under a finger, their values kept in flash over a restart |
-| ![The example Thermostat](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-thermostat.png) | [Thermostat](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/thermostat/README.md): a ring of the temperature wanted, the room's inside it, + and - beside it |
-| ![The example Dashboard](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-dashboard.png) | [Dashboard](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/dashboard/README.md): four numbers at a glance, the first with a graph drawn a column at a time |
-| ![The example Menu with pages](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-menu.png) | [Menu with pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/menu/README.md): six buttons of pictures; one opens a second page, and its < returns |
+```yaml
+dependencies:
+  jef-sure/dgx-ui: "^0.1.16"
+```
 
-One more, [Weather](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/weather/README.md), the temperature, the humidity and the CO2 of a sensor of the
-board, joins them when boards reads sensors.
+or `idf.py add-dependency "jef-sure/dgx-ui^0.1.16"`, which writes that line.
+
+It needs ESP-IDF 5.2 or later and DGX 0.12.13 or a later 0.12; DGX comes by itself, from the registry. Start with
+[Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/en/getting-started.md): a round CO2 scale fed by an SCD41 sensor from a task of its own,
+on a board or in a window on the computer.
+
+A program of dgx-ui in short: a value a task sends, which a label takes, and the loop of the task that owns the display.
+`dgx_ui_run()` of `dgx_ui_run.h` is that loop ready: the pages to start from run by it in one call.
+
+```c
+enum { MSG_CO2 = 1 };
+typedef struct { int16_t ppm; } co2_t;
+DGX_UI_MESSAGE(co2, MSG_CO2, co2_t) /* gives msg_post_co2() and msg_decode_co2() */
+
+/* the label catches its own value from the messages */
+static bool co2_take(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
+{
+    co2_t c;
+    if (msg_decode_co2(msg, &c) == ESP_OK) dgx_ui_text_printf(ui, i, "CO2 %d ppm", c.ppm);
+    return false;
+}
+
+static dgx_ui_textbox_t      co2_box; /* the text: its buffer and its style are given at the start */
+static const dgx_ui_widget_t root_w = {.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN, .pad = 4};
+static const dgx_ui_widget_t co2_w  = {.kind = DGX_UI_LABEL, .text = &co2_box, .take = co2_take};
+
+/* any task: the value posted as a message; the task does not wait for it */
+void sensor_task(void *queue)
+{
+    for (;;) {
+        const co2_t c = {.ppm = read_co2()};
+        msg_post_co2(queue, &c);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+}
+
+/* the task that owns the display: asleep while nothing changes */
+void ui_loop(dgx_ui_t *ui, dgx_ui_paint_t *paint, QueueHandle_t queue)
+{
+    for (TickType_t wait = 0;;) {
+        dgx_ui_msg_t msg;
+        while (xQueueReceive(queue, &msg, wait) == pdTRUE) {
+            wait = 0;
+            dgx_ui_take(ui, &msg); /* every widget is offered the message */
+            dgx_ui_msg_done(&msg);
+        }
+        const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
+        dgx_ui_time(ui, now);
+        dgx_ui_paint(ui, paint, now); /* draws only what changed */
+        /* till a message comes, or till the moment a widget asks for: a tick at least */
+        const uint32_t ms = dgx_ui_wake(paint, ui, now);
+        wait              = ms == DGX_UI_WAKE_NONE ? portMAX_DELAY : pdMS_TO_TICKS(ms) > 0 ? pdMS_TO_TICKS(ms) : 1;
+    }
+}
+```
 
 ## What is in it
 
@@ -236,6 +234,12 @@ Measured on an ESP32 with ESP-IDF 5.5.4, the smallest program, hello: a label an
 | a scrolling box, when a widget names the look | about 5.8 KB more |
 | pictures of RGB565 and the frame of nine pictures on a display of 18 or 24 bits, when the program names their strips | about 1.4 KB more |
 | the hatch of a display of one bit, with a driver of DGX for one | about 0.3 KB more |
+
+## Status
+
+Version 0.1.16. The [ESP Component Registry](https://components.espressif.com/components/jef-sure/dgx-ui) has it as
+`jef-sure/dgx-ui`, at 0.1.16: the registry gets a version when a stretch of work is finished. Its API is fixed since 0.1.0: one that would break a program is 0.2, and 0.1 only mends and adds. What it has is listed under [What is in it](#what-is-in-it), what it leaves to other libraries under
+[What it leaves to others](#what-it-leaves-to-others).
 
 ## License
 

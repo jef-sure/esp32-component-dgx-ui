@@ -358,8 +358,8 @@ struct dgx_ui_node_t {
     int16_t                child, next;   ///< the first child and the next sibling, -1 none
     int16_t                x, y, w, h;    ///< laid: pixels of the screen
     dgx_ui_bits_t          state;   ///< its bits as they are; its value lives where the widget says
-    uint8_t                marks;         ///< the library's: DGX_UI_MARK_*
-    dgx_ui_state_t         state_drawn;   ///< the bits and the value as they were last drawn: the painter's; a RADIO's value
+    uint8_t                marks;         ///< public, read-only: DGX_UI_MARK_*, set by the library
+    dgx_ui_state_t         state_drawn;   ///< public, read-only: the bits and the value as the painter last drew them; a RADIO's value
                                           ///< whether it was chosen, 1 or 0
 };
 
@@ -452,10 +452,11 @@ typedef struct dgx_ui_pointer_t {
 /**
  * @brief A tree of widgets, and what the pointer and the keys are doing to it.
  *
- * Fill it by dgx_ui_init(); the members are read by the painter and the adapters, and changed by the calls only.
+ * Fill it by dgx_ui_init(). Its members are public and read-only, or private, as their two groups say: a program changes
+ * the tree by the calls only.
  */
 struct dgx_ui_t {
-    /* the program's to read, a look's too: set by dgx_ui_init() and changed by the calls only */
+    /* public, read-only: a program and a look read them; dgx_ui_init() and the calls set them */
     dgx_ui_node_t    *first;       ///< the program's array of nodes
     dgx_ui_t         *popup;       ///< the popup open over the tree, a tree of its own, maybe with its own; NULL none
     dgx_ui_rect_t     root_rect;   ///< the root's rectangle: the program's (dgx_ui_set_root()), else the screen's
@@ -468,7 +469,7 @@ struct dgx_ui_t {
     uint8_t           screen_turn; ///< the screen's orientation as the painter tells it
     uint8_t           level;       ///< how many popups lie under it: 0 for a tree that is no popup
     uint8_t           popup_flags; ///< DGX_UI_POPUP_*
-    /* the library's: neither read nor written by a program */
+    /* private: the library's own; a program neither reads nor writes them, and they may change in any version */
     dgx_ui_node_t   **blocks;      ///< the blocks of DGX_UI_BLOCK nodes past the array, allocated by dgx_ui_add()
     const uint8_t    *button_keys; ///< 8 entries: the key of each button, 0xff none; NULL the default
     dgx_ui_msg_t     *offered;     ///< the message dgx_ui_take() offers now, for dgx_ui_msg_keep(); NULL between
@@ -770,7 +771,8 @@ void dgx_ui_button_keys(dgx_ui_t *ui, const uint8_t *keys);
 bool dgx_ui_time(dgx_ui_t *ui, uint32_t now_ms);
 
 /**
- * @brief A tick of a widget: the program's memory, alive while the widget is in its tree; the library's to fill.
+ * @brief A tick of a widget: the program's memory, alive while the widget is in its tree; the library's to fill. Its
+ * members are private: the library's own, and they may change in any version.
  */
 struct dgx_ui_tick_t {
     dgx_ui_tick_t         *next;      ///< the tree's next tick
@@ -814,11 +816,11 @@ bool dgx_ui_tick(dgx_ui_t *ui, int i, dgx_ui_tick_t *tick, uint32_t period_ms);
  * carries a test of a pointer in each of those calls.
  */
 typedef struct dgx_ui_idle_t {
-    uint32_t after_ms;  ///< the program's: idle after so long with nothing of the user; 0, never
-    int      what;      ///< the program's: the number of the message told to home, its byte 1 when the idle comes, 0 when woken
-    bool     wake_acts; ///< the program's, read at the wake: the waking input acts as any; false, it is spent
-    bool     idle;      ///< the program's to read: idle now, from the message's 1 till the input that wakes it
-    /* the library's alone */
+    uint32_t after_ms;  ///< public, the program's: idle after so long with nothing of the user; 0, never
+    int      what;      ///< public, the program's: the number of the message told to home, its byte 1 when the idle comes, 0 when woken
+    bool     wake_acts; ///< public, the program's, read at the wake: the waking input acts as any; false, it is spent
+    bool     idle;      ///< public, read-only: idle now, from the message's 1 till the input that wakes it
+    /* private: the library's own; a program neither reads nor writes them, and they may change in any version */
     bool      woken, told, spending, unstamped, finger_down, buttons_held;
     uint8_t   spent_buttons;
     dgx_ui_t *home;
