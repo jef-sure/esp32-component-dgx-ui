@@ -1164,7 +1164,13 @@ const { chrome, devtools } = require('./chrome');
         protocol?.close();
         browser.kill('SIGKILL');
         await new Promise((done) => (browser.exitCode !== null ? done() : browser.once('exit', done)));
-        fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); /* Chrome's helpers may still write it */
+        /* Chrome's helpers may still write the profile after it is gone: removed when they let it be, else left to the
+           system's temporary folder, which is no failure of the page */
+        try {
+            fs.rmSync(profile, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+        } catch {
+            console.log(`test_page.js: Chrome's profile ${profile} left, still written`);
+        }
     }
     if (failures) {
         console.error(`test_page.js: ${failures} of ${checks} checks failed`);

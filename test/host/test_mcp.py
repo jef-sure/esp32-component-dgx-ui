@@ -109,7 +109,7 @@ class FakePage:
         while not self.stopped:
             try:
                 status, body = self.call("GET", f"/agent/updates?messages={self.messages}&requests={self.requests}")
-            except OSError:  # the server stopped
+            except (OSError, http.client.HTTPException):  # the server stopped, maybe in the middle of an answer
                 return
             if self.stopped:  # closed while it waited: a page closed takes nothing, as a tab closed does
                 return
