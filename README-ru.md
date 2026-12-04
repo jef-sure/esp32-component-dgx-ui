@@ -1,14 +1,14 @@
 # dgx-ui
 
-*[In English: README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/README.md)*
+*[In English: README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/README.md)*
 
 dgx-ui — это лёгкий слой виджетов на [DGX](https://github.com/jef-sure/esp32-component-dgx), графической библиотеке
 для ESP32. Виджеты стоят в строках и столбцах, значения приходят к ним сообщениями от других задач, а на дисплей
 пишется только то, что изменилось. Память под пиксели не нужна: виджет занимает 28 байт<!-- sizeof dgx_ui_node_t --> памяти и 60 байт<!-- sizeof dgx_ui_widget_t --> флеша и
 рисуется прямо на дисплей.
 
-![Значение в рамке, под ним часы и подпись](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/first.png)
-![Экран настроек: ползунок, два переключателя, значок, две кнопки](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/settings.png)
+![Значение в рамке, под ним часы и подпись](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/first.png)
+![Экран настроек: ползунок, два переключателя, значок, две кнопки](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/settings.png)
 
 Картинки на этих страницах нарисовала сама dgx-ui на виртуальном экране DGX на компьютере.
 
@@ -61,7 +61,7 @@ void ui_loop(dgx_ui_t *ui, dgx_ui_paint_t *paint, QueueHandle_t queue)
 
 ## Состояние
 
-Версия 0.1.15. В [реестре компонентов ESP](https://components.espressif.com/components/jef-sure/dgx-ui) она есть как
+Версия 0.1.16. В [реестре компонентов ESP](https://components.espressif.com/components/jef-sure/dgx-ui) она есть как
 `jef-sure/dgx-ui`, в версии 0.1.15: в реестр версия попадает, когда закончен этап работы. С версии 0.1.0 API зафиксирован: то, что сломало бы программу, выйдет как 0.2, а 0.1 только исправляется и дополняется. Что в ней есть, перечислено в разделе [Что в ней есть](#что-в-ней-есть), что она оставляет другим
 библиотекам — в разделе [Что она оставляет другим](#что-она-оставляет-другим).
 
@@ -77,28 +77,28 @@ dependencies:
 или `idf.py add-dependency "jef-sure/dgx-ui^0.1.15"`, который сам пишет эту строку.
 
 Нужны ESP-IDF 5.2 или новее и DGX 0.12.13 или новее из ветки 0.12; DGX подтянется сама, из реестра. Начните со страницы
-[Начало работы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/docs/ru/getting-started.md): там круглая шкала CO2, значения которой присылает датчик SCD41 из своей
+[Начало работы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/getting-started.md): там круглая шкала CO2, значения которой присылает датчик SCD41 из своей
 задачи, — на плате или в окне на компьютере.
 
 ## Документация
 
 | Страница | Что в ней |
 | -------- | --------- |
-| [Руководство для начинающих](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/docs/ru/beginners-guide.md) | часы на плате с пустой папки: страница сначала с агентом, потом вручную; программа, Wi-Fi и страница настроек |
-| [Начало работы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/docs/ru/getting-started.md) | подключение компонента, первая программа по частям, сборка для платы и для компьютера |
-| [Как это устроено](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/docs/ru/how-it-works.md) | дерево, раскладка, состояние и события, сообщения, время, отрисовка и облики, память |
-| [Рецепты](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/docs/ru/cookbook.md) | значение из задачи, часы, кнопки, ползунок, список, выпадающий список, значок, картинки, в том числе из PNG, и рамка из девяти картинок, текст в несколько строк, страница, которая прокручивается, рукописный текст, свои цвета, всплывающие окна и страницы, клавиши и касание, поле ввода и клавиатура, страницы и внешний вид из описаний, свой облик и свой элемент управления, дисплей на 18 или 24 бита, монохромный экран, дерево как слой в чужих полосах; у большинства — картинка, нарисованная кодом самого рецепта |
-| [Справочник API](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/docs/ru/api.md) | все типы, функции и константы, по заголовочным файлам |
-| [Построитель страниц](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/editor/README.md) (на английском) | страницы проекта, которые правятся в браузере и рисуются так, как их рисует плата: как открыть проект, панель, свойства, внешний вид и файл имён в формах, сохранение, агент рядом, встраивание в другую страницу |
-| [Показ](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/editor/preview/README.md) (на английском) | описание, нарисованное в браузере так, как его рисует плата: страница для пробы руками, вызовы для страницы, которая редактирует описания |
+| [Руководство для начинающих](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/beginners-guide.md) | часы на плате с пустой папки: страница сначала с агентом, потом вручную; программа, Wi-Fi и страница настроек |
+| [Начало работы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/getting-started.md) | подключение компонента, первая программа по частям, сборка для платы и для компьютера |
+| [Как это устроено](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/how-it-works.md) | дерево, раскладка, состояние и события, сообщения, время, отрисовка и облики, память |
+| [Рецепты](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/cookbook.md) | значение из задачи, часы, кнопки, ползунок, список, выпадающий список, значок, картинки, в том числе из PNG, и рамка из девяти картинок, текст в несколько строк, страница, которая прокручивается, рукописный текст, свои цвета, всплывающие окна и страницы, клавиши и касание, поле ввода и клавиатура, страницы и внешний вид из описаний, свой облик и свой элемент управления, дисплей на 18 или 24 бита, монохромный экран, дерево как слой в чужих полосах; у большинства — картинка, нарисованная кодом самого рецепта |
+| [Справочник API](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/api.md) | все типы, функции и константы, по заголовочным файлам |
+| [Построитель страниц](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/editor/README.md) (на английском) | страницы проекта, которые правятся в браузере и рисуются так, как их рисует плата: как открыть проект, панель, свойства, внешний вид и файл имён в формах, сохранение, агент рядом, встраивание в другую страницу |
+| [Показ](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/editor/preview/README.md) (на английском) | описание, нарисованное в браузере так, как его рисует плата: страница для пробы руками, вызовы для страницы, которая редактирует описания |
 
-Примеры, каждый для платы CYD и для окна на компьютере: [hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/hello/main/main.c), с которого начинают
+Примеры, каждый для платы CYD и для окна на компьютере: [hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/hello/main/main.c), с которого начинают
 свой проект, — надпись и число, которое раз в секунду присылает другая задача, набранные шрифтами, которые идут с
-DGX; [thin_paint](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/thin_paint/main/thin_paint.c) — значение, присланное задачей, и часы;
-[controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/controls/main/controls.c) — кнопка с всплывающим окном, переключатель, выпадающий список,
+DGX; [thin_paint](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/thin_paint/main/thin_paint.c) — значение, присланное задачей, и часы;
+[controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/controls/main/controls.c) — кнопка с всплывающим окном, переключатель, выпадающий список,
 ползунок и два поля ввода, код и PIN звёздочками, которые правят в полосе над клавиатурой DGX-DI; управляют ими
 пальцем и клавишами, на плате из [boards](https://github.com/jef-sure/esp32-component-boards). Список изменений — в
-[CHANGES.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/CHANGES.md).
+[CHANGES.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/CHANGES.md).
 
 Буквы в thin_paint и controls сглажены: их шрифты DGX делает во время сборки, 4 бита на пиксель, из гарнитуры,
 установленной на машине сборки, — первой из DejaVu Sans, Liberation Sans, Noto Sans, FreeSans и Arial, какая на ней
@@ -108,7 +108,7 @@ ESP-IDF, нужны свой компилятор C, файлы разработ
 ещё SDL2, `libsdl2-dev`. Без FreeType сборка останавливается и говорит об этом; если нет ни одного из семейств —
 со словами «no face allowed by the rules». Своей программе ничего из этого не нужно, пока она не попросит сделать
 шрифт: шрифты, которые идут с DGX, готовы, и hello набран двумя из них. См.
-[Сглаженные буквы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/docs/ru/cookbook.md#сглаженные-буквы).
+[Сглаженные буквы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/ru/cookbook.md#сглаженные-буквы).
 
 ## Страницы, с которых начинают
 
@@ -118,15 +118,15 @@ ESP-IDF, нужны свой компилятор C, файлы разработ
 
 | Страница | Пример |
 | --- | --- |
-| ![Пример «Часы»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-clock.png) | [Часы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/clock/README.md): время крупными цифрами, дата и полоса, которая заполняется секундами |
-| ![Пример «Часы из сети»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-clock_net.png) | [Часы из сети](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/clock_net/README.md): те же часы, время из сети, которую телефон один раз передаёт плате через [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
-| ![Пример «Элементы управления»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-controls_page.png) | [Элементы управления](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/controls_page/README.md): переключатель, ползунок, шаги + и − и выбор одного из трёх; каждый сообщает программе, что сделал палец |
-| ![Пример «Настройки»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-settings.png) | [Настройки](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/settings/README.md): строки, которые прокручиваются пальцем; значения хранятся во флеше и переживают перезапуск |
-| ![Пример «Термостат»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-thermostat.png) | [Термостат](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/thermostat/README.md): кольцо желаемой температуры, внутри — температура в комнате, рядом + и − |
-| ![Пример «Панель»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-dashboard.png) | [Панель](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/dashboard/README.md): четыре числа на виду, у первого — график, который рисуется по столбцу |
-| ![Пример «Меню со страницами»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.15/docs/images/example-menu.png) | [Меню со страницами](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/menu/README.md): шесть кнопок с картинками; одна открывает вторую страницу, её < возвращает назад |
+| ![Пример «Часы»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-clock.png) | [Часы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/clock/README.md): время крупными цифрами, дата и полоса, которая заполняется секундами |
+| ![Пример «Часы из сети»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-clock_net.png) | [Часы из сети](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/clock_net/README.md): те же часы, время из сети, которую телефон один раз передаёт плате через [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
+| ![Пример «Элементы управления»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-controls_page.png) | [Элементы управления](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/controls_page/README.md): переключатель, ползунок, шаги + и − и выбор одного из трёх; каждый сообщает программе, что сделал палец |
+| ![Пример «Настройки»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-settings.png) | [Настройки](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/settings/README.md): строки, которые прокручиваются пальцем; значения хранятся во флеше и переживают перезапуск |
+| ![Пример «Термостат»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-thermostat.png) | [Термостат](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/thermostat/README.md): кольцо желаемой температуры, внутри — температура в комнате, рядом + и − |
+| ![Пример «Панель»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-dashboard.png) | [Панель](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/dashboard/README.md): четыре числа на виду, у первого — график, который рисуется по столбцу |
+| ![Пример «Меню со страницами»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.16/docs/images/example-menu.png) | [Меню со страницами](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/menu/README.md): шесть кнопок с картинками; одна открывает вторую страницу, её < возвращает назад |
 
-Ещё один, [Weather](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/weather/README.md) — температура, влажность и CO2 с датчика платы, — добавится, когда
+Ещё один, [Weather](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/weather/README.md) — температура, влажность и CO2 с датчика платы, — добавится, когда
 boards научится читать датчики.
 
 ## Что в ней есть
@@ -139,10 +139,10 @@ boards научится читать датчики.
 - **Внешний вид из описания.** Цвета по именам, стили текста и облики всех страниц — в одном документе JSON,
   который загружается на ходу или переводится на C при сборке. Облик, чьё имя — слово вида виджета, меняет все
   виджеты этого вида.
-- **Описание, нарисованное в браузере.** [Показ](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/editor/preview/README.md) — сама dgx-ui, собранная в WebAssembly,
+- **Описание, нарисованное в браузере.** [Показ](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/editor/preview/README.md) — сама dgx-ui, собранная в WebAssembly,
   один файл, который загружает страница. Он рисует страницу, внешний вид и файл имён на экране размером с экран
   платы так, как их рисует плата, и по каждому тексту даёт вердикт загрузчика: рисующая часть построителя.
-- **Построитель страниц.** [editor/index.html](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/editor/README.md) открывается с диска, открывает каталог проекта,
+- **Построитель страниц.** [editor/index.html](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/editor/README.md) открывается с диска, открывает каталог проекта,
   рисует его страницы показом в размер экрана платы и правит их виджеты: выбор на панели, свойства, добавление,
   перенос, обёртка в контейнер, отмена; внешний вид и файл имён — в формах. Сохраняются только изменённые файлы.
   Из терминала его отдаёт `tools/dgx_ui_serve.py`: проект открыт сразу, в любом браузере, в браузере VS Code тоже;
@@ -241,4 +241,4 @@ boards научится читать датчики.
 
 ## Лицензия
 
-MIT, см. [LICENSE](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/LICENSE).
+MIT, см. [LICENSE](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/LICENSE).

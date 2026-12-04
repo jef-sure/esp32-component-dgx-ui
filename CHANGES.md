@@ -1,5 +1,26 @@
 # Changes
 
+## 0.1.16 - 2026-12-04
+
+- The builder starts a page from an example: a gallery of pages that work as they are, each tried live, and Start
+  writes its page, appearance, fonts, pictures and program's part; a main source as the project was made is given the
+  example's, one of the person's gets the lines to paste.
+- Seven examples to start from: Clock, Clock from the network, Controls, Settings, Thermostat, Dashboard, Menu with
+  pages; each run on a CYD, pictures in the README.
+- `dgx_ui_program(<source>...)`: a source of the program joined to the component by a line, as the builder writes it.
+- A look `dgx_ui_look_choice`, the draw `"choice"`: a radio button or a switch drawn as a button with its text.
+- The made `dgx_ui_program/<files>.h` declares a look of the program's own that a page names.
+- The builder: Undo of what its forms write; the program's files on the Page tab with what they lack; a palette of
+  kinds, properties grouped, a refusal said with what to do; the font form beside the panel; a PNG imported where the
+  picture is chosen.
+- The builder's agent: `examples` and `propose_example`.
+- The examples give `app_main` 8 KB of stack, `CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192`: the loop of dgx-ui runs there,
+  and a page drawn takes up to 3.4 KB of it on an ESP32. Getting started and the guide say so.
+- Fixed: a frame of `"fill": null` painted the inside of its border in colour 0; it shows what lies under it.
+- docs: the guide starts a page from an example and makes `sdkconfig.defaults` in step 1; its pictures and the
+  builder's in the dark theme.
+- The preview module made on DGX 0.12.16.
+
 ## 0.1.15 - 2026-12-03
 
 - The builder: the size of a font in pixels or in percent of the screen's width or height, the pixels in the CMakeLists

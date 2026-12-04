@@ -24,7 +24,7 @@
 | [`dgx_ui_picture_file.h`](#dgx_ui_picture_fileh) | картинки из файла DGX, который при сборке сделан из PNG, прочитанные на месте в таблицу картинок виджетов |
 | [`project_include.cmake`](#project_includecmake) | четыре вызова CMake: описания, файлы имён и внешний вид, переведённые на C при сборке программы, и тексты страниц для шрифтов |
 
-Все публичные имена начинаются с `dgx_ui_` или `DGX_UI_`. В каждом заголовке есть `extern "C"` для C++. Версия 0.1.15:
+Все публичные имена начинаются с `dgx_ui_` или `DGX_UI_`. В каждом заголовке есть `extern "C"` для C++. Версия 0.1.16:
 имена и сигнатуры зафиксированы с 0.1.0; то, что сломало бы программу, придёт только с 0.2.
 
 Деревом владеет одна задача. Все вызовы ниже делает она, кроме вызовов `dgx_ui_post.h`, которые можно делать из
@@ -845,7 +845,7 @@ FreeRTOS.
 ## dgx_ui_run.h
 
 Готовый цикл программы одного дерева: цвета её внешнего вида упакованы под экран, страница добавлена корнем, дальше
-цикл задачи, которая владеет деревом, как его пишет [examples/hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/examples/hello/main/main.c):
+цикл задачи, которая владеет деревом, как его пишет [examples/hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/hello/main/main.c):
 сообщения очереди отдаются виджетам и программе, время, отрисовка, сон до сообщения или до момента, о котором просит
 виджет. С [DGX-DI](https://github.com/jef-sure/esp32-component-dgx-di) касание читается по тику и отдаётся дереву, как
 его отдаёт `dgx_ui_di_pointer()`; кнопки тоже, если программа дала функцию, которая их читает. Всё `static inline`:
@@ -2190,7 +2190,7 @@ typedef struct dgx_ui_picture_file_t {
 шрифтам DGX тексты страниц. Пятый добавляет в компонент исходники программы. Рецепт:
 [Описание, переведённое на C при сборке](cookbook.md#описание-переведённое-на-c-при-сборке);
 страница самого инструмента:
-[tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.15/tools/README.md).
+[tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/tools/README.md).
 
 ```cmake
 dgx_ui_tree(<description> [PREFIX <prefix>] [NAMES <names file>] [APPEARANCE <appearance>] [HEADERS <header>...])
