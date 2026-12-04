@@ -191,7 +191,8 @@ enum {
  * repeat. The flags are all taken with this one.
  */
 
-/** Marks of a widget, dgx_ui_widget_t::marks: set by the library only. */
+/** Marks of a widget, dgx_ui_node_t::marks: private, set and read by the library and its own looks only; named here for
+ * dgx_ui_dump(), which prints them. */
 enum {
     DGX_UI_MARK_CHANGED   = 1u << 0, ///< its content changed (a text, a picture)
     DGX_UI_MARK_WHOLE     = 1u << 1, ///< to be drawn whole: nothing of it is on the screen as it should be
@@ -358,7 +359,8 @@ struct dgx_ui_node_t {
     int16_t                child, next;   ///< the first child and the next sibling, -1 none
     int16_t                x, y, w, h;    ///< laid: pixels of the screen
     dgx_ui_bits_t          state;   ///< its bits as they are; its value lives where the widget says
-    uint8_t                marks;         ///< public, read-only: DGX_UI_MARK_*, set by the library
+    uint8_t                marks;         ///< private: DGX_UI_MARK_*, the library's own and its looks'; they may change in a
+                                          ///< release. A look of the program's draws by paint->whole and state_drawn
     dgx_ui_state_t         state_drawn;   ///< public, read-only: the bits and the value as the painter last drew them; a RADIO's value
                                           ///< whether it was chosen, 1 or 0
 };

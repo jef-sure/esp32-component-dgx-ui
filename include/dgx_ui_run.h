@@ -15,7 +15,7 @@
  *                                 .message = on_message});
  *
  *  A program that wants more than one tree, a popup of its own or another order of things writes the loop itself,
- *  as examples/hello and examples/controls do: this one is that loop, once.
+ *  as examples/thin_paint and examples/controls do: this one is that loop, once. examples/hello runs by it.
  *
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich

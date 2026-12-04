@@ -5,10 +5,9 @@
  * The fonts are two of those DGX ships.
  */
 #include "dgx_colors.h" /* DGX_BLACK() and the other named colours */
-#include "dgx_ui_paint.h"
 #include "dgx_ui_post.h"
+#include "dgx_ui_run.h" /* dgx_ui_run(): the loop of the task that owns the display, ready */
 #include "dgx_ui_text.h"
-#include "esp_timer.h"
 #include "fonts/DejaVuSansBook32.h"
 #include "fonts/LiberationSansRegular12.h"
 #include "freertos/FreeRTOS.h"
@@ -67,19 +66,30 @@ static const dgx_ui_widget_t title_w = DGX_UI_LABEL("Hello, dgx-ui", &st_title, 
 static const dgx_ui_widget_t frame_w = {.kind = DGX_UI_FRAME, .flags = DGX_UI_COLUMN, .pad = 4, .want_h = 56};
 static const dgx_ui_widget_t count_w = {.kind = DGX_UI_LABEL, .text = &count_box, .want_h = 48, .take = count_take};
 
-/* what changes while the program runs: the tree, a node a widget, and the queue of the task that owns it */
-static dgx_ui_node_t nodes[4];
-static dgx_ui_t      ui;
-static QueueHandle_t queue;
+/* the page: the widgets added to the tree, the column its root */
+static int page_add(dgx_ui_t *ui, int parent)
+{
+    const int root = dgx_ui_add(ui, parent, &root_w);
+    dgx_ui_add(ui, root, &title_w);
+    const int frame = dgx_ui_add(ui, root, &frame_w);
+    dgx_ui_add(ui, frame, &count_w);
+    return root;
+}
 
 /* any other task: a value sent and forgotten, 0 at once and the next one every second */
-static void count_task(void *arg)
+static void count_task(void *queue)
 {
     for (uint32_t n = 0;; ++n) {
         const count_t c = {.n = n};
         msg_post_count(queue, &c);
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
+}
+
+/* the page is added and the loop is about to draw it: the task that counts is given the loop's queue */
+static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
+{
+    xTaskCreate(count_task, "count", 4096, queue, 4, NULL);
 }
 
 void app_main(void)
@@ -97,32 +107,7 @@ void app_main(void)
 #undef SCREEN_RGB
     dgx_ui_textbox_init(&count_box, count_buf, sizeof count_buf, 1, &st_count);
 
-    /* the tree: a point is a pixel here; the first widget added is the root */
-    dgx_ui_init(&ui, nodes, 4, 1);
-    const int root = dgx_ui_add(&ui, -1, &root_w);
-    dgx_ui_add(&ui, root, &title_w);
-    const int frame = dgx_ui_add(&ui, root, &frame_w);
-    dgx_ui_add(&ui, frame, &count_w);
-
-    queue = xQueueCreate(8, sizeof(dgx_ui_msg_t));
-    xTaskCreate(count_task, "count", 4096, NULL, 4, NULL);
-
-    dgx_ui_paint_t paint = {.scr = scr, .colors = colors, .color_count = 4, .background = 0};
-    TickType_t     wait  = 0;
-    for (;;) {
-        dgx_ui_msg_t msg;
-        while (xQueueReceive(queue, &msg, wait) == pdTRUE) {
-            wait = 0;
-            if (!dgx_ui_take(&ui, &msg)) {
-                /* no widget claimed it: the program's own messages are handled here */
-            }
-            dgx_ui_msg_done(&msg); /* once, whatever handled it */
-        }
-        const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
-        dgx_ui_time(&ui, now);
-        dgx_ui_paint(&ui, &paint, now); /* lays the tree out when it has to, and draws what changed */
-        /* asleep until a message comes, or until the moment a widget asks for: a tick at least */
-        const uint32_t ms = dgx_ui_wake(&paint, &ui, now);
-        wait              = ms == DGX_UI_WAKE_NONE ? portMAX_DELAY : pdMS_TO_TICKS(ms) > 0 ? pdMS_TO_TICKS(ms) : 1;
-    }
+    /* the task that owns the display, this one: the page added, then asleep on its queue until a message comes; each
+       count is offered to the widgets, and only what changed is drawn. A point is a pixel here */
+    dgx_ui_run(&(dgx_ui_run_t){.scr = scr, .colors = colors, .color_count = 4, .page = page_add, .nodes = 4, .started = started});
 }

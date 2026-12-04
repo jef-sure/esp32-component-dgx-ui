@@ -16,6 +16,9 @@ The shortest way in is [the beginner's guide](https://github.com/jef-sure/esp32-
 its page made in a builder in the browser, with an agent or by hand, and the display and the touch set up by
 [boards](https://github.com/jef-sure/esp32-component-boards) in one line.
 
+These pages say some things in words of their own, "a look", "the painter", "told"; their usual names are in
+[The words of these pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/en/how-it-works.md#the-words-of-these-pages).
+
 ## Pages to start from
 
 The builder of pages offers these pages to start a page of your own from, each a whole project of boards and dgx-ui
@@ -52,16 +55,6 @@ a code and a PIN shown as stars, each edited in a strip over a keypad of DGX-DI;
 on a board taken from [boards](https://github.com/jef-sure/esp32-component-boards). The list of changes is in
 [CHANGES.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/CHANGES.md).
 
-The letters of thin_paint and controls have soft edges: DGX makes their fonts at build time, 4 bits a pixel, from a
-face installed on the build machine, the first of DejaVu Sans, Liberation Sans, Noto Sans, FreeSans and Arial that it
-has, as the `fonts.rules` of each lists them, and the build prints the one it took. For that the build machine
-needs, beside ESP-IDF, a C compiler of its own, the development files of FreeType, `pkg-config` and fontconfig; on
-Debian and Ubuntu: `sudo apt install build-essential libfreetype-dev pkg-config fontconfig fonts-dejavu-core`. The
-window on the computer needs SDL2 as well, `libsdl2-dev`. Without FreeType the build stops and says so; with none of
-the families, with "no face allowed by the rules". A program of your own needs none of this until it asks for a font
-to be made: the fonts DGX ships are ready, and hello is written in two of them. See
-[Letters with soft edges](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/en/cookbook.md#letters-with-soft-edges).
-
 ## Quick start
 
 In `main/idf_component.yml` of the project:
@@ -77,10 +70,20 @@ It needs ESP-IDF 5.2 or later and DGX 0.12.13 or a later 0.12; DGX comes by itse
 [Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/en/getting-started.md): a round CO2 scale fed by an SCD41 sensor from a task of its own,
 on a board or in a window on the computer.
 
-A program of dgx-ui in short: a value a task sends, which a label takes, and the loop of the task that owns the display.
-`dgx_ui_run()` of `dgx_ui_run.h` is that loop ready: the pages to start from run by it in one call.
+The fonts DGX ships, as hello's, are ready and need nothing more. A font with soft edges, made at build time from a face
+of the computer, as thin_paint and controls have, needs FreeType and fontconfig on the build machine: see
+[Letters with soft edges](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/en/cookbook.md#letters-with-soft-edges).
+
+A program of dgx-ui in short: a value a task sends, a label that takes it, and `dgx_ui_run()`, the loop of the task
+that owns the display, in one call. What that loop does inside, and how a program writes it by hand, is told in
+[How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/en/how-it-works.md#one-task-owns-the-tree).
 
 ```c
+#include "dgx_ui_post.h"
+#include "dgx_ui_run.h"
+#include "dgx_ui_text.h"
+#include "fonts/DejaVuSansBook32.h" /* a font DGX ships */
+
 enum { MSG_CO2 = 1 };
 typedef struct { int16_t ppm; } co2_t;
 DGX_UI_MESSAGE(co2, MSG_CO2, co2_t) /* gives msg_post_co2() and msg_decode_co2() */
@@ -93,12 +96,25 @@ static bool co2_take(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
     return false;
 }
 
-static dgx_ui_textbox_t      co2_box; /* the text: its buffer and its style are given at the start */
+/* the text: its font, its buffer, and the box over them */
+static const dgx_ui_font_variant_t font     = {.font = &DejaVuSansBook32};
+static const dgx_ui_text_style_t   co2_style = {.fonts = &font, .count = 1};
+static char                        co2_buf[16];
+static dgx_ui_textbox_t            co2_box;
+
+/* the widgets, constants in flash, and the page that adds them */
 static const dgx_ui_widget_t root_w = {.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN, .pad = 4};
 static const dgx_ui_widget_t co2_w  = {.kind = DGX_UI_LABEL, .text = &co2_box, .take = co2_take};
 
+static int page_add(dgx_ui_t *ui, int parent)
+{
+    const int root = dgx_ui_add(ui, parent, &root_w);
+    dgx_ui_add(ui, root, &co2_w);
+    return root;
+}
+
 /* any task: the value posted as a message; the task does not wait for it */
-void sensor_task(void *queue)
+static void sensor_task(void *queue)
 {
     for (;;) {
         const co2_t c = {.ppm = read_co2()};
@@ -107,23 +123,19 @@ void sensor_task(void *queue)
     }
 }
 
-/* the task that owns the display: asleep while nothing changes */
-void ui_loop(dgx_ui_t *ui, dgx_ui_paint_t *paint, QueueHandle_t queue)
+/* the page is added: the sensor's task is given the loop's queue */
+static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
 {
-    for (TickType_t wait = 0;;) {
-        dgx_ui_msg_t msg;
-        while (xQueueReceive(queue, &msg, wait) == pdTRUE) {
-            wait = 0;
-            dgx_ui_take(ui, &msg); /* every widget is offered the message */
-            dgx_ui_msg_done(&msg);
-        }
-        const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
-        dgx_ui_time(ui, now);
-        dgx_ui_paint(ui, paint, now); /* draws only what changed */
-        /* till a message comes, or till the moment a widget asks for: a tick at least */
-        const uint32_t ms = dgx_ui_wake(paint, ui, now);
-        wait              = ms == DGX_UI_WAKE_NONE ? portMAX_DELAY : pdMS_TO_TICKS(ms) > 0 ? pdMS_TO_TICKS(ms) : 1;
-    }
+    xTaskCreate(sensor_task, "co2", 4096, queue, 4, NULL);
+}
+
+void app_main(void)
+{
+    dgx_screen_t  *scr      = display_init(); /* the display of DGX: examples/hello sets one up, boards in one line */
+    const uint32_t colors[] = {dgx_screen_rgb(scr, 0, 0, 0), dgx_screen_rgb(scr, 220, 220, 220)}; /* the paper, the ink */
+    dgx_ui_textbox_init(&co2_box, co2_buf, sizeof co2_buf, 1, &co2_style);
+    /* the task that owns the display: asleep while nothing changes, it draws only what changed */
+    dgx_ui_run(&(dgx_ui_run_t){.scr = scr, .colors = colors, .color_count = 2, .page = page_add, .started = started});
 }
 ```
 

@@ -83,6 +83,10 @@ void owner_loop(dgx_ui_t *ui, dgx_ui_paint_t *paint, QueueHandle_t queue)
 }
 ```
 
+`dgx_ui_run()` of `dgx_ui_run.h` is this loop ready, in one call: it adds the page, packs the colours, starts the
+program's tickers, and sleeps till the moment a widget asks for, `dgx_ui_wake()`, rather than a tick at a time.
+examples/hello runs by it; examples/thin_paint and examples/controls write the loop by hand.
+
 ## A widget is two parts
 
 What the program says of a widget is a `dgx_ui_widget_t`: its kind, its sizes, its range, its text box and picture,

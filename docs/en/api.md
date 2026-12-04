@@ -3,7 +3,8 @@
 *[По-русски](../ru/api.md)*
 
 This page lists every public type, function and constant of dgx-ui, header by header. How they work together is
-explained in [How it works](how-it-works.md); the [Cookbook](cookbook.md) shows them at work.
+explained in [How it works](how-it-works.md); the [Cookbook](cookbook.md) shows them at work. These pages say some
+things in words of their own; their usual names are in [The words of these pages](how-it-works.md#the-words-of-these-pages).
 
 | Header | What it holds |
 | ------ | ------------- |
@@ -285,7 +286,7 @@ A widget in a tree, 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM on a 32-bit chi
 | `x`, `y`, `w`, `h` | where it was laid, in pixels of the screen |
 | `state` | its bits as they are: `state.bits`. Its value lives where its widget says |
 | `state_drawn` | its bits and its value as they were last drawn: the painter's. Of a radio button the value is whether it was drawn chosen, 1 or 0 |
-| `marks` | the library's: see below |
+| `marks` | private: the library's and its own looks'. The marks below are named for `dgx_ui_dump()`, which prints them, and may change in a release; a look of the program's draws by `paint->whole` and `state_drawn` |
 
 | Mark | Meaning |
 | ---- | ------- |
@@ -837,7 +838,7 @@ of FreeRTOS.
 ## dgx_ui_run.h
 
 The loop a program of one tree runs, ready: the colours of its appearance packed for the screen, its page added as
-the root, then the loop of the task that owns the tree, as [examples/hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/hello/main/main.c)
+the root, then the loop of the task that owns the tree, as [examples/thin_paint](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/thin_paint/main/thin_paint.c)
 writes it: the messages of its queue given to the widgets and to the program, the time, the paint, the sleep till a
 message comes or a widget asks for a moment. With [DGX-DI](https://github.com/jef-sure/esp32-component-dgx-di), the
 touch read at a tick and given to the tree, as `dgx_ui_di_pointer()` gives it; the buttons too, when the program gives a

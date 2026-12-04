@@ -25,7 +25,7 @@ made_fonts = subprocess.run([sys.executable, os.path.join(dgx, 'font2c', 'dgx_fo
 if made_fonts.returncode:
     sys.exit('the fonts of fonts.needs were not made by DGX: ' + (made_fonts.stdout + made_fonts.stderr)[-2000:])
 PRELUDE = {
-    'README': '#include "dgx_ui_paint.h"\n#include "dgx_ui_post.h"\n#include "dgx_ui_text.h"\n#include "esp_timer.h"\n#include "freertos/task.h"\nint read_co2(void);\n',
+    'README': '#include "dgx_screen.h"\nint read_co2(void);\ndgx_screen_t *display_init(void);\n',
     'getting-started': '',
     'how-it-works': '#include "dgx_ui_paint.h"\n#include "dgx_ui_post.h"\n#include "dgx_ui_text.h"\n#include "dgx_ui_ticker.h"\n#include "esp_timer.h"\n#include "freertos/task.h"\n',
     'cookbook': None,  # the page's first block is its includes
