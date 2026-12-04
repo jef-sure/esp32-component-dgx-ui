@@ -26,6 +26,12 @@ board with no sensor, then on one with an SCD40 (BOARD_SENSOR_STANDIN=scd40): th
 
 An example that asks for jef-sure/board-setup takes it from the folder BOARD_SETUP names, copied as dgx-ui and boards
 are; with none, from the registry by the example's own line.
+
+The boards dir may be "registry": boards comes from the ESP Component Registry by the example's own line, as a reader
+gets it, the project configured once to fetch it before its board_select.py chooses the board.
+
+With --board <board> each example is built for that board itself, a chip's, and not run: it passes when the build ends
+with 0.
 """
 import json
 import os
@@ -68,8 +74,10 @@ def component_copy(work, folder, name):
 
 
 def copy_example(source, work, ui, boards):
-    """The example copied into the work dir, its components the folders given: the project's folder."""
-    ui, boards = component_copy(work, ui, "jef-sure__dgx-ui"), component_copy(work, boards, "jef-sure__boards")
+    """The example copied into the work dir, its components the folders given, boards the registry's when boards is
+    "registry": the project's folder."""
+    ui = component_copy(work, ui, "jef-sure__dgx-ui")
+    boards = None if boards == "registry" else component_copy(work, boards, "jef-sure__boards")
     project = pathlib.Path(work) / source.name
     shutil.rmtree(project, ignore_errors=True)
     shutil.copytree(source, project, ignore=shutil.ignore_patterns("build", "managed_components", "sdkconfig", "sdkconfig.*", "dependencies.lock*",
@@ -85,9 +93,10 @@ def copy_example(source, work, ui, boards):
             setup = f"  jef-sure/board-setup:\n    version: \"*\"\n    override_path: \"{folder.resolve()}\"\n"
         else:
             setup = next(line for line in asked.splitlines() if "jef-sure/board-setup" in line) + "\n"
+    boards_line = (next(line for line in asked.splitlines() if "jef-sure/boards" in line) + "\n" if boards is None else
+                   f"  jef-sure/boards:\n    version: \"*\"\n    override_path: \"{pathlib.Path(boards).resolve()}\"\n")
     (project / "main" / "idf_component.yml").write_text(
-        "dependencies:\n  idf:\n    version: \">=5.5\"\n"
-        f"  jef-sure/boards:\n    version: \"*\"\n    override_path: \"{pathlib.Path(boards).resolve()}\"\n"
+        "dependencies:\n  idf:\n    version: \">=5.5\"\n" + boards_line +
         f"  jef-sure/dgx-ui:\n    version: \"*\"\n    override_path: \"{pathlib.Path(ui).resolve()}\"\n" + setup)
     return project
 
@@ -103,9 +112,39 @@ def run(project, quit_ms=QUIT_MS, script=None, shot_name=None, more=None):
     return ran.returncode, ran.stdout + ran.stderr, shot if shot.exists() else None
 
 
+def boards_of(project, boards):
+    """The folder of boards the project builds with: the one given, or, for "registry", the copy the component manager
+    fetched into the project, configured once with no board to fetch it. (folder or None, log)"""
+    if boards != "registry":
+        return pathlib.Path(boards), ""
+    if (project / "managed_components" / "jef-sure__boards").is_dir():
+        return project / "managed_components" / "jef-sure__boards", ""
+    fetched = subprocess.run([*IDF_PY, "-C", str(project), "-B", str(project / "build" / "fetch"), "reconfigure"], capture_output=True, text=True,
+                             timeout=1800)
+    folder = project / "managed_components" / "jef-sure__boards"
+    return (folder if fetched.returncode == 0 and folder.is_dir() else None), fetched.stdout[-3000:] + fetched.stderr[-3000:]
+
+
+def build_for(project, boards, board):
+    """The project built for a board itself, not run: (code, log)."""
+    folder, said = boards_of(project, boards)
+    if folder is None:
+        return 1, said + "\nboards not fetched"
+    chose = subprocess.run([sys.executable, str(folder / "tools" / "board_select.py"), board, str(project)], capture_output=True, text=True, timeout=300)
+    if chose.returncode:
+        return chose.returncode, chose.stdout + chose.stderr
+    built = subprocess.run([*IDF_PY, "-C", str(project), "-B", str(project / "build" / board), "-D", f"SDKCONFIG={project / ('sdkconfig.' + board)}",
+                            "-D", f"BOARD={board}", "build"], capture_output=True, text=True, timeout=1800)
+    return built.returncode, built.stdout[-4000:] + built.stderr[-4000:]
+
+
 def build_and_run(project, boards, quit_ms=QUIT_MS, script=None):
     """The project built for the computer showing the board and run: (code, log, ppm path or None)."""
     log = []
+    boards, said = boards_of(project, boards)
+    log.append(said)
+    if boards is None:
+        return 1, "\n".join(log) + "\nboards not fetched", None
     chose = subprocess.run([sys.executable, str(pathlib.Path(boards) / "tools" / "board_select.py"), "host", "--as", BOARD, str(project)],
                            capture_output=True, text=True, timeout=300)
     log.append(chose.stdout + chose.stderr)
@@ -171,7 +210,8 @@ def shows(ppm, point, colour):
 
 def sensors_stood_in(project, boards):
     """Whether the copy of an example that reads sensors was given the stand-in, as the boards given has not the calls."""
-    if "board_sensor_find" in (pathlib.Path(boards) / "include" / "boards.h").read_text():
+    folder, _ = boards_of(project, boards)
+    if folder is None or "board_sensor_find" in (folder / "include" / "boards.h").read_text():
         return False
     here = pathlib.Path(__file__).resolve().parent
     for name in ("board_sensor.h", "board_sensor.c"):
@@ -226,9 +266,13 @@ def restarts(source, project, key):
 
 
 def main():
-    args = sys.argv[1:]
-    pictures = pathlib.Path(args[1]) if args[:1] == ["--pictures"] and len(args) > 1 else None
-    args = args[2:] if pictures else args
+    args, pictures, board = sys.argv[1:], None, None
+    while args[:1] in (["--pictures"], ["--board"]) and len(args) > 1:
+        if args[0] == "--pictures":
+            pictures = pathlib.Path(args[1])
+        else:
+            board = args[1]
+        args = args[2:]
     if len(args) < 3:
         sys.exit(__doc__)
     work, ui, boards = args[0], pathlib.Path(args[1]), args[2]
@@ -243,6 +287,13 @@ def main():
         project = copy_example(source, work, ui, boards)
         if key in SENSORS and sensors_stood_in(project, boards):
             print(f"{key}: built with a stand-in for boards' sensors")
+        if board:
+            code, log = build_for(project, boards, board)
+            print(f"{key}: {'ok' if code == 0 else 'the build ended with ' + str(code)} for {board}")
+            if code:
+                failures.append(key)
+                print(log[-3000:], file=sys.stderr)
+            continue
         script = project / "script.txt"
         code, log, shot = build_and_run(project, boards, script_ms(script) if script.is_file() else RUN_MS.get(key, QUIT_MS), script if script.is_file() else None)
         expected = (source / "expect.txt").read_text().splitlines() if (source / "expect.txt").is_file() else []
@@ -262,7 +313,7 @@ def main():
         if problems:
             failures.append(key)
             print(log[-3000:], file=sys.stderr)
-    print(f"test_built.py: {len(keys) - len(failures)} of {len(keys)} examples built and run")
+    print(f"test_built.py: {len(keys) - len(failures)} of {len(keys)} examples built" + (f" for {board}" if board else " and run"))
     sys.exit(1 if failures else 0)
 
 

@@ -1,0 +1,76 @@
+# dgx-ui checked: the tests on the computer on every push, on the DGX the preview module was made on and DGX-DI of the
+# registry; and on main, on a pull request and by hand every example built for a CYD, boards and board-setup from the
+# registry as a reader gets them, and the sources compiled by a chip's compiler.
+name: check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# a newer push of the same branch makes the run of the older one useless
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # the DGX-DI of the registry the tests of the keyboard and the pages' code run on
+  DGX_DI_VERSION: "0.2.2"
+
+jobs:
+  host:
+    name: the tests on the computer
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # FreeType, fontconfig and DejaVu for the fonts DGX makes, SDL2 for its window; Chrome, for the builder's page,
+      # comes with the runner
+      - name: what the tests need
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libfreetype-dev pkg-config fontconfig fonts-dejavu-core \
+            libsdl2-dev > /dev/null
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # make takes DGX and DGX_DI from the environment
+      - name: DGX of the preview module and DGX-DI, from the registry
+        run: |
+          echo "DGX=$(python3 test/ci/fetch_component.py dgx module "$RUNNER_TEMP")" >> "$GITHUB_ENV"
+          echo "DGX_DI=$(python3 test/ci/fetch_component.py dgx-di "$DGX_DI_VERSION" "$RUNNER_TEMP")" >> "$GITHUB_ENV"
+      # the sources for a chip are compiled in the job of the CYD, which has the compiler
+      - name: make -C test/host, under ASan and UBSan
+        run: make -C test/host -j"$(nproc)" CHIP_CC=skip all
+      - name: the code, the names, the sizes and the links of the pages
+        run: make -C test/host check-docs
+      - name: the recipes of the cookbook run
+        run: make -C test/host -f ../docs/run.mk run-cookbook
+
+  cyd:
+    name: the examples built for a CYD
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # the component manager keeps what it downloads in .component-cache, kept between runs
+      - name: keep the components downloaded
+        uses: actions/cache@v4
+        with:
+          path: .component-cache
+          key: components-${{ hashFiles('examples/*/main/idf_component.yml') }}
+          restore-keys: components-
+      # FreeType, fontconfig and DejaVu for the fonts DGX makes as the examples build; the examples of the pool by
+      # test_built.py, hello and controls by build_cyd.py; then the sources by the compiler of a RISC-V chip
+      - name: build them
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          extra_docker_args: -e IDF_COMPONENT_CACHE_PATH=/app/${{ github.repository }}/.component-cache
+          esp_idf_version: release-v5.5
+          target: esp32
+          path: .
+          command: >-
+            export DEBIAN_FRONTEND=noninteractive && apt-get update -qq &&
+            apt-get install -y -qq --no-install-recommends build-essential libfreetype-dev pkg-config fontconfig fonts-dejavu-core > /dev/null &&
+            python3 test/examples/test_built.py --board cyd_s028r /tmp/work . registry &&
+            python3 test/ci/build_cyd.py /tmp/work . &&
+            make -C test/host check-format-chip DGX="$(python3 test/ci/fetch_component.py dgx module /tmp)"

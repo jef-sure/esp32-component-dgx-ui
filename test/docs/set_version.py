@@ -33,8 +33,16 @@ REGISTRY = re.compile(rf"(\b(?:at|в версии) ){VERSION}(: (?:the registry|
 
 
 def tracked(root):
-    """The pages and the manifests of the examples git knows: not CHANGES.md, the plans or the tests."""
-    names = subprocess.run(["git", "-C", root, "ls-files"], capture_output=True, text=True, check=True).stdout.split("\n")
+    """The pages and the manifests of the examples git knows, or, in a tree of no git (a package unpacked), those on the
+    disk but under build/ and managed_components/: not CHANGES.md, the plans or the tests."""
+    listed = subprocess.run(["git", "-C", root, "ls-files"], capture_output=True, text=True)
+    if listed.returncode == 0:
+        names = listed.stdout.split("\n")
+    else:
+        names = []
+        for top, folders, files in os.walk(root):
+            folders[:] = [folder for folder in folders if folder not in ("build", "managed_components", ".git")]
+            names += [os.path.relpath(os.path.join(top, name), root).replace(os.sep, "/") for name in files]
     return [name for name in names if name and not name.startswith("test/") and not name.startswith("PLAN") and name != "CHANGES.md" and
             (name.endswith(".md") or (name.startswith("examples/") and name.endswith("/main/idf_component.yml")))]
 

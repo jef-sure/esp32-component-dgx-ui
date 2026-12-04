@@ -12,7 +12,9 @@ The examples of `examples/` are whole projects. Two checks hold every one of the
   two touches of its script alone, which leave it on its second page. Weather is built with `board_sensor.c` beside
   this file in place of boards' sensor calls while the boards given has them not, and run on a board with no sensor
   and then with an SCD40 (`BOARD_SENSOR_STANDIN=scd40`). An example that asks for jef-sure/board-setup, Clock from
-  the network, takes it from the folder `BOARD_SETUP` names, else from the registry.
+  the network, takes it from the folder `BOARD_SETUP` names, else from the registry. With `registry` in place of the
+  boards dir, boards comes from the registry as a reader gets it; with `--board <board>` each example is built for that
+  board itself and not run, as CI builds them for the CYD (`.github/workflows/check.yml`).
 
 ## The probe
 

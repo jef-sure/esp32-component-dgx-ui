@@ -52,7 +52,16 @@ function packaged(manifest) {
     const keys = fs.readdirSync(pool).filter((key) => fs.existsSync(path.join(pool, key, 'example.json'))).sort();
     // what git knows of each example, against the package
     const inPackage = packaged(fs.readFileSync(path.join(root, 'idf_component.yml'), 'utf8'));
-    const known = require('child_process').execFileSync('git', ['-C', root, 'ls-files', '-z', 'examples'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+    // the files git knows; in a tree of no git (a package unpacked) those on the disk but what a build leaves
+    let known;
+    try {
+        known = require('child_process').execFileSync('git', ['-C', root, 'ls-files', '-z', 'examples'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+            .split('\0').filter(Boolean);
+    } catch {
+        const walk = (at) => fs.readdirSync(path.join(root, at), { withFileTypes: true }).flatMap((one) =>
+            one.isDirectory() ? (['build', 'managed_components'].includes(one.name) ? [] : walk(`${at}/${one.name}`)) : [`${at}/${one.name}`]);
+        known = walk('examples');
+    }
     for (const key of keys) {
         const files = known.filter((file) => file.startsWith(`examples/${key}/`));
         if (HELD_OUT[key]) for (const file of files) check(!inPackage(file), `${key}, held out as ${HELD_OUT[key]}: ${file} not in the package`);
