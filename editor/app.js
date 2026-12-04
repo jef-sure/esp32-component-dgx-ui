@@ -1667,7 +1667,7 @@ const dgxUiBuilderMount = (() => {
                             <template v-if="store.pasteText">
                                 <pre class="writes paste">{{ store.pasteText }}</pre>
                                 <p class="note"><button @click="copy('main', store.pasteText)">{{ copied === 'main' ? t('Copied') : t('Copy') }}</button>
-                                    {{ t('The #include lines go to the top, the call to the end of app_main.') }}</p>
+                                    {{ t('The #include lines and a function declared go to the top, the call to the end of app_main.') }}</p>
                             </template>
                         </div>
                         <div v-for="one in store.code.sources" :key="one.path" class="code-file">

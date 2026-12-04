@@ -35,7 +35,7 @@ DGX_UI_LANGUAGES.ru = {
         'As the project was made': 'как при создании проекта',
         Yours: 'ваш',
         'The main source: app_main runs the page.': 'Главный исходник: страницу запускает app_main.',
-        'The #include lines go to the top, the call to the end of app_main.': 'Строки #include — в начало файла, вызов — в конец app_main.',
+        'The #include lines and a function declared go to the top, the call to the end of app_main.': 'Строки #include и объявление функции — в начало файла, вызов — в конец app_main.',
         'Kept in step with the page while nobody changes it.': 'Построитель дополняет его вслед за страницей, пока его никто не менял.',
         'Changed by you: the builder never writes it again.': 'Вы его меняли: построитель больше в него не пишет.',
         'Anywhere in the file.': 'В любое место файла.',
