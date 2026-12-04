@@ -74,7 +74,7 @@ ESP-IDF gives it are too few:
 
 ```
 # the loop of the page runs in app_main: more stack than the 3.5 KB of the default
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 ```
 
 ## 2. Add dgx-ui

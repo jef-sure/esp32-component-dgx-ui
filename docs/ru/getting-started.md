@@ -73,7 +73,7 @@ DGX собирает только те шины и драйверы диспле
 ```
 CONFIG_DGX_ENABLE_SPI=y
 CONFIG_DGX_ENABLE_SPI_GC9A01=y
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 ```
 
 Остальные дисплеи и шины описаны в разделе

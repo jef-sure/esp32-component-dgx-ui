@@ -76,7 +76,7 @@ takes up to 3.4 KB of it, of the 3.5 KB ESP-IDF gives by default:
 ```
 CONFIG_DGX_ENABLE_SPI=y
 CONFIG_DGX_ENABLE_SPI_GC9A01=y
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 ```
 
 The other displays and buses are in
