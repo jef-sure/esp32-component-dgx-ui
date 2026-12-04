@@ -3,3 +3,6 @@ CONFIG_FREERTOS_HZ=1000
 # the display of a CYD (ESP32-2432S028R), an ILI9341 on SPI: DGX builds only the buses and the drivers named here
 CONFIG_DGX_ENABLE_SPI=y
 CONFIG_DGX_ENABLE_SPI_ILI_9341=y
+# the loop of dgx-ui runs in app_main: a page drawn takes up to 3.4 KB of its stack on a CYD, and the 3.5 KB of the
+# default leave too little room
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144

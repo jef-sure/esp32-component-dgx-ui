@@ -69,6 +69,14 @@ cd my_ui_project
 The example is called `hello`. Give the project your own name at once, before a board is chosen: in `CMakeLists.txt`
 replace the last line, `project(hello)`, with `project(my_ui_project)`.
 
+Make `sdkconfig.defaults` in the root of the project. The loop of the page runs in `app_main`, and the 3.5 KB of stack
+ESP-IDF gives it are too few:
+
+```
+# the loop of the page runs in app_main: more stack than the 3.5 KB of the default
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+```
+
 ## 2. Add dgx-ui
 
 ```sh
@@ -264,7 +272,7 @@ idf.py add-dependency "jef-sure/board-setup^0.0.2"
 idf.py reconfigure
 ```
 
-Make `sdkconfig.defaults` in the root of the project:
+Add to `sdkconfig.defaults`, after the line of step 1:
 
 ```
 # the program with Wi-Fi and Bluetooth is larger than the 1 MB of the default table
@@ -534,7 +542,7 @@ Then run it, as in steps 8 and 9.
 
 ## Wi-Fi by hand (step 10)
 
-First add the component and `sdkconfig.defaults`, as at [the beginning of step 10](#10-connect-wi-fi).
+First add the component and the lines of `sdkconfig.defaults`, as at [the beginning of step 10](#10-connect-wi-fi).
 
 Add the header to `main/main.c`:
 
@@ -1005,7 +1013,8 @@ What should come out is told in step 12.
 | "look wifi_sign: the program draws it; here a frame with its name" | no error: the builder cannot draw a look of the program |
 | on another board the time is small or does not fit | the font was counted for the previous display: press "Recount" under the font in the builder |
 | the digits are not in the middle, the program is large | the line of the font has `TEXTS home.json`, as older builders wrote it: replace it with `TEXTS ${timer_texts}` and add `dgx_ui_texts()` (step 6) |
-| `app partition is too small` | no `sdkconfig.defaults` of step 10. On ESP-IDF 5, also delete `sdkconfig.<board>` after making it |
+| `app partition is too small` | no lines of step 10 in `sdkconfig.defaults`. On ESP-IDF 5, also delete `sdkconfig.<board>` after adding them |
+| the board restarts again and again, the log says `stack overflow in task main` | no line of the stack in `sdkconfig.defaults` (step 1). On ESP-IDF 5, also delete `sdkconfig.<board>` after adding it |
 | the flash does not connect to the port | a monitor or an agent holds the port: close the monitor, stop the reading of the log |
 | the clock shows a wrong time | with no network it is as it should be; with the Wi-Fi sign, check the time zone |
 

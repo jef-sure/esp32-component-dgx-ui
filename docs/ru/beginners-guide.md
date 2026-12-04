@@ -68,6 +68,14 @@ cd my_ui_project
 Пример называется `hello`. Дайте проекту своё имя сразу, пока плата не выбрана: в `CMakeLists.txt` замените последнюю
 строку `project(hello)` на `project(my_ui_project)`.
 
+Создайте в корне проекта `sdkconfig.defaults`. Цикл страницы работает в `app_main`, а 3,5 КБ стека, которые ESP-IDF
+даёт ей по умолчанию, — мало:
+
+```
+# the loop of the page runs in app_main: more stack than the 3.5 KB of the default
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+```
+
 ## 2. Добавьте dgx-ui
 
 ```sh
@@ -258,7 +266,7 @@ idf.py add-dependency "jef-sure/board-setup^0.0.2"
 idf.py reconfigure
 ```
 
-Создайте в корне проекта `sdkconfig.defaults`:
+Допишите в `sdkconfig.defaults`, после строки из шага 1:
 
 ```
 # the program with Wi-Fi and Bluetooth is larger than the 1 MB of the default table
@@ -523,7 +531,7 @@ void app_main(void)
 
 ## Wi-Fi вручную (шаг 10)
 
-Сначала добавьте компонент и `sdkconfig.defaults`, как в [начале шага 10](#10-подключите-wi-fi).
+Сначала добавьте компонент и строки `sdkconfig.defaults`, как в [начале шага 10](#10-подключите-wi-fi).
 
 В `main/main.c` добавьте заголовок:
 
@@ -994,7 +1002,8 @@ board_setup_form(settings.html)
 | «облик wifi_sign: рисует программа; здесь рамка с его именем» | это не ошибка: построитель не может нарисовать облик программы |
 | на другой плате время мелкое или не помещается | шрифт посчитан для прежнего экрана: в построителе под шрифтом нажмите «Пересчитать» |
 | цифры не по центру, программа большая | в строке шрифта стоит `TEXTS home.json`, как писал прежний построитель: замените на `TEXTS ${timer_texts}` и добавьте `dgx_ui_texts()` (шаг 6) |
-| `app partition is too small` | нет `sdkconfig.defaults` из шага 10. На ESP-IDF 5 после его создания ещё удалите `sdkconfig.<плата>` |
+| `app partition is too small` | в `sdkconfig.defaults` нет строк из шага 10. На ESP-IDF 5 после того, как их дописали, ещё удалите `sdkconfig.<плата>` |
+| плата перезагружается снова и снова, в журнале `stack overflow in task main` | в `sdkconfig.defaults` нет строки стека (шаг 1). На ESP-IDF 5 после того, как её дописали, ещё удалите `sdkconfig.<плата>` |
 | прошивка не подключается к порту | порт держит монитор или агент: закройте монитор, остановите запись журнала |
 | часы показывают не то время | пока нет сети, это нормально; при знаке Wi-Fi проверьте часовой пояс |
 

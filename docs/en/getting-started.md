@@ -70,11 +70,13 @@ The component manager takes dgx-ui, DGX and scd4x from the registry at the next 
 and scd4x, and dgx-ui for DGX.
 
 DGX builds only the buses and the display drivers the project turns on. For a GC9A01 on SPI, in
-`sdkconfig.defaults`:
+`sdkconfig.defaults`, and with them a larger stack for `app_main`, in which the loop of dgx-ui runs: a page drawn
+takes up to 3.4 KB of it, of the 3.5 KB ESP-IDF gives by default:
 
 ```
 CONFIG_DGX_ENABLE_SPI=y
 CONFIG_DGX_ENABLE_SPI_GC9A01=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
 ```
 
 The other displays and buses are in

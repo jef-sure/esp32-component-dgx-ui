@@ -877,7 +877,7 @@ touch that are the program's: a swipe from an edge, a long press on no widget.
 
 | Call or name | What it is |
 | ---- | ---------- |
-| `bool dgx_ui_run(const dgx_ui_run_t *run)` | The program's tree run on its screen in the calling task, until `message()` says `false`; then the tickers stopped, the messages left in the queue done with, the memory given back. `false`: nothing run, as no screen or page was given, the memory was short, or the page had no room in the nodes; the log says which. |
+| `bool dgx_ui_run(const dgx_ui_run_t *run)` | The program's tree run on its screen in the calling task, which needs the stack for it: a page drawn takes up to 3.4 KB on an ESP32, 4.1 KB with DGX's screen in RAM, so `app_main` is given 6 KB, `CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144` in `sdkconfig.defaults`; until `message()` says `false`; then the tickers stopped, the messages left in the queue done with, the memory given back. `false`: nothing run, as no screen or page was given, the memory was short, or the page had no room in the nodes; the log says which. |
 | `uint32_t dgx_ui_run_now(void)` | The time of the loop in ms, of `esp_timer` |
 | `dgx_ui_run_pointer_t`, `dgx_ui_run_gestures_t` | `dgx_di_pointer_t` and `dgx_ui_di_gestures_t` with DGX-DI, `void` without |
 | `DGX_UI_RUN_INPUT` | `INT_MIN`, the number of the loop's own tick of the input: a number of the program's is any other |

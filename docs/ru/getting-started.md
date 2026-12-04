@@ -67,11 +67,13 @@ dependencies:
 scd4x, а dgx-ui нужна DGX.
 
 DGX собирает только те шины и драйверы дисплеев, которые включены в проекте. Для GC9A01 на SPI в
-`sdkconfig.defaults`:
+`sdkconfig.defaults`, а с ними — стек побольше для `app_main`, в которой работает цикл dgx-ui: нарисованная страница
+берёт до 3,4 КБ из 3,5 КБ, которые ESP-IDF даёт по умолчанию:
 
 ```
 CONFIG_DGX_ENABLE_SPI=y
 CONFIG_DGX_ENABLE_SPI_GC9A01=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
 ```
 
 Остальные дисплеи и шины описаны в разделе
