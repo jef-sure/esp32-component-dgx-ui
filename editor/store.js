@@ -48,6 +48,29 @@ function dgxUiLineColumn(text, offset) {
 
 // what the program defines for a name a page uses, empty, to fill in: a function told of the widget's events, one given
 // its messages, a value's variable
+// the names file of an example's page, NAMES of its dgx_ui_tree() line; null for a page by the rule
+function dgxUiExampleNames(lines, page) {
+    for (const line of lines) {
+        const words = line.replace(/#.*/, '').replace(/[()"]/g, ' ').trim().split(/\s+/);
+        if (words[0] === 'dgx_ui_tree' && words[1] === page && words.includes('NAMES')) return words[words.indexOf('NAMES') + 1] ?? null;
+    }
+    return null;
+}
+
+// the needs of pictures of an example, the lines of the file its dgx_image_needs_file() names: [{asset, pngs, options}],
+// a PNG need each, the options of DGX's writer as the page Import gives them
+function dgxUiExampleImages(lines, files) {
+    const needs = lines.map((line) => /^dgx_image_needs_file\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
+    const found = [];
+    for (const line of (needs ? files[needs] ?? '' : '').split('\n')) {
+        const words = line.replace(/#.*/, '').trim().split(/\s+/), bits = words.indexOf('BITS');
+        if (words[1] !== 'PNG' || bits < 3) continue;
+        found.push({ asset: words[0], pngs: words.slice(2, bits), options: { bits: +words[bits + 1], mask: words.includes('MASK'), reduce: words.includes('REDUCE'),
+                                                                              dither: words.includes('DITHER'), ink: null, background: null } });
+    }
+    return found;
+}
+
 function dgxUiStub(table, name) {
     if (table === 'look') return `/* the look of the program's own the page names: a box until its draw is yours */\nconst dgx_ui_look_t ${name} = {.draw = dgx_ui_draw_box, .fill = DGX_UI_PAPER};\n`;
     if (table === 'on_event') return `void ${name}(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)\n{\n}\n`;
@@ -1226,14 +1249,34 @@ const dgxUiBuilderStore = (() => {
                         }
                     }
                 }
+                // each example's pictures made once by DGX's writer, as its build makes them, where the host makes pictures
+                this.raw.examplePictures ??= {};
+                if (typeof host.image === 'function')
+                    for (const { one, files } of all) {
+                        if (this.raw.examplePictures[one.key]) continue;
+                        const made = {};
+                        for (const need of dgxUiExampleImages(files.lines, files.files)) {
+                            const pngs = need.pngs.map((rel) => files.binary?.[rel]);
+                            if (pngs.some((png) => !png)) continue;
+                            try {
+                                made[need.asset] = await host.image(pngs.map((png) => Uint8Array.from(atob(png), (c) => c.charCodeAt(0))), need.options);
+                            } catch {
+                                /* drawn as a stand-in */
+                            }
+                        }
+                        this.raw.examplePictures[one.key] = made;
+                    }
                 this.raw.thumbs = {};
                 let now = 1000;
                 for (const { one, files } of all) {
                     const look = files.lines.map((line) => /^dgx_ui_appearance\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
+                    const page = one.pages?.[0], names = dgxUiExampleNames(files.lines, page);
                     for (const [name, bytes] of Object.entries(this.raw.exampleFonts[one.key] ?? {})) side.font(name, bytes);
-                    side.names(null);
-                    const looks = side.appearance(look ? files.files[look] ?? null : null, undefined);
-                    const verdict = side.page(files.files[one.pages?.[0]] ?? '');
+                    for (const [asset, bytes] of Object.entries(this.raw.examplePictures[one.key] ?? {})) side.picture(asset, bytes);
+                    // its appearance by the rule, as its dgx_ui_appearance() names no file; its page on its names file
+                    side.names(names ? files.files[names] ?? null : null);
+                    const looks = side.appearance(look ? files.files[look] ?? null : null, null);
+                    const verdict = side.page(files.files[page] ?? '');
                     side.paint((now += 1000));
                     const frame = side.frame();
                     if (frame) this.raw.thumbs[one.key] = { width, height, data: new Uint8ClampedArray(frame), verdicts: [looks?.code ?? null, verdict.code] };
@@ -1311,12 +1354,14 @@ const dgxUiBuilderStore = (() => {
                 preview.screen(width, height, depth, unit);
                 await this.drawThumbs();
                 for (const [name, bytes] of Object.entries(this.raw.exampleFonts?.[key] ?? {})) preview.font(name, bytes);
+                for (const [asset, bytes] of Object.entries(this.raw.examplePictures?.[key] ?? {})) preview.picture(asset, bytes);
                 const look = files.lines.map((line) => /^dgx_ui_appearance\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
                 const page = about.pages?.[0] ?? Object.keys(files.files).find((rel) => rel.endsWith('.json') && rel !== look);
                 this.example = { ...about, ...files, page, look };
                 this.startRefused = [];
-                preview.names(null);
-                this.verdicts.appearance = look ? preview.appearance(files.files[look] ?? null, undefined) : (preview.appearance(null), null);
+                const names = dgxUiExampleNames(files.lines, page);
+                preview.names(names ? files.files[names] ?? null : null);
+                this.verdicts.appearance = look ? preview.appearance(files.files[look] ?? null, null) : (preview.appearance(null), null);
                 this.verdicts.page = preview.page(files.files[page] ?? '');
                 this.example.widgets = preview.count();
                 // its widgets as the tree would list them, for the events of Try
@@ -1340,6 +1385,11 @@ const dgxUiBuilderStore = (() => {
             },
 
             leaveExample() {
+                // the example's pictures taken from the panel; where one had the name of a picture of the project's, those
+                // of the project given again
+                const assets = Object.keys(this.raw.examplePictures?.[this.example?.key] ?? {});
+                for (const asset of assets) this.raw.preview.picture(asset, null);
+                if (assets.some((asset) => this.verdicts.pictures.some((one) => one.name === asset))) this.givePictures().then(() => this.version++);
                 this.example = null, this.trying = false, this.startRefused = [];
                 if (this.proposal?.kind === 'example') this.proposal = null;
                 if (this.current) this.giveAll();

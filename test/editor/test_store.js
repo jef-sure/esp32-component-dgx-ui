@@ -33,6 +33,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '../..');
 const EDITOR = path.join(ROOT, 'editor');
 const fontDirectory = process.argv[2];
+const dgxRoot = process.argv[3]; // DGX, whose writer of pictures makes a file of a PNG as the server runs it
 let failures = 0, checks = 0;
 const check = (held, what) => {
     ++checks;
@@ -984,6 +985,44 @@ const boxOf = (store, widgetPath) => {
               'undone: the page and its edit gone, said: ' + JSON.stringify(store.said.slice(-3)));
         const { store: plain } = await storeOf(files, 'project', true);
         check(plain.examples === null && !(await plain.lookAt('tiny')), 'a host with no pool: none');
+    }
+
+    /* ---- an example of pictures of PNG files: made by DGX's writer through the host, once, as its images.txt says, its page
+       drawn on its names file with them, different from the page drawn with none; looked at with them; left, they are
+       taken from the panel ---- */
+    if (dgxRoot) {
+        const os = require('os'), { execFileSync } = require('child_process');
+        const png = fs.readFileSync(path.join(ROOT, 'test', 'hook', 'project', 'main', 'art', 'logo.png'));
+        const work = fs.mkdtempSync(path.join(os.tmpdir(), 'dgx-ui-store-picture-'));
+        fs.writeFileSync(path.join(work, 'picture0.png'), png);
+        execFileSync('python3', ['-I', path.join(dgxRoot, 'tools', 'dgx_images.py'), 'make', 'made.dgxi', 'PNG', 'picture0.png', 'BITS', '1'],
+                     { cwd: work, stdio: 'pipe', env: { PATH: process.env.PATH } });
+        const dgxi = fs.readFileSync(path.join(work, 'made.dgxi'));
+        fs.rmSync(work, { recursive: true, force: true });
+        const example = { files: { 'pics.json': '{"dgx-ui": 1, "name": "pics", "tree": {"kind": "box", "children": [{"kind": "picture", "picture": "logo", "look": "picture"}]}}\n',
+                                   'pics_names.txt': 'look picture\npicture logo @logo\n', 'images.txt': '# a need a line\nlogo PNG art/logo.png BITS 1\n' },
+                          binary: { 'art/logo.png': png.toString('base64') }, main: 'void app_main(void) {}\n',
+                          lines: ['dgx_image_needs_file(images.txt)', 'dgx_ui_tree(pics.json NAMES pics_names.txt)'] };
+        const thumbOf = async (image) => {
+            const made = [];
+            const { store } = await storeOf({ 'main/CMakeLists.txt': bytes('idf_component_register(SRCS "main.c")\n'), 'main/main.c': bytes('void app_main(void) {}\n') },
+                                            'project', true, { examples: async () => [{ key: 'pics', name: 'Pics', say: 'a picture', code: 'none', pages: ['pics.json'], order: 1 }],
+                                                               exampleFiles: async () => example, image: async (pngs, options) => (made.push([pngs, options]), image()) });
+            store.setScreen({ width: 320, height: 240, depth: 16, unit: 1 });
+            await store.drawThumbs();
+            return { store, made, thumb: store.raw.thumbs.pics };
+        };
+        const drawn = await thumbOf(() => dgxi), bare = await thumbOf(() => { throw new Error('no writer'); });
+        check(drawn.made.length === 1 && drawn.made[0][0].length === 1 && Buffer.from(drawn.made[0][0][0]).equals(png) && drawn.made[0][1].bits === 1 &&
+              !drawn.made[0][1].mask && drawn.store.raw.examplePictures.pics?.logo?.length === dgxi.length,
+              'the PNG given to the writer once, at its depth, its file kept by the example: ' + JSON.stringify(drawn.made.map((one) => one[1])));
+        check(drawn.thumb?.verdicts[1] === 0 && bare.thumb?.verdicts[1] === 0 && !Buffer.from(drawn.thumb.data).equals(Buffer.from(bare.thumb.data)),
+              'the page drawn on its names file, with the picture and without it alike taken, not the same: ' + JSON.stringify([drawn.thumb?.verdicts, bare.thumb?.verdicts]));
+        const store = drawn.store, given = [], picture = store.raw.preview.picture.bind(store.raw.preview);
+        store.raw.preview.picture = (asset, data) => (given.push([asset, data === null]), picture(asset, data));
+        check(await store.lookAt('pics') && store.verdicts.page.code === 0 && given.some(([asset, none]) => asset === 'logo' && !none), 'looked at: the picture given to the panel');
+        store.leaveExample();
+        check(given.at(-1)?.[0] === 'logo' && given.at(-1)?.[1], 'left: the picture taken from the panel: ' + JSON.stringify(given));
     }
 
     /* ---- the names a page asks the program to define, by the rule, and their stubs ---- */

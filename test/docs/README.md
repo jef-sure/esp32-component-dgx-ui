@@ -94,3 +94,16 @@ make -C test/host builder-shots OUT=/tmp/shots      # elsewhere
 ```
 
 Another machine's fonts may draw their letters otherwise, so the target is not one of the tests.
+
+The pictures of the beginner's guide, `docs/images/beginners-*.png` and `beginners-en-*.png`, are the builder on the
+page of jef-sure/boards, in the project of the guide's step 1 with copies of the components as the component manager
+lays them: `test/editor/guide_shots.js` says what each shows. It takes the boards checkout and a managed copy of DGX
+(one with `.component_hash`, out of a project's `managed_components/`), and writes one language at a time:
+
+```sh
+node test/editor/guide_shots.js . ../esp32-component-boards <DGX> /tmp/guide-work /tmp/guide-shots en
+node test/editor/guide_shots.js . ../esp32-component-boards <DGX> /tmp/guide-work /tmp/guide-shots ru
+```
+
+Its fonts and pictures are made by that DGX with the computer's FreeType and faces: a picture whose letters differ
+only in their soft edges is the same picture, and need not be taken again.

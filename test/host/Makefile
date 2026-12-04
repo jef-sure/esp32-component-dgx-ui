@@ -360,7 +360,7 @@ run-test_texts: test_texts.py $(ROOT)/tools/dgx_ui_texts.py
 run-test_mcp: test_mcp.py $(ROOT)/tools/dgx_ui_mcp.py $(ROOT)/tools/dgx_ui_serve.py $(ROOT)/tools/skills/dgx-ui-builder/SKILL.md
 	timeout 180 python3 test_mcp.py
 run-test_builder_store: $(ROOT)/test/editor/test_store.js $(BUILDER) $(BUILD)/fontfiles/dgx_fonts-files.txt
-	timeout 300 node $(ROOT)/test/editor/test_store.js $(BUILD)/fontfiles
+	timeout 300 node $(ROOT)/test/editor/test_store.js $(BUILD)/fontfiles $(DGX_ROOT)
 run-test_builder_globals: $(ROOT)/test/editor/test_globals.js $(BUILDER)
 	timeout 120 node $(ROOT)/test/editor/test_globals.js
 run-test_builder_import: $(ROOT)/test/editor/test_import.js $(BUILDER)
