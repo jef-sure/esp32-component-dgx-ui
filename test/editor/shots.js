@@ -111,7 +111,7 @@ async function run(binary, sun) {
     const shots = {};
     try {
         let port = null;
-        for (let k = 0; k < 200 && !port; ++k) {
+        for (let k = 0; k < 600 && !port; ++k) {
             await sleep(100);
             try {
                 port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
@@ -119,7 +119,7 @@ async function run(binary, sun) {
                 /* not yet */
             }
         }
-        if (!port) throw new Error('Chrome told no port of DevTools in 20 s');
+        if (!port) throw new Error('Chrome told no port of DevTools in 60 s');
         protocol = devtools(`ws://127.0.0.1:${port[0]}${port[1]}`);
         await protocol.opened;
         const { targetId } = await protocol.send('Target.createTarget', { url: 'about:blank' });

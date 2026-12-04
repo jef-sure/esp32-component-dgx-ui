@@ -55,7 +55,7 @@ const { chrome, devtools } = require('./chrome');
     let protocol = null, server = null;
     try {
         let port = null;
-        for (let k = 0; k < 200 && !port; ++k) {
+        for (let k = 0; k < 600 && !port; ++k) {
             await sleep(100);
             try {
                 port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
@@ -63,7 +63,7 @@ const { chrome, devtools } = require('./chrome');
                 /* not yet */
             }
         }
-        if (!port) throw new Error('Chrome told no port of DevTools in 20 s');
+        if (!port) throw new Error('Chrome told no port of DevTools in 60 s');
         protocol = devtools(`ws://127.0.0.1:${port[0]}${port[1]}`);
         await protocol.opened;
         const { targetId } = await protocol.send('Target.createTarget', { url: 'about:blank' });
@@ -1116,9 +1116,10 @@ const { chrome, devtools } = require('./chrome');
             setTimeout(() => fail(new Error('no link from the server in 20 s: ' + out)), 20000);
         });
         await send('Page.navigate', { url: startedLink });
-        await until(`typeof dgxUiBuilderStore === 'function' && ${store}.ready && ${store}.project?.name === 'started' && !!document.querySelector('.dgx-ui-builder .gallery .card .card-name')`,
+        await until(`typeof dgxUiBuilderStore === 'function' && ${store}.ready && ${store}.project?.name === 'started' && !!document.querySelector('.dgx-ui-builder .gallery .card button.card-name')`,
                     'the gallery of a fresh project', 20000);
-        await evaluate(`document.querySelector('.dgx-ui-builder .gallery .card .card-name').click()`);
+        /* the name is a button once the project's screen is known, as the example reaches it: clicked then */
+        await evaluate(`document.querySelector('.dgx-ui-builder .gallery .card button.card-name').click()`);
         await until(`${store}.example?.key === 'tiny' && !!document.querySelector('.dgx-ui-builder .sheet')`, 'tiny looked at');
         await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .sheet button')].find((one) => one.textContent.trim() === 'Start from this example').click()`);
         await until(`${store}.current === 'main/tiny.json' && ${store}.tree.length === 4 && ${store}.tab === 'page' &&

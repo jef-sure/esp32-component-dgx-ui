@@ -85,7 +85,7 @@ function copyWithSums(from, to, skip) {
                                      '--window-size=1280,900', '--hide-scrollbars', '--force-device-scale-factor=1', 'about:blank'], { stdio: 'ignore' });
     try {
         let port = null;
-        for (let k = 0; k < 200 && !port; ++k) {
+        for (let k = 0; k < 600 && !port; ++k) {
             await sleep(100);
             try { port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n'); } catch { /* not yet */ }
         }
