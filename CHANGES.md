@@ -1,5 +1,15 @@
 # Changes
 
+## 0.1.17 - 2026-12-04
+
+- The README's quick start and `examples/hello` run by `dgx_ui_run()`; How it works keeps the loop written by hand.
+- docs: How it works gives the usual names of the pages' words, and the README and the API page point to them; the
+  README in a new order, its status at the end.
+- The headers mark each member public, read-only unless said, or private, the library's own; a node's `marks` are
+  private. A widget's number holds for the turn of the loop it was taken in, where widgets are removed.
+- The tests run on GitHub at every push: the suite on the computer, the pages' check, the cookbook, and the examples
+  built for a CYD.
+
 ## 0.1.16 - 2026-12-04
 
 - The builder starts a page from an example: a gallery of pages that work as they are, each tried live, and Start

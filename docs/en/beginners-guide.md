@@ -80,7 +80,7 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 ## 2. Add dgx-ui
 
 ```sh
-idf.py add-dependency "jef-sure/dgx-ui^0.1.16"
+idf.py add-dependency "jef-sure/dgx-ui^0.1.17"
 idf.py reconfigure
 ```
 

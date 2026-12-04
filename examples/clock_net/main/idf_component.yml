@@ -2,5 +2,5 @@ dependencies:
   idf:
     version: ">=5.5"
   jef-sure/boards: "^0.2.5"
-  jef-sure/dgx-ui: "^0.1.16"
+  jef-sure/dgx-ui: "^0.1.17"
   jef-sure/board-setup: "^0.0.2"

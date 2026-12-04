@@ -26,7 +26,7 @@ things in words of their own; their usual names are in [The words of these pages
 
 The words these pages use for some things, and their usual names: [How it works](how-it-works.md#the-words-of-these-pages).
 A member of a struct the headers mark private is the library's own: a program neither reads nor writes it, and it may
-change in any version, 0.1 too. The others are public, read-only unless said. All public names begin with `dgx_ui_` or `DGX_UI_`. Every header has `extern "C"` for C++. Version 0.1.16: the names and
+change in any version, 0.1 too. The others are public, read-only unless said. All public names begin with `dgx_ui_` or `DGX_UI_`. Every header has `extern "C"` for C++. Version 0.1.17: the names and
 the signatures are fixed since 0.1.0; one that would break a program comes only with 0.2.
 
 One task owns a tree. Every call below is made by that task, except those of `dgx_ui_post.h`, which any task may
@@ -838,7 +838,7 @@ of FreeRTOS.
 ## dgx_ui_run.h
 
 The loop a program of one tree runs, ready: the colours of its appearance packed for the screen, its page added as
-the root, then the loop of the task that owns the tree, as [examples/thin_paint](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/examples/thin_paint/main/thin_paint.c)
+the root, then the loop of the task that owns the tree, as [examples/thin_paint](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/examples/thin_paint/main/thin_paint.c)
 writes it: the messages of its queue given to the widgets and to the program, the time, the paint, the sleep till a
 message comes or a widget asks for a moment. With [DGX-DI](https://github.com/jef-sure/esp32-component-dgx-di), the
 touch read at a tick and given to the tree, as `dgx_ui_di_pointer()` gives it; the buttons too, when the program gives a
@@ -2167,7 +2167,7 @@ written before it, a call is `Unknown CMake command` to ESP-IDF. Three make a de
 C when the program is built, by `dgx_ui_c`, the component's tool that runs on the computer; the fourth gives DGX's fonts
 the texts of the pages; the fifth joins sources of the program to the component.
 A recipe: [A description made C when the program is built](cookbook.md#a-description-made-c-when-the-program-is-built);
-the tool's own page: [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/tools/README.md).
+the tool's own page: [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/tools/README.md).
 
 ```cmake
 dgx_ui_tree(<description> [PREFIX <prefix>] [NAMES <names file>] [APPEARANCE <appearance>] [HEADERS <header>...])
