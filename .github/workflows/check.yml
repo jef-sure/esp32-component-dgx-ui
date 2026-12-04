@@ -22,7 +22,7 @@ jobs:
     name: the tests on the computer
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # FreeType, fontconfig and DejaVu for the fonts DGX makes, SDL2 for its window; Chrome, for the builder's page,
       # comes with the runner
       - name: what the tests need
@@ -30,7 +30,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libfreetype-dev pkg-config fontconfig fonts-dejavu-core \
             libsdl2-dev > /dev/null
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # make takes DGX and DGX_DI from the environment
@@ -51,10 +51,10 @@ jobs:
     if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # the component manager keeps what it downloads in .component-cache, kept between runs
       - name: keep the components downloaded
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .component-cache
           key: components-${{ hashFiles('examples/*/main/idf_component.yml') }}
