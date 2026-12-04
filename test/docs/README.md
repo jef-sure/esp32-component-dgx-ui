@@ -107,3 +107,16 @@ node test/editor/guide_shots.js . ../esp32-component-boards <DGX> /tmp/guide-wor
 
 Its fonts and pictures are made by that DGX with the computer's FreeType and faces: a picture whose letters differ
 only in their soft edges is the same picture, and need not be taken again.
+
+## The versions the pages name
+
+Two versions stand in the pages, and `set_version.py` beside the checker writes each in every place at once:
+
+```sh
+python3 test/docs/set_version.py release 0.1.17    # the tree: idf_component.yml, "Version", the tag in full addresses
+python3 test/docs/set_version.py registry 0.1.17   # what a reader installs: every ^ of dgx-ui, the README's registry
+```
+
+A release that goes to the registry runs both with its version; one that does not runs `release` alone, and `registry`
+when the version is uploaded. `check_docs.py` holds the pages to them: a full address to another tag, or a line of
+dgx-ui with ^ that names another version than the others or a later one than the manifest, is a failure.

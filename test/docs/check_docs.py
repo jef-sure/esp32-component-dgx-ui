@@ -342,5 +342,23 @@ for rel in ('editor/README.md', 'editor/preview/README.md', 'tools/README.md', '
     said = links_wrong(path, open(path).read())
     print(f'{"ok  " if not said else "FAIL"} {rel}: links' + ''.join('\n     ' + s for s in said))
     ok &= not said
+# 11. the version a reader installs: every line that asks for dgx-ui with ^, in the pages and in the manifests of the
+# examples, and the README's word of the registry name one version, not later than the manifest's; set_version.py
+# beside this file writes them all
+import set_version
+installs = []
+for rel in set_version.tracked(repo):
+    text = open(os.path.join(repo, rel), encoding='utf-8').read()
+    for pattern in (set_version.INSTALL, set_version.REGISTRY):
+        for match in pattern.finditer(text):
+            installs.append((re.search(set_version.VERSION, match.group(0)).group(0), f'{rel}:{text.count(chr(10), 0, match.start()) + 1}'))
+own = re.search(r'^version:\s*"([^"]+)"', manifest, re.M).group(1)
+named = sorted({version for version, _ in installs}, key=lambda v: tuple(map(int, v.split('.'))))
+later = [v for v in named if tuple(map(int, v.split('.'))) > tuple(map(int, own.split('.')))]
+said = ([] if len(named) == 1 else [f'{v}: ' + ', '.join(where for version, where in installs if version == v) for v in named]) + \
+       [f'{v} is later than the manifest\'s {own}' for v in later]
+print(f'{"ok  " if installs and not said else "FAIL"} the version installed: {", ".join(named) or "none"} in {len(installs)} places' +
+      ''.join('\n     ' + s for s in said) + ('' if not said else '\n     test/docs/set_version.py registry <version> writes them all'))
+ok &= bool(installs) and not said
 print('ALL OK' if ok else 'SOME CHECKS FAILED')
 sys.exit(0 if ok else 1)

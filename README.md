@@ -62,7 +62,7 @@ void ui_loop(dgx_ui_t *ui, dgx_ui_paint_t *paint, QueueHandle_t queue)
 ## Status
 
 Version 0.1.16. The [ESP Component Registry](https://components.espressif.com/components/jef-sure/dgx-ui) has it as
-`jef-sure/dgx-ui`, at 0.1.15: the registry gets a version when a stretch of work is finished. Its API is fixed since 0.1.0: one that would break a program is 0.2, and 0.1 only mends and adds. What it has is listed under [What is in it](#what-is-in-it), what it leaves to other libraries under
+`jef-sure/dgx-ui`, at 0.1.16: the registry gets a version when a stretch of work is finished. Its API is fixed since 0.1.0: one that would break a program is 0.2, and 0.1 only mends and adds. What it has is listed under [What is in it](#what-is-in-it), what it leaves to other libraries under
 [What it leaves to others](#what-it-leaves-to-others).
 
 ## Quick start
@@ -71,10 +71,10 @@ In `main/idf_component.yml` of the project:
 
 ```yaml
 dependencies:
-  jef-sure/dgx-ui: "^0.1.15"
+  jef-sure/dgx-ui: "^0.1.16"
 ```
 
-or `idf.py add-dependency "jef-sure/dgx-ui^0.1.15"`, which writes that line.
+or `idf.py add-dependency "jef-sure/dgx-ui^0.1.16"`, which writes that line.
 
 It needs ESP-IDF 5.2 or later and DGX 0.12.13 or a later 0.12; DGX comes by itself, from the registry. Start with
 [Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.16/docs/en/getting-started.md): a round CO2 scale fed by an SCD41 sensor from a task of its own,
