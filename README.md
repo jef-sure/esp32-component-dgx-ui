@@ -255,4 +255,5 @@ Version 0.1.17. The [ESP Component Registry](https://components.espressif.com/co
 
 ## License
 
-MIT, see [LICENSE](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/LICENSE).
+MIT, see [LICENSE](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/LICENSE). The font of the icons, `icons/`, is Material
+Symbols of Google under the Apache License 2.0: [icons/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/icons/README.md).

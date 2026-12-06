@@ -2,8 +2,18 @@
 
 ## Unreleased
 
+- Icons: Material Symbols Rounded of Google, filled, in `icons/` (Apache 2.0), and `dgx_ui_icons.h`, each icon by its name,
+  `DGX_UI_ICON_WIFI`. A font of them is made by DGX of `DGX_UI_ICONS_FONT`; `dgx_ui_texts(... ICONS)` gives it the icons
+  of the pages alone, and `dgx_ui_icons()` the icons the program writes, by their names.
+- The builder of pages offers the icons as a face of "Add a font", and chooses an icon by its name, drawn in the font,
+  for a text or for the icons the program writes.
+- The builder: "in a row" checked unchecks "in a column", and back; "stretch" of a widget in a row is called "to the
+  full height".
 - docs: the beginner's guide goes on to step 13, the temperature and the humidity of an AHT10 sensor in the lower third
   of the clock, read by the program in a task of its own; with boards 0.2.7.
+- docs: in the beginner's guide the Wi-Fi sign of step 11 and the signs of the readings of step 13 are icons, the
+  readings in two lines; step 3 tells what to do with a board the catalog of boards has not, a development board with
+  a display module among them (with touch from boards 0.2.8).
 
 ## 0.1.17 - 2026-12-04
 

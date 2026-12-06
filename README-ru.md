@@ -257,4 +257,5 @@ void app_main(void)
 
 ## Лицензия
 
-MIT, см. [LICENSE](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/LICENSE).
+MIT, см. [LICENSE](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/LICENSE). Шрифт иконок, `icons/`, — Material Symbols
+от Google под лицензией Apache 2.0: [icons/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/icons/README.md).

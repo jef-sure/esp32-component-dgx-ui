@@ -820,7 +820,11 @@ const boxOf = (store, widgetPath) => {
         check(keys().includes('value') && keys().includes('step') && store.verdicts.page.code === 0, 'a scrolling box: its offset and step offered, taken: ' +
               JSON.stringify([keys(), store.verdicts.page]));
         store.undo();
-        check(!keys().includes('value') && store.files['main/s.json'].text === page, 'undone');
+        check(!keys().includes('value') && store.files['main/s.json'].text === page, 'undone');        const flagsOf = () => JSON.parse(store.files['main/s.json'].text).tree.flags;
+        check(store.toggleWord('flags', 'row') && same(flagsOf(), ['row']), 'a row checked: the column unchecked by it: ' + JSON.stringify(flagsOf()));
+        check(store.toggleWord('flags', 'column') && same(flagsOf(), ['column']), 'and back: ' + JSON.stringify(flagsOf()));
+        check(store.toggleWord('flags', 'stretch') && same(flagsOf(), ['column', 'stretch']) && store.toggleWord('flags', 'stretch'),
+              'another word keeps the column');
     }
 
     /* ---- the screen from the configuration: the display's names of boards first, the build's sdkconfig, else the
@@ -1248,6 +1252,50 @@ const boxOf = (store, widgetPath) => {
         two.files['main/look.json'].text = two.files['main/look.json'].text.replace('["small"]', '["big", "small"]');
         await two.makeFonts();
         check(asked.length === 2 && same(asked[1].map((one) => [one.name, one.letters]), [['big', '012:ab']]), 'a style given a font: that font made again, no other: ' + JSON.stringify(asked[1]));
+    }
+
+    /* ---- the icons dgx-ui brings: their need read and written, SOURCE ${DGX_UI_ICONS_FONT} and dgx_ui_texts(... ICONS), the
+       icons the program writes by their names, dgx_ui_icons(); their font of the icons of the pages and of those names
+       alone; not asked while it has none; a plan of no icon refused ---- */
+    {
+        const { run } = await storeOf({});
+        const ICONS_FACE = run('dgxUiBuilderStore.ICONS_FACE');
+        const read = run(`dgxUiBuilderStore.cmakeCalls('main/CMakeLists.txt', ${JSON.stringify(['dgx_ui_texts(icons_texts icons ICONS)',
+            'dgx_ui_icons(icons_more wifi settings)', 'dgx_font_need(icons SIZE 40px BITS 4 SOURCE ${DGX_UI_ICONS_FONT} TEXTS ${icons_texts} ${icons_more})'].join('\n'))})`);
+        const need = read.fontNeeds[0];
+        check(read.fontNeeds.length === 1 && need.postscript === ICONS_FACE && same(need.pageTexts, ['icons']) && same(need.icons, ['wifi', 'settings']) &&
+              need.made === 'now' && read.notUnderstood.length === 0, 'the need of the icons read, those the program writes by their names: ' + JSON.stringify(read));
+        const names = [['wifi', 0xe63e], ['settings', 0xe8b8], ['device_thermostat', 0xe1ff], ['humidity_percentage', 0xf87e]];
+        const icons = async () => ({ names, font: new ArrayBuffer(0) });
+        const glyph = (name) => String.fromCodePoint(names.find((one) => one[0] === name)[1]);
+        const font = fs.readFileSync(path.join(fontDirectory, 'DejaVuSansBook32.dgxf')).toString('base64');
+        const asked = [], makeFonts = async (fonts) => (asked.push(fonts), { files: Object.fromEntries(fonts.map((one) => [`dgx_font_${one.name}`, font])) });
+        const colors = '"colors": {"paper": "#000000", "ink": "#ffffff", "fill": "#111111", "border": "#222222"}';
+        const lists = 'idf_component_register()\ndgx_ui_appearance(look.json)\ndgx_ui_tree(home.json APPEARANCE look.json)\n' +
+                      'dgx_ui_texts(body_texts body)\ndgx_font_need(body SIZE 16px POSTSCRIPT DejaVuSans TEXTS ${body_texts})\n' +
+                      'dgx_ui_texts(icons_texts icons ICONS)\ndgx_ui_icons(icons_more wifi)\n' +
+                      'dgx_font_need(icons SIZE 40px BITS 4 SOURCE ${DGX_UI_ICONS_FONT} TEXTS ${icons_texts} ${icons_more})\n';
+        const look = `{"dgx-ui": 1, "name": "look", ${colors}, "styles": {"text": {"fonts": ["body"]}, "icon": {"fonts": ["icons"]}}}\n`;
+        const page = (children) => `{"dgx-ui": 1, "name": "home", "tree": {"kind": "box", "children": ${JSON.stringify(children)}}}\n`;
+        const shown = [{ kind: 'label', text: 'Hi' }, { kind: 'label', text: glyph('device_thermostat'), style: 'icon' },
+                       { kind: 'label', text: 'x' + glyph('humidity_percentage'), style: 'icon' }];
+        const { store } = await storeOf({ 'main/CMakeLists.txt': bytes(lists), 'main/look.json': bytes(look), 'main/home.json': bytes(page(shown)) },
+                                        'project', true, { makeFonts, icons });
+        const wanted = [glyph('device_thermostat'), glyph('wifi'), glyph('humidity_percentage')].sort().join('');
+        check(asked.length === 1 && same(asked[0].map((one) => [one.name, one.postscript, one.letters]), [['body', 'DejaVuSans', 'Hi'], ['icons', ICONS_FACE, wanted]]),
+              'the font of the icons: the icons of its texts alone, and those the program writes, by their names: ' + JSON.stringify(asked));
+        asked.length = 0;
+        const { store: none } = await storeOf({ 'main/CMakeLists.txt': bytes(lists.replace('dgx_ui_icons(icons_more wifi)\n', '').replace(' ${icons_more}', '')),
+                                                 'main/look.json': bytes(look), 'main/home.json': bytes(page([{ kind: 'label', text: 'Hi' }])) },
+                                               'project', true, { makeFonts, icons });
+        check(asked.length === 1 && same(asked[0].map((one) => one.name), ['body']) && none.fontsNow.icons?.state === 'empty',
+              'a font of icons with none yet: not asked, the others made: ' + JSON.stringify(asked) + JSON.stringify(none.fontsNow));
+        const one = { name: 'more', postscript: ICONS_FACE, size: 40, bits: 4, letters: '', folder: 'main' };
+        check(store.newFontPlan(one).wrong !== null, 'a plan of icons with no icon refused: ' + JSON.stringify(store.newFontPlan(one)));
+        await store.loadIcons();
+        const plan = store.newFontPlan({ ...one, letters: glyph('wifi') + glyph('settings') });
+        check(plan.wrong === null && plan.call === 'dgx_ui_texts(more_texts more ICONS) dgx_ui_icons(more_more wifi settings) ' +
+              'dgx_font_need(more SIZE 40px BITS 4 SOURCE ${DGX_UI_ICONS_FONT} TEXTS ${more_texts} ${more_more})', 'the plan of icons, by their names: ' + plan.call);
     }
 
     /* ---- the size of a font: the builder's change of a CMakeLists held to the server's on texts made at random; a percent read

@@ -120,6 +120,22 @@ back when the form closes. "Remove" beside a font takes its need and its `dgx_ui
 again, each found as a line of its own, `dgx_fonts_files()` kept; a font a style of an appearance names is kept, and
 the style is named.
 
+**The icons.** Among the faces is "Material Symbols Rounded · Fill · icons of dgx-ui", the font of icons the component
+brings ([dgx_ui_icons.h](../docs/en/api.md#dgx_ui_iconsh)). Chosen, the form writes the need of its file and the texts of
+its icons alone:
+
+```cmake
+dgx_ui_texts(icons_texts icons ICONS)
+dgx_ui_icons(icons_more wifi settings)
+dgx_font_need(icons SIZE 40px BITS 4 SOURCE ${DGX_UI_ICONS_FONT} TEXTS ${icons_texts} ${icons_more})
+```
+
+"Icon…" under "Letters besides" opens the choice of an icon: found by a part of its name, each drawn in the font; a
+click adds it to the letters, the icons the program writes, which the form writes by their names, `dgx_ui_icons()`. A font of icons takes one at least: DGX makes no font of no
+character. A style of the appearance whose font is the icons draws them, and "Icon…" under the text of a widget makes
+its text the icon chosen; the tree and the heading name it, `[device_thermostat]`. A font of icons none of whose icons
+a page shows yet is not made for the panel: "nothing to draw in it yet".
+
 [From a terminal](#from-a-terminal), the builder makes such a font at once, by the maker of fonts of the project's
 own DGX, and draws it: a need of a face by its PostScript name and a size in pixels, of the letters of its texts as
 the builder holds them, edits not saved among them, two seconds after the last edit. While the pages are made, a font

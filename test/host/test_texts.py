@@ -2,7 +2,8 @@
 """
 test_texts.py: tools/dgx_ui_texts.py, the texts of the pages that go to a font: by the style a text names, by the first
 of the appearance, to the fonts of each variant of it; a font of C given by a names file; a text of no appearance and one
-of a style of the program's to every font, every text to a font no style has; names and words of a description to none;
+of a style of the program's to every font, every text to a font no style has; a font of icons, --icons, the icons of
+the texts alone; names and words of a description to none;
 the file written only when it changes, the stamp always; the refusals. The builder's own reading, the same rule, is held
 to it by test/editor/test_store.js.
 """
@@ -61,6 +62,13 @@ with tempfile.TemporaryDirectory(prefix="dgx-ui-texts-") as work:
     check(run("body", *named) == ["Часы", "in", "own"], "by a names file: a font with no C")
     bare = write("bare.json", {"dgx-ui": 1, "colors": {}})
     check(run("timer", "-p", page, "-a", bare) == ["12:34", "Часы", "in", "own"], "an appearance of no style: every text")
+    # a font of icons: of the texts their icons alone, the characters of the private use areas; a text of none left out
+    iconic = write("icons.json", {"dgx-ui": 1, "tree": {"kind": "box", "children": [label("\ue1ff", "icon"), label("21 \uf87e %", "icon"),
+                                                                                  label("\U000f0001", "icon"), label("no icon", "icon")]}})
+    iconic_look = write("iconic.json", {"dgx-ui": 1, "styles": {"icon": {"fonts": ["icons"]}, "text": {"fonts": ["text"]}}})
+    check(run("icons", "--icons", "-p", iconic, "-a", iconic_look) == ["\ue1ff", "\uf87e", "\U000f0001"], "--icons: the icons of each text alone")
+    check(run("icons", "--icons", *both) == [], "--icons: a font no style has takes no letter, as no text has an icon")
+    check(run("other", "-p", iconic, "-a", iconic_look) == ["\ue1ff", "21 \uf87e %", "\U000f0001", "no icon"], "without --icons, a font no style has: every text whole")
     odd = write("odd.json", {"dgx-ui": 1, "tree": {"kind": "box", "text": 5, "children": ["x", 7, {"kind": "label", "text": "a\nb", "style": 3}]}})
     check(run("timer", "-p", odd, "-a", look) == ["a", "b"], "values of other types passed by, a text of two lines kept")
 

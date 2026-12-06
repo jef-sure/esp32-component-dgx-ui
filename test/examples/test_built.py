@@ -20,8 +20,9 @@ An example of CUTS is run again with the first steps of its script alone, and a 
 whole run's held to colours of its appearance: where the whole run comes back to the picture it began with, the cut
 one shows that the way went somewhere.
 
-Weather reads sensors by two calls of boards, board_sensor_find() and board_sensor_read(). While the boards given has
-them not, its copy is built with the stand-in board_sensor.c beside this file, and the line says so. It is run on a
+Weather reads sensors by two calls, board_sensor_find() and board_sensor_read(). While the boards given has not the
+second (from 0.2.6 it has a board_sensor_find() of its own, by role, and no read), its copy is built with the stand-in
+board_sensor.c beside this file, its two calls under names of their own, and the line says so. It is run on a
 board with no sensor, then on one with an SCD40 (BOARD_SENSOR_STANDIN=scd40): the two pictures differ.
 
 An example that asks for jef-sure/board-setup takes it from the folder BOARD_SETUP names, copied as dgx-ui and boards
@@ -211,7 +212,7 @@ def shows(ppm, point, colour):
 def sensors_stood_in(project, boards):
     """Whether the copy of an example that reads sensors was given the stand-in, as the boards given has not the calls."""
     folder, _ = boards_of(project, boards)
-    if folder is None or "board_sensor_find" in (folder / "include" / "boards.h").read_text():
+    if folder is None or "board_sensor_read" in (folder / "include" / "boards.h").read_text():
         return False
     here = pathlib.Path(__file__).resolve().parent
     for name in ("board_sensor.h", "board_sensor.c"):

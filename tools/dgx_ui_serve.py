@@ -45,6 +45,12 @@ import threading
 import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # the copy of dgx-ui this runs from
+# the font of the icons dgx-ui brings (icons/README.md): a face of its own in Add a font, written into a need by the
+# variable its project_include.cmake sets, made for the panel of the file of this copy
+ICONS_FACE = "dgx-ui.icons"
+ICONS_FONT = ROOT / "icons" / "MaterialSymbolsRounded-Fill.ttf"
+ICONS_NAMES = ROOT / "icons" / "material_symbols.codepoints"
+ICONS_SOURCE = "${DGX_UI_ICONS_FONT}"
 UMASK = os.umask(0o022)  # the process's umask, read once at the start, when no other thread makes a file
 os.umask(UMASK)
 ADDRESS = "127.0.0.1"  # this computer only: bound to it, and the Host of every request
@@ -912,8 +918,24 @@ def machine_faces():
         family, _, style = rest.partition("\t")
         if POSTSCRIPT_NAME.fullmatch(name) and family and name not in faces:
             faces[name] = {"postscript": name, "family": family, "style": style}
-    listed = sorted(faces.values(), key=lambda one: (one["family"].casefold(), one["style"].casefold(), one["postscript"]))
-    return listed[:MOST_FACES], None
+    listed = sorted(faces.values(), key=lambda one: (one["family"].casefold(), one["style"].casefold(), one["postscript"]))[:MOST_FACES]
+    if ICONS_FONT.is_file():
+        listed.append({"postscript": ICONS_FACE, "family": "Material Symbols Rounded", "style": "Fill", "icons": True})
+    return listed, None
+
+
+def icons_named():
+    """The icons of the font dgx-ui brings, by their names: [[name, code]], in the order of its codepoints; [] for none."""
+    try:
+        lines = ICONS_NAMES.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    found = []
+    for line in lines:
+        words = line.split()
+        if len(words) == 2 and re.fullmatch(r"[a-z0-9_]+", words[0]) and re.fullmatch(r"[0-9a-f]{4,5}", words[1]):
+            found.append([words[0], int(words[1], 16)])
+    return found
 
 
 def dgx_fonts_tool(root):
@@ -1042,6 +1064,8 @@ def face_charset(postscript):
 def stock_of(letters, postscript):
     """The letters a font for the panel is made with besides those asked: STOCK and the alphabets of their scripts, of
     those the face has."""
+    if postscript == ICONS_FACE:
+        return set()  # the icons have no letters of a script
     points = set(STOCK)
     for (low, high), alphabet in STOCK_SCRIPTS:
         if any(low <= ord(c) <= high for c in letters):
@@ -1109,7 +1133,8 @@ def write_needs(folder, wanted):
     """DGX's file of needs of the fonts wanted, [(the font, _, its letters)], needs.txt in the folder."""
     lines = []
     for k, (one, _, letters) in enumerate(wanted):
-        lines += [f"need pool{k}", f"size {one['size']}px", f"postscript {one['postscript']}"]
+        face = f"source {ICONS_FONT}" if one["postscript"] == ICONS_FACE else f"postscript {one['postscript']}"
+        lines += [f"need pool{k}", f"size {one['size']}px", face]
         lines += [f"bits {one['bits']}"] if one.get("bits", 1) != 1 else []
         # the letters as one line, a space never last, where a reading might drop it
         line = "".join(sorted(letters - {" "})) + (" x" if " " in letters else "")
@@ -1269,7 +1294,7 @@ def set_font_size(root, asked):
 
 def without_need(listed, name):
     """A CMakeLists' text, a font's need taken out: its line, a line of the call alone and its comment, and the line
-    dgx_ui_texts(<name>_texts <name>) where there is one. dgx_fonts_files() is kept. (the text, the line of the need), or
+    dgx_ui_texts(<name>_texts <name>) and dgx_ui_icons(<name>_more ...) where they are. dgx_fonts_files() is kept. (the text, the line of the need), or
     (None, what is wrong)."""
     clean, found = without_comments(listed), []
     for call in NEED_CALL.finditer(clean):
@@ -1286,11 +1311,17 @@ def without_need(listed, name):
         return None, f"the need of the font {name} is not a line of its own: taken out by hand"
     line = clean.count("\n", 0, start) + 1
     after, kept = listed[:start] + listed[end:], clean[:start] + clean[end:]
-    texts = list(re.finditer(rf"^[ \t]*dgx_ui_texts[ \t]*\([ \t]*{re.escape(name)}_texts[ \t]+{re.escape(name)}[ \t]*\)[ \t]*\r?(?:\n|$)",
+    texts = list(re.finditer(rf"^[ \t]*dgx_ui_texts[ \t]*\([ \t]*{re.escape(name)}_texts[ \t]+{re.escape(name)}(?:[ \t]+ICONS)?[ \t]*\)[ \t]*\r?(?:\n|$)",
                              kept, re.MULTILINE | re.IGNORECASE))
     if len(texts) == 1:
         after = after[:texts[0].start()] + after[texts[0].end():]
         line -= texts[0].start() < start
+        kept = kept[:texts[0].start()] + kept[texts[0].end():]
+    # and the line of the icons the program writes, dgx_ui_icons(<name>_more ...), of a font of the icons
+    icons = list(re.finditer(rf"^[ \t]*dgx_ui_icons[ \t]*\([ \t]*{re.escape(name)}_more[ \t][^)\n]*\)[ \t]*\r?(?:\n|$)", kept, re.MULTILINE | re.IGNORECASE))
+    if len(icons) == 1:
+        after = after[:icons[0].start()] + after[icons[0].end():]
+        line -= icons[0].start() < start
     return (after, line), None
 
 
@@ -1318,7 +1349,8 @@ def font_call(one, texts=()):
     """The need of a font in a CMakeLists: dgx_font_need() of its size in pixels, its face by its PostScript name, the
     texts it carries, files of the component or the variable of a dgx_ui_texts(), and its letters."""
     call = f"dgx_font_need({one['name']} SIZE {one['size']}px" + (f" BITS {one['bits']}" if one.get("bits", 1) != 1 else "")
-    call += f" POSTSCRIPT {one['postscript']}" + ("".join(f" {word}" for word in ["TEXTS", *texts]) if texts else "")
+    face = f" SOURCE {ICONS_SOURCE}" if one["postscript"] == ICONS_FACE else f" POSTSCRIPT {one['postscript']}"
+    call += face + ("".join(f" {word}" for word in ["TEXTS", *texts]) if texts else "")
     return call + (f' LETTERS "{one["letters"]}"' if one.get("letters") else "") + ")"
 
 
@@ -1337,9 +1369,16 @@ def new_font(root, asked):
     letters = asked.get("letters", "")
     if LETTERS_OUT.search(letters):
         return None, 'a font\'s letters carry no ", \\, $ nor ;: put such a character into a file of TEXTS'
-    texts, pages = asked.get("texts", []), asked.get("pages", False)
+    texts, pages, icons = asked.get("texts", []), asked.get("pages", False), asked.get("icons", [])
     if not isinstance(pages, bool):
         return None, "pages: true or false"
+    if not isinstance(icons, list) or len(icons) > 256 or not all(isinstance(one, str) for one in icons):
+        return None, "the icons of a font: at most 256 names"
+    if icons:
+        known = {one for one, _ in icons_named()}
+        unknown = [one for one in icons if one not in known]
+        if asked["postscript"] != ICONS_FACE or unknown:
+            return None, f"icons of the font of the icons dgx-ui brings, by their names: {', '.join(unknown) or asked['postscript']}"
     if not isinstance(texts, list) or len(texts) > 64:
         return None, "the texts of a font: at most 64 files"
     for word in texts:
@@ -1349,7 +1388,7 @@ def new_font(root, asked):
     problem = percent_problem(asked.get("percent"))
     if problem:
         return None, problem
-    if not letters and not texts and not pages:
+    if not letters and not texts and not pages and not icons:
         return None, "a font of no letters: name its texts or its letters"
     every = project_lists(root)
     named = {match.group(1).casefold() for text in every.values()
@@ -1357,8 +1396,10 @@ def new_font(root, asked):
     if asked["name"].casefold() in named:
         return None, f"a font {asked['name']} is needed already"
     variable = f"{asked['name']}_texts"
-    call = font_call(asked, [*(["${" + variable + "}"] if pages else []), *texts])
-    needed = [f"dgx_ui_texts({variable} {asked['name']})"] * pages + [call + (f"  # {size_note(asked['percent'])}" if asked.get("percent") else "")]
+    more = f"{asked['name']}_more"
+    call = font_call(asked, [*(["${" + variable + "}"] if pages else []), *(["${" + more + "}"] if icons else []), *texts])
+    only = " ICONS" if asked["postscript"] == ICONS_FACE else ""
+    needed = [f"dgx_ui_texts({variable} {asked['name']}{only})"] * pages + ([f"dgx_ui_icons({more} {' '.join(icons)})"] if icons else []) + [call + (f"  # {size_note(asked['percent'])}" if asked.get("percent") else "")]
     files = not any(FILES_CALL.search(text) for text in every.values())
     after = with_lines(listed, needed + (["dgx_fonts_files()"] if files else []))
     write_file(root, lists, after.encode())
@@ -1912,6 +1953,20 @@ class Calls:
         if path == "/project/faces":
             faces, problem = machine_faces()
             return self.answer(request, 400, {"error": problem}) if problem else self.answer(request, 200, faces)
+        if path == "/project/icons":
+            return self.answer(request, 200, icons_named())
+        if path == "/project/icons.ttf":
+            if not ICONS_FONT.is_file():
+                return self.answer(request, 404)
+            body = ICONS_FONT.read_bytes()
+            request.send_response(200)
+            request.send_header("Content-Type", "font/ttf")
+            request.send_header("Content-Length", str(len(body)))
+            request.send_header("Cache-Control", "max-age=86400")
+            request.send_header("X-Content-Type-Options", "nosniff")
+            request.end_headers()
+            request.wfile.write(body)
+            return None
         if path == "/project/list":
             rel, problem = self.path_asked(address, listing=True)
             if problem:

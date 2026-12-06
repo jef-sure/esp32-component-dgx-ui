@@ -15,7 +15,10 @@ in managed_components/jef-sure__dgx with its CHECKSUMS.json written here as the 
   of letters; nothing written when refused;
 - an appearance for a page: its file, dgx_ui_appearance() before the page's line, APPEARANCE in the call, a CRLF file's
   line ends kept; refused: a page with one, two calls of the page, a call of two lines, a file there;
-- the same over HTTP: the faces, a font made, a need, an appearance.
+- the icons dgx-ui brings, icons/: a face of their own among those of the computer; a font of them made of the file by the
+  same maker, of icons alone, no stock; its need SOURCE ${DGX_UI_ICONS_FONT}, with dgx_ui_texts(... ICONS) and the icons the
+  program writes by their names, dgx_ui_icons(), taken out as another; icons of no such name, or for another face, refused;
+- the same over HTTP: the faces, a font made, a need, an appearance, the names of the icons and their font.
 """
 import base64
 import hashlib
@@ -69,6 +72,10 @@ try:
     faces, said = serve.machine_faces()
     check(faces and any(one["postscript"] == "DejaVuSans" for one in faces) and len({one["postscript"] for one in faces}) == len(faces),
           f"the faces of the computer, one a name, DejaVuSans among them: {said}")
+
+    icons = [one for one in faces or [] if one.get("icons")]
+    check(len(icons) == 1 and icons[0]["postscript"] == serve.ICONS_FACE and faces[-1] is icons[0],
+          f"the icons dgx-ui brings: a face of their own, last: {icons}")
 
     # fonts made, and the pool
     body = {"name": "body", "size": 16, "bits": 4, "postscript": "DejaVuSans", "letters": "Hello"}
@@ -126,6 +133,15 @@ try:
         started_at = time.monotonic()
         got, printed = serve.run_apart([sys.executable, "-I", "-c", text], str(work), {"PATH": os.environ["PATH"]}, 2)
         check(got == code and len(printed) <= serve.WRITER_SAID and time.monotonic() - started_at < 20, f"a maker bounded: {got} {len(printed)} {time.monotonic() - started_at:.1f} s")
+    # a font of the icons: made of their file, of the icons asked alone, no stock
+    thermostat, wifi = chr(0xE1FF), chr(0xE63E)
+    made, said = serve.make_fonts(root, {"fonts": [{"name": "icons", "size": 40, "bits": 4, "postscript": serve.ICONS_FACE, "letters": thermostat + wifi}]})
+    font = base64.b64decode((made or {}).get("files", {}).get("dgx_font_icons", ""))
+    check(made and made["made"] == ["icons"] and font[:4] == b"DGXF" and int.from_bytes(font[24:28], "little") == 2,
+          f"a font of the icons, of the two asked: {said}")
+    check(serve.stock_of(thermostat, serve.ICONS_FACE) == set(), "the icons have no stock")
+    names = serve.icons_named()
+    check(len(names) > 4000 and ["device_thermostat", 0xE1FF] in names and ["wifi", 0xE63E] in names, f"the names of the icons: {len(names)}")
     # a stock with a letter the face has not: the font of the letters asked is made all the same
     stock = serve.stock_of
     serve.stock_of = lambda letters, face: {chr(0x4E2D)}
@@ -174,6 +190,19 @@ try:
         made, said = serve.new_font(root, asked)
         check(made is None and words in said, f"a need refused with \"{words}\": {said}")
     check(lists.read_text() == written, "nothing written of a need refused")
+
+    # a need of the icons: their file by the variable of project_include.cmake, their texts by dgx_ui_texts(... ICONS);
+    # taken out as another
+    icons_need = {"name": "icons", "size": 40, "bits": 4, "postscript": serve.ICONS_FACE, "folder": "main", "pages": True, "letters": ""}
+    for asked, words in ((dict(icons_need, icons=["wifi", "no_such_icon"]), "no_such_icon"), (dict(body, name="x", folder="main", icons=["wifi"]), "DejaVuSans")):
+        made, said = serve.new_font(root, asked)
+        check(made is None and words in said and lists.read_text() == written, f"icons refused, saying \"{words}\": {said}")
+    made, said = serve.new_font(root, dict(icons_need, icons=["wifi", "settings"]))
+    check(made and lists.read_text() == written + "dgx_ui_texts(icons_texts icons ICONS)\ndgx_ui_icons(icons_more wifi settings)\n" +
+          "dgx_font_need(icons SIZE 40px BITS 4 SOURCE ${DGX_UI_ICONS_FONT} TEXTS ${icons_texts} ${icons_more})\n" and made["from"].endswith(":" + str(written.count("\n") + 3)),
+          f"a need of the icons, those the program writes by their names: {made} {said}")
+    made, said = serve.remove_font(root, {"lists": "main/CMakeLists.txt", "name": "icons"})
+    check(made and lists.read_text() == written, f"the need of the icons taken out with its dgx_ui_texts() and dgx_ui_icons(): {said} {lists.read_text()[-200:]}")
 
     # a font taken out: its need and its dgx_ui_texts(), dgx_fonts_files() kept; a need not of a line of its own, or none,
     # refused, nothing written
@@ -337,6 +366,10 @@ try:
     lists.write_text(lists.read_text() + "dgx_ui_tree(three.json)\n")
     status, answer = call("POST", "/project/appearance", json.dumps({"folder": "main", "page": "three.json", "name": "night", "text": look}).encode())
     check(status == 200 and "dgx_ui_tree(three.json APPEARANCE night.json)" in lists.read_text(), f"an appearance over HTTP: {status} {answer}")
+    status, answer = call("GET", "/project/icons")
+    check(status == 200 and ["wifi", 0xE63E] in json.loads(answer), f"the names of the icons over HTTP: {status}")
+    status, answer = call("GET", "/project/icons.ttf")
+    check(status == 200 and answer == serve.ICONS_FONT.read_bytes(), f"the font of the icons over HTTP: {status} {len(answer)}")
     status, answer = call("POST", "/project/font", b"not json")
     check(status == 400, "not JSON refused")
 finally:

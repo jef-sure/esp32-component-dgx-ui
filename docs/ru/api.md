@@ -22,6 +22,7 @@
 | [`dgx_ui_load.h`](#dgx_ui_loadh) | дерево из описания в JSON |
 | [`dgx_ui_di.h`](#dgx_ui_dih) | касание DGX-DI как указатель дерева; его клавиатура для поля |
 | [`dgx_ui_appearance.h`](#dgx_ui_appearanceh) | цвета, стили текста и облики из описания в JSON, одного на все страницы |
+| [`dgx_ui_icons.h`](#dgx_ui_iconsh) | иконки Material Symbols по именам, для текстов шрифта иконок |
 | [`dgx_ui_picture_file.h`](#dgx_ui_picture_fileh) | картинки из файла DGX, который при сборке сделан из PNG, прочитанные на месте в таблицу картинок виджетов |
 | [`project_include.cmake`](#project_includecmake) | четыре вызова CMake: описания, файлы имён и внешний вид, переведённые на C при сборке программы, и тексты страниц для шрифтов |
 
@@ -2185,6 +2186,38 @@ typedef struct dgx_ui_picture_file_t {
 прозрачностью, которую виджет рисует другим обликом библиотеки, а не `soft_picture`. Где сделанный C этого не видит, в
 описании, загруженном во время работы программы, тот облик рисует бумагу и один раз пишет об этом в журнал.
 
+## dgx_ui_icons.h
+
+Иконки, которые приносит dgx-ui: Material Symbols Rounded от Google с заливкой — шрифт из 4304 иконок в папке `icons/`
+компонента, под лицензией Apache 2.0 ([icons/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/icons/README.md)). Иконка — знак шрифта
+из области частного использования Unicode, и текст рисует её как любой знак: надпись, кнопка, поле. При сборке программы
+DGX делает из файла шрифт только из тех иконок, которые программа показывает, нужного по заявке размера, с мягкими
+краями в 4 бита; цвет — чернила облика текста, как у букв. Две иконки по 40 пикселей весят около 1 КБ.
+
+```cmake
+dgx_ui_texts(icons_texts icons ICONS)
+dgx_ui_icons(icons_more wifi wifi_off settings)
+dgx_font_need(icons SIZE 40px BITS 4 SOURCE ${DGX_UI_ICONS_FONT} TEXTS ${icons_texts} ${icons_more})
+```
+
+`DGX_UI_ICONS_FONT` — путь к шрифту, его задаёт `project_include.cmake` компонента. Стиль внешнего вида со шрифтом
+`icons` рисует иконку: её показывает надпись этого стиля, у которой текст — иконка. Построитель страниц выбирает иконку
+по имени и рисует её на панели. `ICONS` отдаёт заявке из текстов страниц одни иконки. Иконки, которые пишет программа и
+не показывает ни одна страница, называют по именам в `dgx_ui_icons()`: она записывает в переменную файл с их знаками для
+`TEXTS`; имя, которого нет среди иконок, останавливает настройку сборки. Эту строку построитель пишет из формы шрифта.
+
+Заголовок даёт каждую иконку по имени, строкой её UTF-8, для текстов программы:
+
+```c
+#include "dgx_ui_icons.h"
+
+dgx_ui_text_set(ui, wifi_sign, connected ? DGX_UI_ICON_WIFI : DGX_UI_ICON_WIFI_OFF);
+```
+
+Имена — как в источнике, `icons/material_symbols.codepoints`, заглавными буквами: `DGX_UI_ICON_DEVICE_THERMOSTAT`,
+`DGX_UI_ICON_SETTINGS`. Строка заголовка — литерал и склеивается с другими: `DGX_UI_ICON_WIFI " CLOCK"`. В заголовке
+одни макросы: программа платит только за иконки, которые есть в её шрифте.
+
 ## project_include.cmake
 
 Пять вызовов для `CMakeLists.txt` компонента, в том числе `main` программы, после `idf_component_register()`; вызов,
@@ -2199,7 +2232,8 @@ typedef struct dgx_ui_picture_file_t {
 dgx_ui_tree(<description> [PREFIX <prefix>] [NAMES <names file>] [APPEARANCE <appearance>] [HEADERS <header>...])
 dgx_ui_names(<names file> [PREFIX <prefix>] [APPEARANCE <appearance>] [HEADERS <header>...])
 dgx_ui_appearance(<appearance> [PREFIX <prefix>] [NAMES <names file>] [HEADERS <header>...])
-dgx_ui_texts(<variable> <font>)
+dgx_ui_texts(<variable> <font> [ICONS])
+dgx_ui_icons(<variable> <icon>...)
 dgx_ui_program(<source>...)
 ```
 
@@ -2233,6 +2267,11 @@ dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSans TEXTS ${timer_texts}
 программы. Шрифт, которого нет ни в одном стиле, получает все тексты. Того, что пишет программа, что человек набирает в
 поле, и текстов, чей стиль программа меняет, в страницах нет: их буквы указывают в `LETTERS` заявки. Страница, которую
 программа загружает во время работы, не отдана `dgx_ui_tree()`: её тексты — собственные `TEXTS` заявки.
+
+Шрифт иконок, `ICONS`, берёт из этих текстов одни иконки — знаки областей частного использования Unicode: текст из букв в
+стиле иконок или текст, который шрифт получает, потому что его нет ни в одном стиле, ничего ему не даёт — букв в его
+начертании нет ([dgx_ui_icons.h](#dgx_ui_iconsh)). Заявка совсем без знаков останавливает сборку: из ничего DGX шрифт не
+делает. Шрифт иконок, которыми ещё не пользуется ни одна страница, получает иконку через `dgx_ui_icons()`.
 
 **Куда кладутся файлы.** В `dgx_ui_made` каталога сборки того компонента, который зовёт. Файл `.c` компилируется
 в этот компонент, а каталог стоит в собственном пути включения компонента, вместе с каталогом каждого заголовка

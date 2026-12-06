@@ -7,6 +7,10 @@
 #pragma once
 #include <stdbool.h>
 
+/* names of the stand-in's own: a boards that has a board_sensor_find() of its own links beside it */
+#define board_sensor_find board_sensor_standin_find
+#define board_sensor_read board_sensor_standin_read
+
 /* the index of a sensor of the kind, "temperature", "humidity" or "air.co2"; -1: the board measures no such thing */
 int board_sensor_find(const char *kind);
 /* the value measured last; false: none yet */

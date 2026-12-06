@@ -316,3 +316,11 @@
 /* a form the agent filled, for the person to press its button */
 .dgx-ui-builder .new-page.proposed { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .dgx-ui-builder .new-page .proposed-note { color: var(--accent); font-weight: 600; }
+
+/* the choice of an icon under the text of a widget: each icon in the font of the icons, its name under it */
+.dgx-ui-builder .icon-choice { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dgx-ui-builder .icon-picker { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.dgx-ui-builder .icon-picker .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 4px; max-height: 320px; overflow-y: auto; }
+.dgx-ui-builder .icon-picker .icons button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; min-width: 0; }
+.dgx-ui-builder .icon-picker .glyph { font-size: 28px; line-height: 1; }
+.dgx-ui-builder .icon-picker .name { font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

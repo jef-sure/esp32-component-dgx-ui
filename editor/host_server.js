@@ -62,6 +62,15 @@ async function dgxUiServerHost(token, prefix = '') {
             if (!response.ok) throw await refused(response);
             return response.json();
         },
+        // the icons of the font dgx-ui brings: {names: [[name, code]], font: the bytes of the font}, for the builder's
+        // choice of an icon, which shows them in that font
+        async icons() {
+            const names = await call('/project/icons');
+            if (!names.ok) throw await refused(names);
+            const font = await call('/project/icons.ttf');
+            if (!font.ok) throw await refused(font);
+            return { names: await names.json(), font: await font.arrayBuffer() };
+        },
         // fonts made at once by DGX's maker of the project, [{name, size, bits, postscript, letters}]: {files:
         // {dgx_font_<name>: base64}, said, made}; the server's pool gives again what it made of the same
         async makeFonts(fonts) {

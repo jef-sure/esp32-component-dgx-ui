@@ -250,6 +250,7 @@ const dgxUiBuilderStore = (() => {
         const clean = cmakeWithoutComments(text);
         const directory = file.split('/').slice(0, -1).join('/');
         const calls = [], notUnderstood = [], fontNeeds = [], pageTexts = new Map(); // the variable of a dgx_ui_texts(), its font
+        const iconTexts = new Map(); // the variable of a dgx_ui_icons(), the names of its icons
         let fontsFiles = false;
         const command = /([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(/g;
         let depth = 0;
@@ -281,10 +282,14 @@ const dgxUiBuilderStore = (() => {
             if (name === 'dgx_fonts_files') fontsFiles = true;
             if (name === 'dgx_ui_texts' && !level && !depth) {
                 const words = cmakeWords(clean.slice(open, end - 1));
-                if (words?.length === 2) pageTexts.set(words[0], words[1]);
+                if (words?.length === 2 || (words?.length === 3 && words[2] === 'ICONS')) pageTexts.set(words[0], words[1]);
+            }
+            if (name === 'dgx_ui_icons' && !level && !depth) {
+                const words = cmakeWords(clean.slice(open, end - 1));
+                if (words?.length >= 2 && words.slice(1).every((word) => /^[a-z0-9_]+$/.test(word))) iconTexts.set(words[0], words.slice(1));
             }
             if (name === 'dgx_font_need' && !level && !depth) {
-                const words = needWords(clean.slice(open, end - 1), pageTexts);
+                const words = needWords(clean.slice(open, end - 1), pageTexts, iconTexts);
                 const from = `${file}:${clean.slice(0, match.index).split('\n').length}`;
                 if (words?.length) {
                     const line = /[^\r\n]*/y;
@@ -344,21 +349,32 @@ const dgxUiBuilderStore = (() => {
     // the words of a need of DGX; a variable a dgx_ui_texts() set, the texts of the pages drawn in a font, as
     // PAGE_TEXTS and that font
     const PAGE_TEXTS = 'dgx_ui_texts:';
-    const needWords = (text, pageTexts) =>
-        cmakeWords(text.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (whole, name) => (pageTexts.has(name) ? PAGE_TEXTS + pageTexts.get(name) : whole)));
+    // the variable of the font of the icons as ICONS_WORD; that of a dgx_ui_icons(), the icons the program writes, as
+    // ICON_NAMES and their names
+    const ICONS_WORD = 'dgx_ui_icons_font:', ICON_NAMES = 'dgx_ui_icons:';
+    const needWords = (text, pageTexts, iconTexts = new Map()) =>
+        cmakeWords(text.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (whole, name) =>
+            (pageTexts.has(name) ? PAGE_TEXTS + pageTexts.get(name) : iconTexts.has(name) ? ICON_NAMES + iconTexts.get(name).join(',')
+             : name === 'DGX_UI_ICONS_FONT' ? ICONS_WORD : whole)));
 
     // a need of a font, dgx_font_need() of DGX, by its words: {name, from, folder, size, unit, bits, postscript, dgx,
     // texts, pageTexts, letters, except, made}; pageTexts the fonts whose texts of the pages it takes; made 'now' when
     // the builder can make it at once (a face by its PostScript name, a size in pixels), else 'build', made by a build alone
     const NEED_WORDS = ['TEXTS', 'LETTERS', 'EXCEPT', 'SIZE', 'MONO', 'BITS', 'FAMILY', 'POSTSCRIPT', 'SOURCE', 'DGX', 'FILE', 'PATCH'];
+    // the font of the icons dgx-ui brings: a face of its own for the builder, in a need the variable its
+    // project_include.cmake sets, SOURCE ${DGX_UI_ICONS_FONT}; tools/dgx_ui_serve.py makes it of the file
+    // the private use areas of Unicode, where the icons of a font lie
+    const PRIVATE_USE = /^[\u{e000}-\u{f8ff}\u{f0000}-\u{ffffd}\u{100000}-\u{10fffd}]$/u;
+    const ICONS_FACE = 'dgx-ui.icons', ICONS_SOURCE = '${DGX_UI_ICONS_FONT}', ICON_FAMILY = 'dgx-ui-icons';
     function fontNeedOf(words, directory, from) {
         const need = { name: words[0], from, folder: directory, size: null, unit: null, bits: 1, postscript: null, dgx: null, texts: [], pageTexts: [],
-                       letters: '', except: '', other: false };
+                       icons: [], letters: '', except: '', other: false };
         for (let k = 1; k < words.length; ++k) {
             const word = words[k], next = words[k + 1];
             if (word === 'TEXTS') {
                 while (k + 1 < words.length && !NEED_WORDS.includes(words[k + 1])) {
                     if (words[++k].startsWith(PAGE_TEXTS)) need.pageTexts.push(words[k].slice(PAGE_TEXTS.length));
+                    else if (words[k].startsWith(ICON_NAMES)) need.icons.push(...words[k].slice(ICON_NAMES.length).split(','));
                     else need.texts.push(joinPath(directory, words[k]));
                 }
             } else if (word === 'LETTERS' || word === 'EXCEPT') {
@@ -371,6 +387,8 @@ const dgxUiBuilderStore = (() => {
                 need.bits = +next, ++k;
             } else if (word === 'POSTSCRIPT' || word === 'DGX') {
                 need[word.toLowerCase()] = next ?? null, ++k;
+            } else if (word === 'SOURCE' && next === ICONS_WORD) {
+                need.postscript = ICONS_FACE, ++k;
             } else {
                 need.other = true; // MONO, FAMILY, SOURCE, FILE, PATCH: the build's rules and files
                 if (word !== 'MONO') ++k;
@@ -523,16 +541,23 @@ const dgxUiBuilderStore = (() => {
     // a new font's need, by a host that writes any file of the project: its lines at the end of the component's
     // CMakeLists, the texts of the pages drawn in it taken when the component has pages, and dgx_fonts_files() where the
     // project calls it nowhere; as tools/dgx_ui_serve.py new_font() does it
-    const textsCall = (one) => `dgx_ui_texts(${one.name}_texts ${one.name})`;
-    const fontCall = (one, pages) => `dgx_font_need(${one.name} SIZE ${one.size}px${one.bits !== 1 ? ` BITS ${one.bits}` : ''} POSTSCRIPT ` +
-        `${one.postscript}${pages ? ` TEXTS \${${one.name}_texts}` : ''}${one.letters ? ` LETTERS "${one.letters}"` : ''})`;
+    const textsCall = (one) => `dgx_ui_texts(${one.name}_texts ${one.name}${one.postscript === ICONS_FACE ? ' ICONS' : ''})`;
+    // the icons the program writes, by their names: one.icons
+    const iconsCall = (one) => `dgx_ui_icons(${one.name}_more ${one.icons.join(' ')})`;
+    const fontCall = (one, pages) => {
+        const texts = [...(pages ? [`\${${one.name}_texts}`] : []), ...(one.icons?.length ? [`\${${one.name}_more}`] : [])];
+        return `dgx_font_need(${one.name} SIZE ${one.size}px${one.bits !== 1 ? ` BITS ${one.bits}` : ''} ` +
+            `${one.postscript === ICONS_FACE ? `SOURCE ${ICONS_SOURCE}` : `POSTSCRIPT ${one.postscript}`}` +
+            `${texts.length ? ` TEXTS ${texts.join(' ')}` : ''}${one.letters ? ` LETTERS "${one.letters}"` : ''})`;
+    };
     const withSizeNote = (call, percent) => (percent ? `${call}  # ${sizeNote(percent)}` : call);
     async function addFontByFiles(host, one, filesCalled) {
         const lists = `${one.folder}/CMakeLists.txt`;
         const listed = textOf(await host.read(lists));
         if (listed === null || !REGISTER.test(cmakeWithoutComments(listed))) throw new Error(`${lists}: not a component's, no idf_component_register()`);
         const call = fontCall(one, one.pages), end = listed.includes('\r\n') ? '\r\n' : '\n';
-        const needed = [...(one.pages ? [textsCall(one)] : []), withSizeNote(call, one.percent)], lines = [...needed, ...(filesCalled ? [] : ['dgx_fonts_files()'])];
+        const needed = [...(one.pages ? [textsCall(one)] : []), ...(one.icons?.length ? [iconsCall(one)] : []), withSizeNote(call, one.percent)];
+        const lines = [...needed, ...(filesCalled ? [] : ['dgx_fonts_files()'])];
         const after = listed + (listed === '' || listed.endsWith('\n') ? '' : end) + lines.map((line) => line + end).join('');
         await host.write(lists, after);
         return { from: `${lists}:${after.split('\n').length - 1 - lines.length + needed.length}`, call, files: !filesCalled };
@@ -558,11 +583,12 @@ const dgxUiBuilderStore = (() => {
         if (listed === null) throw new Error(`${lists}: no such file`);
         const rows = listed.split('\n'), clean = cmakeWithoutComments(listed).split('\n');
         const need = new RegExp(`^[ \\t]*dgx_font_need[ \\t]*\\([ \\t]*${name}[ \\t)][^)]*\\)[ \\t]*\\r?$`, 'i');
-        const texts = new RegExp(`^[ \\t]*dgx_ui_texts[ \\t]*\\([ \\t]*${name}_texts[ \\t]+${name}[ \\t]*\\)[ \\t]*\\r?$`, 'i');
+        const texts = new RegExp(`^[ \\t]*dgx_ui_texts[ \\t]*\\([ \\t]*${name}_texts[ \\t]+${name}(?:[ \\t]+ICONS)?[ \\t]*\\)[ \\t]*\\r?$`, 'i');
         const at = clean.flatMap((row, k) => (need.test(row) ? [k] : []));
         const mentioned = clean.filter((row) => new RegExp(`dgx_font_need[ \\t]*\\([ \\t]*${name}\\b`, 'i').test(row)).length;
         if (at.length !== 1 || mentioned !== 1) throw new Error(`${lists}: the need of the font ${name} is not one line of its own: taken out by hand`);
-        const gone = new Set([at[0], ...clean.flatMap((row, k) => (texts.test(row) ? [k] : []))]);
+        const icons = new RegExp(`^[ \\t]*dgx_ui_icons[ \\t]*\\([ \\t]*${name}_more[ \\t][^)]*\\)[ \\t]*\\r?$`, 'i');
+        const gone = new Set([at[0], ...clean.flatMap((row, k) => (texts.test(row) || icons.test(row) ? [k] : []))]);
         await host.write(lists, rows.filter((_, k) => !gone.has(k)).join('\n'));
         return { from: `${lists}:${at[0] + 1 - [...gone].filter((k) => k < at[0]).length}` };
     }
@@ -795,6 +821,7 @@ const dgxUiBuilderStore = (() => {
             fontsBusy: false, // the fonts being made: a making runs at a time (makeFonts())
             fontsNow: {}, // a need's name: {state: 'making' | 'made' | 'build' | 'refused', said}, the fonts the builder makes at once
             faces: null, // the faces of the computer, [{postscript, family, style}], asked when a font is added
+            icons: null, // the icons of the font dgx-ui brings, [[name, code]], asked when an icon is chosen; [] for none
             drawKinds: {}, // a draw of the library: the kinds it draws
             fontAsk: null, // a font asked for a style: {n, appearance, style, index, insert}, given it once added
             openError: null, // why the last opening of a project failed, shown where no project is; null: none
@@ -1517,8 +1544,15 @@ const dgxUiBuilderStore = (() => {
                         const named = fontsNamed(names ? await heldText(names) : null);
                         pages.push({ tree: objectOf(await heldText(page.path))?.tree, styles: stylesFonts(look, named) });
                     }
+                    // a font of icons takes their icons alone, as dgx_ui_texts(... ICONS) gives them to the build
+                    const icons = need.postscript === ICONS_FACE;
                     for (const font of need.pageTexts)
-                        for (const c of lettersOfText('', textsInFont(font, pages).join(''))) letters.add(c);
+                        for (const c of lettersOfText('', textsInFont(font, pages).join(''))) if (!icons || PRIVATE_USE.test(c)) letters.add(c);
+                }
+                if (need.icons?.length) {
+                    await this.loadIcons();
+                    const codes = new Map((this.icons ?? []).map(([name, code]) => [name, code]));
+                    for (const name of need.icons) if (codes.has(name)) letters.add(String.fromCodePoint(codes.get(name)));
                 }
                 for (const c of need.letters) letters.add(c);
                 for (const c of need.except) letters.delete(c);
@@ -1555,6 +1589,12 @@ const dgxUiBuilderStore = (() => {
                 const asked = [];
                 for (const need of needs) {
                     const one = { name: need.name, size: need.size, bits: need.bits, postscript: need.postscript, letters: await this.needLetters(need) };
+                    // a font of no characters yet, a font of icons none of whose icons a page shows, is not asked: DGX
+                    // refuses it, and with it the others it would be made with
+                    if (!one.letters) {
+                        this.fontsNow[need.name] = { state: 'empty', said: '' };
+                        continue;
+                    }
                     const key = JSON.stringify(one);
                     if (this.raw.fontKeys[need.name] === key && this.fontsNow[need.name]?.state === 'made') continue;
                     asked.push({ one, key }), this.fontsNow[need.name] = { state: 'making', said: '' };
@@ -1601,6 +1641,32 @@ const dgxUiBuilderStore = (() => {
                 }
             },
 
+            // the icons of the font dgx-ui brings, asked once, the font added to the page's own as ICON_FAMILY, so that the
+            // choice of an icon shows each in it
+            async loadIcons() {
+                if (this.icons || typeof this.raw.host?.icons !== 'function') return void (this.icons ??= []);
+                try {
+                    const { names, font } = await this.raw.host.icons();
+                    if (typeof FontFace === 'function' && globalThis.document?.fonts) document.fonts.add(await new FontFace(ICON_FAMILY, font).load());
+                    this.icons = Vue.markRaw(names);
+                } catch (error) {
+                    this.icons = [], this.say('the icons are not known: {0}', [String(error?.message ?? error)], true);
+                }
+            },
+
+            // the name of an icon by its character, the first the icons give it; undefined for none
+            iconName(c) {
+                if (!this.icons?.length) return undefined;
+                if (this.raw.iconsOf !== this.icons) this.raw.iconsOf = this.icons, this.raw.iconNames = new Map([...this.icons].reverse().map(([name, code]) => [code, name]));
+                return this.raw.iconNames.get(c.codePointAt(0));
+            },
+
+            // the names of the icons of a text: the characters of it the icons have, by their names
+            iconsIn(text) {
+                if (!this.icons?.length || typeof text !== 'string') return [];
+                return [...text].map((c) => this.iconName(c)).filter(Boolean);
+            },
+
             // what Add a font would write: {call, lists, pages, wrong}; the font carries the texts of the pages drawn in it
             // where its component has pages, and the letters given besides
             newFontPlan(one) {
@@ -1614,8 +1680,19 @@ const dgxUiBuilderStore = (() => {
                 else if (sizeWrong(one.size, one.percent)) wrong = sizeWrong(one.size, one.percent);
                 else if (/["\\$;\u0000-\u001f\u007f]/.test(one.letters)) wrong = ['a font\'s letters carry no ", \\, $ nor ;'];
                 else if (!pages && !one.letters) wrong = ['a font of no letters: a page of its component, or letters given'];
-                const lines = [...(pages ? [textsCall(one)] : []), withSizeNote(fontCall(one, pages), one.percent), ...(this.project?.fontsFiles ? [] : ['dgx_fonts_files()'])];
-                return { call: (pages ? textsCall(one) + ' ' : '') + withSizeNote(fontCall(one, pages), one.percent), lists, pages, lines, wrong };
+                else if (one.postscript === ICONS_FACE && ![...one.letters].some((c) => PRIVATE_USE.test(c)))
+                    wrong = ['a font of icons: choose at least one icon for it, Icon… under Letters besides'];
+                one = this.namedIcons(one);
+                const before = [...(pages ? [textsCall(one)] : []), ...(one.icons?.length ? [iconsCall(one)] : [])];
+                const lines = [...before, withSizeNote(fontCall(one, pages), one.percent), ...(this.project?.fontsFiles ? [] : ['dgx_fonts_files()'])];
+                return { call: [...before, withSizeNote(fontCall(one, pages), one.percent)].join(' '), lists, pages, lines, wrong, icons: one.icons ?? [] };
+            },
+
+            // a font of the icons: the icons of its letters by their names, one.icons, the other letters kept; another as it is
+            namedIcons(one) {
+                if (one.postscript !== ICONS_FACE) return one;
+                const chars = [...(one.letters ?? '')], named = chars.filter((c) => PRIVATE_USE.test(c) && this.iconName(c));
+                return { ...one, icons: named.map((c) => this.iconName(c)), letters: chars.filter((c) => !named.includes(c)).join('') };
             },
 
             // a font added: its need at the end of its component's CMakeLists, by the server or by the files of a host
@@ -1628,6 +1705,7 @@ const dgxUiBuilderStore = (() => {
                     return false;
                 }
                 let made;
+                one = this.namedIcons(one);
                 try {
                     made = host.addFont ? await host.addFont({ ...one, pages: plan.pages })
                                         : await addFontByFiles(host, { ...one, pages: plan.pages }, this.project.fontsFiles);
@@ -1636,7 +1714,8 @@ const dgxUiBuilderStore = (() => {
                     return false;
                 }
                 const own = new Map(plan.pages ? [[`${one.name}_texts`, one.name]] : []);
-                const need = { ...fontNeedOf(needWords(made.call.slice('dgx_font_need('.length, -1), own), one.folder, made.from), percent: one.percent ?? null };
+                const more = new Map(one.icons?.length ? [[`${one.name}_more`, one.icons]] : []);
+                const need = { ...fontNeedOf(needWords(made.call.slice('dgx_font_need('.length, -1), own, more), one.folder, made.from), percent: one.percent ?? null };
                 this.project.fontNeeds.push(need), this.project.fontsFiles = true;
                 if (this.proposal?.kind === 'font') this.proposal = null;
                 clearTimeout(this.raw.sampleTimer);
@@ -2503,7 +2582,9 @@ const dgxUiBuilderStore = (() => {
             toggleWord(key, word) {
                 const now = this.fields.find((field) => field.key === key)?.value;
                 const words = Array.isArray(now) ? now.filter((one) => typeof one === 'string') : [];
-                const next = words.includes(word) ? words.filter((one) => one !== word) : [...words, word];
+                // a box lays its widgets in a column or in a row, never both: the one checked takes the other's place
+                const other = key === 'flags' && { column: 'row', row: 'column' }[word];
+                const next = words.includes(word) ? words.filter((one) => one !== word) : [...words.filter((one) => one !== other), word];
                 return next.length ? this.setKey(key, next) : this.removeKey(key);
             },
 
@@ -3476,5 +3557,5 @@ const dgxUiBuilderStore = (() => {
             },
         },
     });
-    return Object.assign(store, { SCREENS, ZOOMS, DEPTHS, LOAD_CODES, STARTERS, STAND_INS, cmakeCalls, sizedNeed, textsInFont, stylesFonts, fontsNamed, readProject, joinPath, pictureBits, pictureKind, pictureName, pageCall });
+    return Object.assign(store, { SCREENS, ZOOMS, DEPTHS, LOAD_CODES, STARTERS, STAND_INS, ICONS_FACE, ICON_FAMILY, cmakeCalls, sizedNeed, textsInFont, stylesFonts, fontsNamed, readProject, joinPath, pictureBits, pictureKind, pictureName, pageCall });
 })();

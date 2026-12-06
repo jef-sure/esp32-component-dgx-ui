@@ -225,7 +225,13 @@ const dgxUiBuilderMount = (() => {
         };
         // a widget as the tree and a button name it: its kind in words, its id
         const widgetName = (item) => kindName(item.kind) + (item.id ? ` #${item.id}` : '');
-        return { store, t, verdictText, LONG_TEXTS, kindName, lookName, fieldName, fieldHint, flagName, flagHint, noteText, widgetName };
+        // a text as the builder shows it in a line of its own: each icon of the font of the icons by its name, [wifi]
+        const shownText = (text) => {
+            if (typeof text !== 'string' || !/[\ue000-\uf8ff]/u.test(text)) return text;
+            if (store.icons === null) store.loadIcons();
+            return text.replace(/[\ue000-\uf8ff]/gu, (c) => (store.iconName(c) ? `[${store.iconName(c)}]` : c));
+        };
+        return { store, t, verdictText, LONG_TEXTS, kindName, lookName, fieldName, fieldHint, flagName, flagHint, noteText, widgetName, shownText };
     }
 
     // ---- the pages of the project and the widgets of the one open ----
@@ -271,7 +277,7 @@ const dgxUiBuilderMount = (() => {
         components: { FontSize },
         setup() {
             const words = useWords(), store = words.store;
-            const label = (item) => words.widgetName(item) + (item.text !== null ? ` "${item.text}"` : '');
+            const label = (item) => words.widgetName(item) + (item.text !== null ? ` "${words.shownText(item.text)}"` : '');
             // the palette: where its widget goes, into the box selected or after the widget selected, both offered for a box
             // that has a place after it; a kind picked added there, the palette closed
             const selectedItem = computed(() => store.tree.find((one) => one.key === store.selection.join('.')) ?? null);
@@ -309,7 +315,7 @@ const dgxUiBuilderMount = (() => {
             const { t } = words;
             const fontState = (need) => store.fontsNow[need.name] ?? { state: need.made === 'now' ? 'making' : 'build', said: '' };
             return { ...words, label, selectedItem, canInto, canAfter, into, goesInto, paletteKinds, pick, PALETTE_WORDS, KIND_ICONS, onKey, isSelected, isRefused,
-                     fontState, sizing, sizeTyped, sizePlan, startSizing, applySize, sizeSaid, stale };
+                     fontState, sizing, sizeTyped, sizePlan, startSizing, applySize, sizeSaid, stale, ICONS_FACE: dgxUiBuilderStore.ICONS_FACE };
         },
         template: `
             <nav class="pane tree">
@@ -328,9 +334,10 @@ const dgxUiBuilderMount = (() => {
                     <p v-if="!store.project.fontNeeds.length" class="note">{{ t(LONG_TEXTS.noFontsYet) }}</p>
                     <div v-for="need in store.project.fontNeeds" :key="need.name" class="font-need" :title="t('made by {0}', need.from)">
                         <span class="font-name">{{ need.name }}</span>
-                        <span class="note">{{ need.postscript ?? need.dgx ?? '' }}{{ need.size ? ' ' + need.size + (need.unit ?? '') : '' }}{{ need.percent ? ' (' + sizeSaid(need) + ')' : '' }}{{ need.bits > 1 ? ', ' + need.bits + ' ' + t('bits') : '' }}</span>
+                        <span class="note">{{ need.postscript === ICONS_FACE ? 'Material Symbols Rounded, ' + t('icons of dgx-ui') : need.postscript ?? need.dgx ?? '' }}{{ need.size ? ' ' + need.size + (need.unit ?? '') : '' }}{{ need.percent ? ' (' + sizeSaid(need) + ')' : '' }}{{ need.bits > 1 ? ', ' + need.bits + ' ' + t('bits') : '' }}</span>
                         <span :class="fontState(need).state === 'refused' ? 'wrong' : 'note'">{{ fontState(need).state === 'made' ? t('on the panel')
-                            : fontState(need).state === 'making' ? t('being made…') : fontState(need).state === 'build' ? t('made by a build') : t('not made') }}</span>
+                            : fontState(need).state === 'making' ? t('being made…') : fontState(need).state === 'build' ? t('made by a build')
+                            : fontState(need).state === 'empty' ? t('nothing to draw in it yet') : t('not made') }}</span>
                         <button v-if="store.canSizeFont && need.made === 'now' && sizing !== need.name" class="size-button" @click="startSizing(need)">{{ t('Size…') }}</button>
                         <button v-if="store.canAddFont && need.from" class="remove-font" :title="t('its lines taken out of {0}', need.from.split(':')[0])"
                                 @click="store.removeFont(need.name)">{{ t('Remove') }}</button>
@@ -489,7 +496,7 @@ const dgxUiBuilderMount = (() => {
                 if (!told) return line;
                 const [, index, what, page, value] = told;
                 const item = page ? null : (store.example ? store.example.tree ?? [] : store.tree)[+index];
-                const who = item ? words.widgetName(item) + (item.text ? ` “${item.text.split('\n')[0]}”` : '') : words.t('widget {0} of {1}', index, page ?? '?');
+                const who = item ? words.widgetName(item) + (item.text ? ` “${words.shownText(item.text.split('\n')[0])}”` : '') : words.t('widget {0} of {1}', index, page ?? '?');
                 return `${who}: ${EVENT_WORDS[what] ? words.t(EVENT_WORDS[what], value ?? '') : what}`;
             };
             const copied = ref(false);
@@ -590,8 +597,39 @@ const dgxUiBuilderMount = (() => {
 
     // ---- Add a font, in place of the pane beside the panel ----
 
+    // the choice of an icon of the font dgx-ui brings, under the text of a widget: found by its name, each shown in that
+    // font; a click makes it the text. The font that draws it on the board is one of the project whose face is the icons
+    const ICONS_SHOWN = 120;
+    const ICON_FONTS = `${dgxUiBuilderStore.ICON_FAMILY}, sans-serif`; // a field of icons and letters: each in its font
+    const IconPicker = {
+        props: ['into'], // where a chosen icon goes; none: the text of the widget selected, made that icon
+        setup(props) {
+            const words = useWords(), store = words.store;
+            const query = ref('');
+            onMounted(() => store.loadIcons());
+            const shown = computed(() => {
+                const parts = query.value.trim().toLowerCase().split(/[\s_-]+/).filter(Boolean);
+                return (store.icons ?? []).filter(([name]) => parts.every((part) => name.includes(part))).slice(0, ICONS_SHOWN);
+            });
+            const glyph = (code) => String.fromCodePoint(code);
+            const pick = (code) => (props.into ? props.into(glyph(code)) : store.setKey('text', glyph(code), store.fold('text')));
+            return { ...words, query, shown, glyph, pick, family: dgxUiBuilderStore.ICON_FAMILY, ICONS_SHOWN };
+        },
+        template: `
+            <div class="icon-picker">
+                <input type="search" v-model="query" :placeholder="t('find an icon: wifi, thermostat…')" spellcheck="false" :aria-label="t('Icon')">
+                <p v-if="store.icons === null" class="note">{{ t('the icons are being read…') }}</p>
+                <p v-else-if="!store.icons.length" class="note">{{ t('no icons here: the builder\\'s server gives them') }}</p>
+                <div class="icons">
+                    <button v-for="[name, code] in shown" :key="name" :title="name" @click="pick(code)">
+                        <span class="glyph" :style="{ fontFamily: family }">{{ glyph(code) }}</span><span class="name">{{ name }}</span></button>
+                </div>
+                <p v-if="shown.length === ICONS_SHOWN" class="note">{{ t('the first {0}: type more of the name', ICONS_SHOWN) }}</p>
+            </div>`,
+    };
+
     const FontForm = {
-        components: { FontSize },
+        components: { FontSize, IconPicker },
         setup() {
             const words = useWords(), store = words.store;
             const form = computed(() => store.fontForm);
@@ -610,7 +648,17 @@ const dgxUiBuilderMount = (() => {
             };
             // the panel draws the page in the font as it is chosen
             watch(() => JSON.stringify(store.fontForm), () => store.sampleSoon(), { immediate: true });
-            return { ...words, form, plan, shownFaces, add };
+            // the icons have no digits: the letters the form begins with are let go when they are chosen
+            watch(() => form.value?.postscript, (face) => {
+                if (face === dgxUiBuilderStore.ICONS_FACE && form.value.letters === '0123456789') form.value.letters = '';
+            });
+            // the icons the program writes, chosen into the letters besides; a font of icons takes one at least
+            const choosingIcon = ref(false);
+            const iconNames = computed(() => store.iconsIn(form.value?.letters ?? ''));
+            const addIcon = (icon) => {
+                if (!form.value.letters.includes(icon)) form.value.letters += icon;
+            };
+            return { ...words, form, plan, shownFaces, add, choosingIcon, iconNames, addIcon, ICONS_FACE: dgxUiBuilderStore.ICONS_FACE, ICON_FONTS };
         },
         template: `
             <section class="font-form" :class="{ proposed: store.proposal?.kind === 'font' }" role="dialog" :aria-label="t('Add a font')"
@@ -622,7 +670,7 @@ const dgxUiBuilderMount = (() => {
                 <p class="note">{{ t('A name of C. A text style names the font by it.') }}</p>
                 <label>{{ t('Face') }} <input type="text" v-model="form.filter" :placeholder="t('find: DejaVu, mono, bold…')" spellcheck="false"></label>
                 <select v-model="form.postscript" size="8" :aria-label="t('Face')">
-                    <option v-for="one in shownFaces" :key="one.postscript" :value="one.postscript">{{ one.family }} · {{ one.style }}</option></select>
+                    <option v-for="one in shownFaces" :key="one.postscript" :value="one.postscript">{{ one.family }} · {{ one.style }}{{ one.icons ? ' · ' + t('icons of dgx-ui') : '' }}</option></select>
                 <p v-if="store.faces && !store.faces.length" class="note">{{ t('the faces of this computer are not known') }}</p>
                 <p v-else-if="store.faces" class="note">{{ t('{0} faces of this computer.', store.faces.length) }}
                     {{ store.canMakeFonts ? t('The panel draws the page in the one chosen.') : t('The sample needs the builder’s server.') }}</p>
@@ -631,8 +679,12 @@ const dgxUiBuilderMount = (() => {
                     <option :value="4">{{ t('soft, 4 bits') }}</option><option :value="2">{{ t('soft, 2 bits') }}</option>
                     <option :value="1">{{ t('sharp, 1 bit') }}</option></select></label>
                 <label :title="t('characters the program writes at run time, beside the strings of the pages')">{{ t('Letters besides') }}
-                    <input type="text" v-model="form.letters" spellcheck="false"></label>
+                    <input type="text" v-model="form.letters" spellcheck="false" :style="form.postscript === ICONS_FACE ? { fontFamily: ICON_FONTS } : null"></label>
                 <p class="note">{{ t('Letters the program writes while it runs. The pages\\' own texts are taken by themselves.') }}</p>
+                <p v-if="form.postscript === ICONS_FACE" class="note icon-choice">
+                    <button :aria-expanded="choosingIcon" @click="choosingIcon = !choosingIcon">{{ t('Icon…') }}</button>
+                    <span v-if="iconNames.length">{{ t('icons: {0}', iconNames.join(', ')) }}</span></p>
+                <icon-picker v-if="form.postscript === ICONS_FACE && choosingIcon" :into="addIcon"></icon-picker>
                 <p v-if="plan?.wrong" class="wrong">{{ t(plan.wrong[0], ...plan.wrong.slice(1)) }}</p>
                 <template v-else-if="plan">
                     <p class="note">{{ t('This writes, at the end of {0}:', plan.lists) }}</p>
@@ -872,7 +924,7 @@ const dgxUiBuilderMount = (() => {
 
     let fieldCount = 0;
     const Field = {
-        components: { ImportForm },
+        components: { ImportForm, IconPicker },
         props: ['field'],
         setup(props) {
             const words = useWords(), store = words.store;
@@ -1000,6 +1052,9 @@ const dgxUiBuilderMount = (() => {
             const offered = (entry, field) => entry.words.filter((word) => said(field, word) ||
                 (field.key !== 'flags' || works(word, field)) && (!entry.word_kinds?.[word] || entry.word_kinds[word].kinds.includes(field.kind)));
             const idle = (field, word) => field.key === 'flags' && said(field, word) && !works(word, field);
+            // stretch across a row is to the row's height: the word says which way it goes here
+            const acrossRow = () => store.parentFlags.includes('row') && !store.parentFlags.includes('column');
+            const flagWord = (field, word) => (field.key === 'flags' && word === 'stretch' && acrossRow() ? words.t('to the full height') : words.flagName(word));
             const wordHint = (field, word) => words.flagHint(word) + (idle(field, word) ? ` (${words.t('works nowhere here')})` : '');
             // the name of the row is the label of its field: a click on it puts the caret there
             const control = `dgx-ui-field-${++fieldCount}`;
@@ -1010,9 +1065,18 @@ const dgxUiBuilderMount = (() => {
                 const folder = store.page?.from?.split('/CMakeLists.txt:')[0], page = store.page?.path.split('/').pop().replace(/\.json$/, '');
                 return folder && !store.files[`${folder}/names.txt`] ? 'names' : `${page}_names`;
             });
-            return { ...words, entry, rawText, pairText, fold, unitOf, numberText, typeNumber, typePair, setUnit, names, choice, choose, typeName, one, hint, offered, wordHint, idle,
+            // the icons of a text: its characters of the private area read as the names of the icons; the choice opened by
+            // its button
+            const choosingIcon = ref(false);
+            const iconNames = computed(() => {
+                const text = props.field.key === 'text' ? props.field.value : null;
+                if (typeof text !== 'string' || !/[\ue000-\uf8ff]/u.test(text)) return [];
+                if (store.icons === null) store.loadIcons();
+                return store.iconsIn(text);
+            });
+            return { ...words, entry, rawText, pairText, fold, unitOf, numberText, typeNumber, typePair, setUnit, names, choice, choose, typeName, one, hint, offered, flagWord, wordHint, idle,
                      NEW_NAME, NULL_NAME, ABSENT, NULL_WORDS, IMPORT_PNG, looks, absentText, textBytes, idNote, tickNote, unused, shownWrong, control, pairWord,
-                     importing, namesName };
+                     importing, namesName, choosingIcon, iconNames, ICON_FONTS };
         },
         template: `
             <div class="field" :data-key="field.key" :class="{ foreign: !entry, absent: !field.present, unused: !!unused }">
@@ -1029,7 +1093,7 @@ const dgxUiBuilderMount = (() => {
                     <label v-for="word in offered(entry, field)" :key="word" :data-word="word" :title="wordHint(field, word)" :class="{ idle: idle(field, word) }">
                         <input type="checkbox" :checked="Array.isArray(field.value) && field.value.includes(word)"
                                @change="store.toggleWord(field.key, word)">
-                        {{ flagName(word) }}</label>
+                        {{ flagWord(field, word) }}</label>
                 </span>
                 <span v-else-if="entry.type === 'int'" class="pair">
                     <input type="text" :id="control" :value="entry.percent ? numberText(null) : rawText(field.raw)" :placeholder="t('not set')" :title="hint"
@@ -1069,7 +1133,7 @@ const dgxUiBuilderMount = (() => {
                            :value="field.value === null || field.value === undefined ? '' : String(field.value)">
                 </span>
                 <input v-else-if="entry.type === 'text'" type="text" :id="control" :value="typeof field.value === 'string' ? field.value : ''"
-                       @input="store.setKey(field.key, $event.target.value, fold())">
+                       :style="iconNames.length ? { fontFamily: ICON_FONTS } : null" @input="store.setKey(field.key, $event.target.value, fold())">
                 <span v-else-if="entry.type === 'id'" class="name">
                     <input type="text" :id="control" :value="typeof field.value === 'string' ? field.value : ''" :list="'dgx-ui-builder-ids'"
                            @input="$event.target.value === '' ? store.removeKey('id') : store.setKey('id', $event.target.value, fold())">
@@ -1078,6 +1142,10 @@ const dgxUiBuilderMount = (() => {
                 <code v-else class="value">{{ field.present ? one(field.value) : '' }}</code>
                 <button v-if="field.present && field.key !== 'kind'" class="remove" :title="t('the key removed')"
                         @click="store.removeKey(field.key)">×</button>
+                <p v-if="field.key === 'text' && entry?.type === 'text'" class="note icon-choice">
+                    <button :aria-expanded="choosingIcon" @click="choosingIcon = !choosingIcon">{{ t('Icon…') }}</button>
+                    <span v-if="iconNames.length">{{ t('icons: {0}', iconNames.join(', ')) }}</span></p>
+                <icon-picker v-if="choosingIcon && field.key === 'text'"></icon-picker>
                 <div v-if="importing" class="drop">
                     <template v-if="store.importNeeds().length">
                         <p class="note">{{ t('A PNG is imported once the page has these:') }}</p>
@@ -1614,7 +1682,7 @@ const dgxUiBuilderMount = (() => {
             // the widget selected, named as its row of the tree
             const selectedName = computed(() => {
                 const item = store.tree.find((one) => one.key === store.selection.join('.'));
-                return item ? words.widgetName(item) + (item.text ? ` “${item.text.split('\n')[0]}”` : '') : '';
+                return item ? words.widgetName(item) + (item.text ? ` “${words.shownText(item.text.split('\n')[0])}”` : '') : '';
             });
             // a names file begun: names.txt where the folder has none, else one of the page's name
             const namesName = ref('names');

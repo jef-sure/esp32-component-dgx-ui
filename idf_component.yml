@@ -55,6 +55,13 @@ files:
     - "tools/dgx_ui_names.h"
     - "tools/dgx_ui_c.py"
     - "tools/dgx_ui_texts.py"  # run by dgx_ui_texts() of project_include.cmake
+    # the icons: Material Symbols Rounded, filled, its license and where it comes from, the names of the icons, the script
+    # that made them of the source
+    - "icons/MaterialSymbolsRounded-Fill.ttf"
+    - "icons/material_symbols.codepoints"
+    - "icons/LICENSE"
+    - "icons/README.md"
+    - "icons/make_icons.py"
     - "tools/README.md"
     - "tools/Makefile"  # dgx_ui_c built by make, as tools/README.md shows
     # the builder served from a terminal, for a browser that gives a page no folder to open

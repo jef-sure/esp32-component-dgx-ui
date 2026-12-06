@@ -14,7 +14,7 @@
 
 В конце на экране будет вот это:
 
-![Часы: время крупными цифрами на высоте одной трети экрана, в левом верхнем углу знак Wi-Fi, внизу температура и влажность; на компьютере датчика нет, поэтому там прочерки](../images/beginners-window.png)
+![Часы: время крупными цифрами на высоте одной трети экрана, в левом верхнем углу знак Wi-Fi, внизу две строки: термометр с температурой и капля с влажностью](../images/beginners-window.png)
 
 Интерфейс можно построить двумя способами:
 
@@ -33,14 +33,15 @@
 - ESP-IDF 6.1 и Linux с SDL2 и libbsd для окна на компьютере. В Debian и Ubuntu:
 
   ```sh
-  sudo apt install build-essential libsdl2-dev libbsd-dev libfreetype-dev pkg-config fontconfig fonts-dejavu python3-pil
+  sudo apt install build-essential libsdl2-dev libbsd-dev libfreetype-dev pkg-config fontconfig fonts-dejavu
   ```
 
 - VS Code с расширениями ESP-IDF и CMake Tools.
 - Плата. Здесь это Guition JC3248W535: ESP32-S3, экран 320 на 480, тачскрин. Для другой платы вместо `jc3248w535`
-  подставьте её имя из [таблицы boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.ru.md).
-  Для Wi-Fi нужен чип, у которого есть и Wi-Fi, и Bluetooth LE: ESP32-S2 и ESP32-P4 не подойдут. Шаги до девятого
-  проходятся и без платы, в окне на компьютере.
+  подставьте её имя из [таблицы boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.ru.md); если
+  её там нет, см. [Если вашей платы нет в каталоге](#если-вашей-платы-нет-в-каталоге). Для Wi-Fi нужен чип, у которого
+  есть и Wi-Fi, и Bluetooth LE: ESP32-S2 и ESP32-P4 не подойдут. Шаги до девятого проходятся и без платы, в окне на
+  компьютере.
 - Для шагов с Wi-Fi — телефон с приложением ESP BLE Provisioning (Google Play, App Store).
 - Для шага 13 — модуль датчика AHT10 и кабель к разъёму платы, подробнее в [шаге 13](#13-добавьте-датчик).
 - Для части 1 — Claude Code или другой агент, который работает с MCP.
@@ -99,6 +100,44 @@ python3 managed_components/jef-sure__boards/tools/board_select.py host --as jc32
 
 Если плату вы ещё не выбрали, её можно подобрать в редакторе boards:
 [Начало работы с boards](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/getting-started.md#2-плата).
+
+### Если вашей платы нет в каталоге
+
+Каталог boards — это таблица плат в его README. Если вашей платы там нет:
+
+1. **Подобрать в редакторе boards.** В [редакторе
+   boards](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/getting-started.md#плата-ещё-не-выбрана-редактор)
+   положите на холст дисплей и тач: справа появятся платы каталога, у которых они есть, а в карточке каждой — что на ней
+   на каких выводах.
+
+   ![Редактор boards: на холсте блоки «Дисплей» и «Сенсорная панель», справа подходящие платы, первая — Guition JC4827W543C с дисплеем и тачем на плате](../images/beginners-boards.png)
+
+   Подойдёт и плата для разработки, например ESP32-S3 DevKit, с модулем экрана. Модуль выбирают в «Детали» блока
+   «Дисплей», например «2.8-inch TFT on an ILI9341, SPI, with touch and an SD slot», модуль с тачем: справа останутся
+   платы, к которым редактор его подключает, а в карточке — провода по подписям контактов модуля. Модуль с тачем
+   подключается начиная с boards 0.2.8 (версия — в строке `jef-sure/boards` файла `main/idf_component.yml`).
+
+   ![Редактор boards: в блоке «Дисплей» закреплён модуль 2,8 дюйма на ILI9341 с тачем, справа карточка ESP32-S3 DevKit с заметками и проводами к модулю](../images/beginners-devkit.png)
+
+   Прочтите заметки карточки. Перемычка J1 модуля замкнута, когда VCC идёт от 3,3 В, и разомкнута при 5 В. Калибровка
+   тача у модуля примерная: её измеряют на плате, см.
+   [Калибровка тача](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/calibration.md#калибровка-тача).
+   Программа для такой платы собирается; на самом модуле руководство ещё не проверялось.
+
+   С модулем без тача уберите с холста блок «Сенсорная панель». Без тача значка Wi-Fi из шага 11 не коснуться, и
+   настройку откроет только телефон.
+
+   Редактор запишет плату программы `my_ui_project_<плата>` и компьютер `host_my_ui_project_<плата>`: подставляйте их
+   вместо `jc3248w535` и `host_jc3248w535`. Так же в шаге 13 к плате добавляется датчик.
+
+2. **Своя плата.** Плату, которой в каталоге нет, можно описать в самой программе, в `components/local-boards/`:
+   [Собственная плата вне
+   компонента](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/adding-a-board.md#собственная-плата-вне-компонента).
+   А чтобы она попала в каталог, отправьте отчёт о ней: [Или отправить
+   отчёт](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/ru/adding-a-board.md#или-отправить-отчёт).
+
+3. **Пока без платы.** Шаги 1–8 проходятся в окне на компьютере: выберите в таблице плату с экраном того же размера, что
+   у вашей, и стройте страницы для него.
 
 ## 4. Откройте проект в VS Code
 
@@ -299,34 +338,37 @@ QR-код вместо часов мешает, если сети нет. Сде
 | Значок | Что значит |
 | --- | --- |
 | шестерёнка | Wi-Fi не настроен |
-| бегущие дуги | подключается |
+| знак Wi-Fi, который наполняется по одной полоске | подключается |
 | знак Wi-Fi | подключено |
 
-Касание значка посылает программе сообщение `MSG_WIFI_SETUP`, и она перезапускается в настройку.
+Касание значка открывает настройку Wi-Fi, а когда плата уже знает сеть, — настройки.
 
-Такого виджета в dgx-ui нет, поэтому это виджет вида «Свой, программы» (`own`): страница отводит ему место, а рисует его
-программа. Построитель рисует вместо значка рамку с его именем.
+dgx-ui приносит шрифт иконок, Material Symbols от Google: текст этим шрифтом показывает иконки, как текст из букв —
+буквы. Значок — это кнопка, у которой текст — одна иконка, и программа эту иконку меняет.
 
-> Добавь значок Wi-Fi в левый верхний угол. Когда Wi-Fi не настроен, там шестерёнка, когда подключается — анимация, когда
-> подключён — знак Wi-Fi. Без сети должны идти часы, а настройка board-setup открывается касанием значка.
+> Добавь значок Wi-Fi в левый верхний угол: кнопку с иконкой из иконок dgx-ui, 40 пикселей. Когда Wi-Fi не настроен, на
+> ней иконка settings, пока подключается — по очереди wifi_1_bar, wifi_2_bar и wifi, когда подключён — wifi. Без сети
+> должны идти часы, а настройка board-setup открывается касанием значка.
 
-Агент добавит виджет на страницу и подготовит код и картинки. Делайте по порядку:
+Агент заполнит форму шрифта иконок, с четырьмя иконками, которые пишет программа. Делайте по порядку:
 
-1. сохраните страницу (Ctrl+S);
-2. скажите «копируй»;
-3. внесите в `CMakeLists.txt` строки, которые он назовёт;
+1. нажмите «Добавить шрифт» под формой;
+2. когда агент поставит кнопку, сохраните страницу (Ctrl+S);
+3. скажите «копируй»;
 4. соберите.
 
-Если собрать между первым и вторым, сборка остановится: страница уже называет функции, которых в программе ещё нет.
+Если собрать между вторым и третьим, сборка остановится: страница уже называет функцию, которой в программе ещё нет.
 
 ### Что получилось
 
-![Страница со значком: рамка с именем wifi_sign в левом верхнем углу, под ней время](../images/beginners-sign.png)
+![Страница со значком: шестерёнка в левом верхнем углу, под ней время](../images/beginners-sign.png)
 
-Соберите и запустите на компьютере (шаг 8). В углу сразу знак Wi-Fi: сеть у компьютера есть.
+Построитель рисует кнопку с той иконкой, которую ей даёт страница, — шестерёнкой: иконки по ходу работы ставит
+программа. Соберите и запустите на компьютере (шаг 8). В углу сразу знак Wi-Fi: сеть у компьютера есть.
 
 На плате с несохранённой сетью — шестерёнка и часы. Коснитесь её: плата перезапустится и покажет QR-код. После настройки
-пойдёт анимация, а когда плата подключится, появится знак Wi-Fi. Если плата уже знает сеть с шага 10, шестерёнки не будет.
+знак наполняется по полоске, а когда плата подключится, остаётся полный знак Wi-Fi. Если плата уже знает сеть с шага 10,
+шестерёнки не будет.
 
 ## 12. Сделайте страницу настроек
 
@@ -394,18 +436,19 @@ idf.py build
 
 **Страница и программа.** Скажите:
 
-> В нижней трети покажи температуру и влажность с AHT10 одной строкой, вида 21.4 °C   46 %, шрифтом reading — DejaVu
-> Sans Condensed Bold, 12.5 % ширины экрана. Надпись назови climate, текст в неё пишет функция climate по сообщению
-> MSG_CLIMATE. Датчик запускает boards, а программа читает его через его библиотеку в своей задаче раз в 2 секунды, без
-> #if.
+> В нижней трети покажи температуру и влажность с AHT10 в две строки: в первой иконка device_thermostat и температура
+> вида 21.4 °C, во второй иконка humidity_percentage и влажность вида 46 %. Иконки — шрифтом иконок, цветом accent;
+> числа — шрифтом reading, DejaVu Sans Condensed Bold, 12.5 % ширины экрана, по левому краю. Надписи назови temperature
+> и humidity; их функции temperature и humidity берут сообщение MSG_CLIMATE. Датчик запускает boards, а программа читает
+> его через его библиотеку в своей задаче раз в 2 секунды, без #if.
 
-Агент заполнит форму шрифта: нажмите «Добавить шрифт». Потом он сделает стиль `reading` и надпись. Дальше как раньше:
-сохраните страницу (Ctrl+S), скажите «копируй», впишите в `CMakeLists.txt` то, что агент назовёт (`climate.c` в `SRCS`),
-и соберите.
+Агент заполнит форму шрифта `reading`: нажмите «Добавить шрифт». Потом он сделает стиль, облик иконок и две строки
+надписей. Дальше как раньше: сохраните страницу (Ctrl+S), скажите «копируй», впишите в `CMakeLists.txt` то, что агент
+назовёт (`climate.c` в `SRCS`), и соберите.
 
 ### Что получилось
 
-![Страница в построителе: в нижней трети надпись с прочерками вместо температуры и влажности, справа её свойства](../images/beginners-climate.png)
+![Страница в построителе: в нижней трети термометр и капля с прочерками вместо температуры и влажности, выбрана надпись температуры](../images/beginners-climate.png)
 
 На компьютере датчика нет: вместо чисел стоят прочерки, а в журнале строка `climate: the board has no AHT10`. Прошейте
 плату:
@@ -623,280 +666,76 @@ void app_main(void)
 
 ## Значок Wi-Fi вручную (шаг 11)
 
-**Виджет на странице.** В построителе выберите первый контейнер «занять остаток», тот, что над надписью, и в его
-«Раскладке» снимите «столбиком»: тогда значок встанет по обоим числам «Места». Добавьте внутрь «Свой, программы».
-Задайте ему:
+**Шрифт иконок.** В разделе «Шрифты» нажмите «Добавить шрифт»:
+
+- имя `icons`;
+- в «Начертании» наберите `icons` и выберите «Material Symbols Rounded · Fill · иконки dgx-ui»;
+- единица «% ширины», число 12.5: построитель напишет, что это 40 пикселей;
+- под «Ещё знаки» нажмите «Иконка…», в выборе наберите часть имени и щёлкните иконку: `settings`, `wifi_1_bar`,
+  `wifi_2_bar`, `wifi`. Это иконки, которые пишет программа; их имена появятся под кнопкой.
+
+Нажмите «Добавить шрифт» под формой. Построитель запишет в конец `main/CMakeLists.txt`:
+
+```cmake
+dgx_ui_texts(icons_texts icons ICONS)
+dgx_ui_icons(icons_more settings wifi_1_bar wifi_2_bar wifi)
+dgx_font_need(icons SIZE 40px BITS 4 SOURCE ${DGX_UI_ICONS_FONT} TEXTS ${icons_texts} ${icons_more})  # size: 12.5% of the width
+```
+
+- `SOURCE ${DGX_UI_ICONS_FONT}` — шрифт иконок, который приносит dgx-ui.
+- `dgx_ui_texts(... ICONS)` даёт ему иконки, которые показывают страницы.
+- `dgx_ui_icons()` даёт ему иконки, которые пишет программа, по их именам.
+
+**Стиль.** На вкладке «Внешний вид», под «Стилями», в поле «имя нового стиля» введите `icon` и нажмите «Добавить».
+Выберите в его `fonts` шрифт `icons`, поставьте `align` — `center` и отметьте в `flags` `middle`. Вернитесь на вкладку
+«Виджет».
+
+**Кнопка.** В дереве выберите первый контейнер «занять остаток», тот, что над надписью, и в его «Раскладке» снимите
+«столбиком»: тогда значок встанет по обоим числам «Места». «+ Добавить виджет», «Кнопка»: она ляжет внутрь этого
+контейнера. Задайте ей:
 
 | Свойство | Ключ | Значение |
 | --- | --- | --- |
-| Имя для программы | `id` | `wifi` |
-| Облик | `look` | «новое имя…» и `wifi_sign` |
-| Значение | `value` | «новое имя…» и `wifi_shown` |
+| Облик | `look` | «Текст в одну строку»: текст без лица кнопки |
+| Текст | `text` | «Иконка…» под текстом и `settings` |
+| Стиль текста | `style` | `icon` |
 | Место | `at` | 4 и 4 |
 | Размер | `want` | 48 и 48 |
+| Имя для программы | `id` | `wifi` |
+| Буфер текста, байт | `text_size` | 8 |
 | События | `on_event` | «новое имя…» и `wifi_event` |
-| Тик, мс | `tick_ms` | 100 |
+| Тик, мс | `tick_ms` | 300 |
 
-Сохраните: Ctrl+S. Построитель рисует вместо значка рамку с его именем: рисунок есть только у программы.
+Последние четыре — в группе «Для кода программы». Сохраните: Ctrl+S.
 
-**Картинки.** Их рисует небольшая программа на Python. Создайте `main/art/make_art.py`:
+Контейнер в `main/home.json` (порядок ключей может быть другим):
 
-```python
-#!/usr/bin/env python3
-"""Draws the pictures of the Wi-Fi sign, masks for dgx_image_need(): gear.png, wifi.png and connecting.gif.
-
-The sign of Wi-Fi is a dot and three quarter arcs over it. The animation has no arc, one, two and three, 300 ms each,
-the last one twice as long. Needs Pillow. Run it after a change: python3 make_art.py
-"""
-import math
-import os
-
-from PIL import Image, ImageDraw
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-SIZE, K = 32, 16  # the side of a picture, and how many times larger it is drawn to have soft edges
-ARCS = 3
-
-
-def canvas():
-    image = Image.new("L", (SIZE * K, SIZE * K), 0)
-    return image, ImageDraw.Draw(image)
-
-
-def disc(draw, x, y, r, ink=255):
-    draw.ellipse([(x - r) * K, (y - r) * K, (x + r) * K, (y + r) * K], fill=ink)
-
-
-def small(image):
-    return image.resize((SIZE, SIZE), Image.LANCZOS)
-
-
-def wifi(arcs):
-    image, draw = canvas()
-    cx, cy, pen = SIZE / 2, SIZE - 6.5, 3.2
-    disc(draw, cx, cy, 2.5)
-    for k in range(1, arcs + 1):
-        r = (cy - 4) * k / ARCS
-        box = [(cx - r - pen / 2) * K, (cy - r - pen / 2) * K, (cx + r + pen / 2) * K, (cy + r + pen / 2) * K]
-        draw.arc(box, 225, 315, fill=255, width=round(pen * K))
-        for angle in (225, 315):
-            a = math.radians(angle)
-            disc(draw, cx + r * math.cos(a), cy + r * math.sin(a), pen / 2)
-    return small(image)
-
-
-def gear():
-    image, draw = canvas()
-    c, teeth, body, tip = SIZE / 2, 8, 10.0, 14.0
-    for k in range(teeth):
-        a = 2 * math.pi * k / teeth
-        at = lambda r, w: ((c + r * math.cos(a) - w * math.sin(a)) * K, (c + r * math.sin(a) + w * math.cos(a)) * K)
-        draw.polygon([at(body - 2, -3.2), at(tip, -2.2), at(tip, 2.2), at(body - 2, 3.2)], fill=255)
-    disc(draw, c, c, body)
-    disc(draw, c, c, 4.4, 0)
-    return small(image)
-
-
-def masked(mask):
-    image = Image.new("RGBA", mask.size, (255, 255, 255, 0))
-    image.putalpha(mask)
-    return image
-
-
-masked(gear()).save(os.path.join(HERE, "gear.png"), optimize=True)
-masked(wifi(ARCS)).save(os.path.join(HERE, "wifi.png"), optimize=True)
-# a GIF has no soft opacity: light on black, the brightness is the mask
-palette = [v for k in range(256) for v in (k, k, k)]
-frames = []
-for n in range(ARCS + 1):
-    frame = Image.frombytes("P", (SIZE, SIZE), wifi(n).tobytes())
-    frame.putpalette(palette)
-    frames.append(frame)
-frames[0].save(os.path.join(HERE, "connecting.gif"), save_all=True, append_images=frames[1:],
-               duration=[300] * ARCS + [600], loop=0, optimize=False, disposal=1)
+```json
+          {
+            "kind": "box",
+            "flags": ["rest"],
+            "children": [
+              {
+                "kind": "button",
+                "id": "wifi",
+                "look": "text",
+                "style": "icon",
+                "text": "",
+                "text_size": 8,
+                "at": [4, 4],
+                "want": [48, 48],
+                "on_event": "wifi_event",
+                "tick_ms": 300
+              }
+            ]
+          },
 ```
 
-Запустите её: рядом появятся `gear.png`, `wifi.png` и `connecting.gif`.
+`""` — это иконка `settings`: построитель показывает её по имени, `[settings]`.
 
-```sh
-python3 main/art/make_art.py
-```
-
-**Код виджета.** Создайте `main/wifi_sign.h`:
-
-```c
-#pragma once
-
-#include <stdbool.h>
-#include <stdint.h>
-
-#include "dgx_ui.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/queue.h"
-
-extern const dgx_ui_look_t wifi_sign;  /* "look": draws the picture of the value */
-extern int32_t             wifi_shown; /* "value": which picture */
-
-/* "on_event": at a tick the picture of the moment, at a tap the message */
-void wifi_event(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx);
-
-/* before the page is added: the pictures read; started: Wi-Fi is started, so it is connecting or connected */
-void wifi_sign_begin(bool started);
-
-/* the queue of the loop MSG_WIFI_SETUP goes to; NULL: the loop has ended */
-void wifi_sign_queue(QueueHandle_t queue);
-```
-
-и `main/wifi_sign.c`:
-
-```c
-#include "wifi_sign.h"
-
-#include "board_setup.h"
-#include "dgx_assets.h"
-#include "dgx_image.h"
-#include "dgx_image_file.h"
-#include "dgx_ui_msg.h"
-#include "dgx_ui_paint.h"
-#include "esp_log.h"
-#include "esp_timer.h"
-#include "main_time.h"
-#include "messages.h"
-
-static const char *TAG = "wifi_sign";
-
-/* the values: the gear, the sign, and from CONNECTING on the frames of the animation */
-enum { GEAR, CONNECTED, CONNECTING };
-
-int32_t wifi_shown;
-
-static dgx_image_file_t gear, connected, connecting; /* count 0: the file did not read, and its place is paper */
-static bool             wifi_started;
-static int64_t          connecting_since; /* us; 0: not connecting */
-static QueueHandle_t    loop_queue;
-
-static void read(dgx_image_file_t *file, const uint8_t *bytes, uint32_t size, const char *name)
-{
-    if (dgx_image_file_open(bytes, size, file) == ESP_OK && file->kind == DGX_IMAGE_FILE_MASK) return;
-    ESP_LOGE(TAG, "%s: not a file of masks", name);
-    *file = (dgx_image_file_t){0};
-}
-
-/* the picture of now: the animation begins anew each time the connection is lost */
-static int32_t picture_now(void)
-{
-    if (!wifi_started) return GEAR;
-    if (board_setup_connected()) {
-        connecting_since = 0;
-        return CONNECTED;
-    }
-    const int64_t now = esp_timer_get_time();
-    if (!connecting_since) connecting_since = now;
-    return CONNECTING + (int32_t)dgx_image_file_frame(&connecting, (uint64_t)(now - connecting_since) / 1000);
-}
-
-void wifi_sign_begin(bool started)
-{
-    read(&gear, dgx_asset_wifi_gear, dgx_asset_wifi_gear_size, "wifi_gear");
-    read(&connected, dgx_asset_wifi_on, dgx_asset_wifi_on_size, "wifi_on");
-    read(&connecting, dgx_asset_wifi_connecting, dgx_asset_wifi_connecting_size, "wifi_connecting");
-    wifi_started     = started;
-    connecting_since = 0;
-    wifi_shown       = picture_now();
-}
-
-void wifi_sign_queue(QueueHandle_t queue)
-{
-    loop_queue = queue;
-}
-
-void wifi_event(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
-{
-    (void)node, (void)ctx;
-    if (what == DGX_UI_EVENT_TICK) {
-        dgx_ui_set_value(ui, i, picture_now());
-    } else if (what == DGX_UI_EVENT_ACTIVATED && loop_queue) {
-        const dgx_ui_msg_t msg = {.what = MSG_WIFI_SETUP};
-        xQueueSend(loop_queue, &msg, 0);
-    }
-}
-
-static bool draw(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
-{
-    (void)look, (void)now_ms;
-    const dgx_ui_node_t    *n     = dgx_ui_node(ui, i);
-    const int               value = dgx_ui_value_of(n);
-    const dgx_image_file_t *file  = value == GEAR ? &gear : value == CONNECTED ? &connected : &connecting;
-    const unsigned          index = value > CONNECTING ? (unsigned)(value - CONNECTING) : 0;
-    dgx_image_t             image;
-    if (index >= file->count || dgx_image_file_image(file, index, &image) != ESP_OK) {
-        dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, n->y, n->w, n->h);
-        return false;
-    }
-    const int x = n->x + (n->w - image.width) / 2, y = n->y + (n->h - image.height) / 2;
-    if (paint->on_background) {
-        dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, n->y, n->w, n->h);
-    } else {
-        /* the paper in four pieces round the picture, so that every pixel is written once */
-        const int right = x + image.width, below = y + image.height;
-        if (y > n->y) dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, n->y, n->w, y - n->y);
-        if (below < n->y + n->h) dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, below, n->w, n->y + n->h - below);
-        if (x > n->x) dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, y, x - n->x, image.height);
-        if (right < n->x + n->w) dgx_ui_lay_paper(paint, DGX_UI_PAPER, right, y, n->x + n->w - right, image.height);
-    }
-    const int              ink = value == GEAR ? main_time_color_accent : main_time_color_ink;
-    const dgx_image_blit_t how = {.flags = DGX_IMAGE_SOFT | DGX_IMAGE_SILHOUETTE | (paint->on_background ? 0u : DGX_IMAGE_OPAQUE),
-                                  .color = dgx_ui_color(paint, ink),
-                                  .bg    = dgx_ui_color(paint, paint->paper),
-                                  .scale = 1};
-    dgx_image_blit(paint->scr, x - paint->ox, y - paint->oy, &image, &how);
-    return false;
-}
-
-/* the finger alone: pressed and clicked, the focus left where it is */
-static const dgx_ui_behavior_t tapped    = {0};
-const dgx_ui_look_t            wifi_sign = {.draw = draw, .fill = DGX_UI_PAPER, .behavior = &tapped};
-```
-
-Создайте `main/home_names.h`. В нём то, что страница называет в программе; облик `wifi_sign` сборка сама объявить не
-может, поэтому даём ей заголовок, а `timer()` тогда объявляем там же:
-
-```c
-#pragma once
-
-#include "dgx_ui_msg.h"
-#include "wifi_sign.h"
-
-/* the take of the label of the time */
-bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);
-```
-
-В `main/messages.h` добавьте второе сообщение:
-
-```c
-#pragma once
-
-enum {
-    MSG_CLOCK      = 1, /* the ticker of the loop, once a second */
-    MSG_WIFI_SETUP = 2, /* a tap on the Wi-Fi sign */
-};
-```
-
-В `main/CMakeLists.txt` добавьте `wifi_sign.c`, картинки и `HEADERS home_names.h`:
-
-```cmake
-idf_component_register(SRCS "main.c" "wifi_sign.c")
-dgx_image_need(wifi_gear PNG art/gear.png MASK BITS 4)
-dgx_image_need(wifi_on PNG art/wifi.png MASK BITS 4)
-dgx_image_need(wifi_connecting GIF art/connecting.gif MASK BITS 4)
-dgx_ui_appearance(main_time.json)
-dgx_ui_tree(home.json APPEARANCE main_time.json HEADERS home_names.h)
-dgx_ui_texts(timer_texts timer)
-dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")  # size: 31.25% of the width
-dgx_fonts_files()
-```
-
-Замените `main/main.c`:
+**Программа.** Каждые 300 мс кнопке приходит тик, и `wifi_event()` пишет в неё нужную сейчас иконку по имени из
+`dgx_ui_icons.h`. Касание приходит как `DGX_UI_EVENT_ACTIVATED`, и `board_setup_settings()` перезапускает плату в
+настройку. Замените `main/main.c`:
 
 ```c
 #include <stdlib.h>
@@ -906,11 +745,13 @@ dgx_fonts_files()
 #include "boards.h"
 #include "boards_dgx.h"
 #include "boards_dgx_di.h"
+#include "dgx_ui_icons.h"
 #include "dgx_ui_run.h"
-#include "home.h"      /* made from home.json: home_add(); timer() declared too */
+#include "home.h"      /* made from home.json: home_add(); timer() and wifi_event() declared too */
 #include "main_time.h" /* made from main_time.json: main_time_appearance */
-#include "messages.h"  /* MSG_CLOCK, MSG_WIFI_SETUP */
-#include "wifi_sign.h"
+#include "messages.h"
+
+static bool wifi_started; /* board-setup started Wi-Fi: the board knows a network */
 
 /* the label's take: the clock's tick, the time written into the label */
 bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
@@ -923,17 +764,16 @@ bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
     return true;
 }
 
-static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
+/* the Wi-Fi sign, a button of an icon: at each tick the icon of the moment, a tap opens the setup */
+void wifi_event(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
 {
-    (void)ui, (void)ctx;
-    wifi_sign_queue(queue);
-}
-
-static bool message(dgx_ui_t *ui, const dgx_ui_msg_t *msg, void *ctx)
-{
-    (void)ui, (void)ctx;
-    if (msg->what == MSG_WIFI_SETUP) board_setup_settings();
-    return true;
+    static const char *const connecting[] = {DGX_UI_ICON_WIFI_1_BAR, DGX_UI_ICON_WIFI_2_BAR, DGX_UI_ICON_WIFI};
+    static unsigned          frame;
+    if (what == DGX_UI_EVENT_ACTIVATED) board_setup_settings();
+    if (what != DGX_UI_EVENT_TICK) return;
+    if (!wifi_started) dgx_ui_text_set(ui, i, DGX_UI_ICON_SETTINGS);
+    else if (board_setup_connected()) dgx_ui_text_set(ui, i, DGX_UI_ICON_WIFI);
+    else dgx_ui_text_set(ui, i, connecting[frame++ % 3]);
 }
 
 void app_main(void)
@@ -945,11 +785,10 @@ void app_main(void)
     board_touch_t touch;
     const bool    touched = board_touch_start(&display, &touch);
     /* a board with no touch has no sign to tap, and waits for the phone here */
-    const bool wifi = board_setup_start(&(board_setup_t){.name            = "CLOCK",
-                                                         .pop             = "morphing",
-                                                         .screen          = board_dgx_screen(&display),
-                                                         .without_network = touched});
-    wifi_sign_begin(wifi);
+    wifi_started = board_setup_start(&(board_setup_t){.name            = "CLOCK",
+                                                      .pop             = "morphing",
+                                                      .screen          = board_dgx_screen(&display),
+                                                      .without_network = touched});
     dgx_ui_run(&(dgx_ui_run_t){.scr          = board_dgx_screen(&display),
                                .appearance   = &main_time_appearance,
                                .page         = home_add,
@@ -957,9 +796,7 @@ void app_main(void)
                                .mm_w         = display.mm_w,
                                .mm_h         = display.mm_h,
                                .tickers      = (const dgx_ui_run_ticker_t[]){{MSG_CLOCK, 1000}},
-                               .ticker_count = 1,
-                               .started      = started,
-                               .message      = message});
+                               .ticker_count = 1});
 }
 ```
 
@@ -1038,7 +875,7 @@ board_setup_form(settings.html)
 и отдайте форму board-setup, добавив строку в вызов `board_setup_start()`:
 
 ```c
-                                                         .form            = &settings_form,
+                                                      .form            = &settings_form,
 ```
 
 Что должно получиться — в шаге 12.
@@ -1086,16 +923,32 @@ python3 managed_components/jef-sure__boards/tools/board_select.py host --as my_u
 Нажмите «Добавить шрифт» под формой.
 
 **Стиль.** На вкладке «Внешний вид», под «Стилями», в поле «имя нового стиля» введите `reading` и нажмите «Добавить».
-Новый стиль берёт первый шрифт проекта, `timer`. Выберите в его `fonts` шрифт `reading`, поставьте `align` — `center` и
-отметьте в `flags` `middle`. Вернитесь на вкладку «Виджет».
+Новый стиль берёт первый шрифт проекта, `timer`. Выберите в его `fonts` шрифт `reading`, поставьте `align` — `left` и
+отметьте в `flags` `middle`: числа начнутся с одного края, сразу за иконками.
 
-**Надпись.** Щёлкните в дереве последний контейнер — это нижняя треть — и нажмите «+ Добавить виджет», «Надпись»: она
-ляжет внутрь. Дайте ей:
+**Облик иконок.** Под «Обликами» в поле «имя нового облика» введите `icon`, в «его функции рисования» выберите «Текст в
+одну строку» и нажмите «Добавить». В его `params` поставьте `ink` — `accent` и `paper` — «null — то, что под
+виджетом»: иконки рисуются цветом accent прямо на странице. Вернитесь на вкладку «Виджет».
 
-- в «Содержимом»: «Текст» `--.- °C   -- %` (между °C и прочерками три пробела), «Стиль текста» `reading`;
-- в «Раскладке»: отметьте «во всю ширину» и «занять остаток»;
-- в группе «Для кода программы»: «Имя для программы» `climate`, «Буфер текста, байт» 24, «Сообщения» — «новое имя…» и
-  `climate`.
+**Две строки.** Щёлкните в дереве последний контейнер — нижнюю треть — и дайте ему «Поля» 8; «столбиком» у него
+остаётся. Добавьте в него два контейнера: оба раза щёлкните нижнюю треть, «+ Добавить виджет», «Контейнер». У каждого из
+них в «Раскладке» отметьте «в ряд» («столбиком» при этом снимется), «во всю ширину» и «занять остаток»: строки поделят
+нижнюю треть поровну.
+
+**Надписи.** В каждой строке по две надписи: щёлкните строку, «+ Добавить виджет», «Надпись» — она ляжет внутрь; потом,
+пока выбрана эта надпись, ещё раз «Надпись» — она встанет после неё. В первой строке иконка температуры и температура,
+во второй — иконка влажности и влажность.
+
+| | Иконка температуры | Температура | Иконка влажности | Влажность |
+| --- | --- | --- | --- | --- |
+| Облик | `icon` | | `icon` | |
+| Текст | «Иконка…», `device_thermostat` | `--.- °C` | «Иконка…», `humidity_percentage` | `-- %` |
+| Стиль текста | `icon` | `reading` | `icon` | `reading` |
+| Раскладка | «во всю высоту» | «во всю высоту», «занять остаток» | «во всю высоту» | «во всю высоту», «занять остаток» |
+| Размер, ширина | 96 | | 96 | |
+| Имя для программы | | `temperature` | | `humidity` |
+| Буфер текста, байт | | 16 | | 8 |
+| Сообщения | | «новое имя…», `temperature` | | «новое имя…», `humidity` |
 
 Сохраните: Ctrl+S.
 
@@ -1107,24 +960,68 @@ python3 managed_components/jef-sure__boards/tools/board_select.py host --as my_u
       {
         "kind": "box",
         "flags": ["column", "rest"],
+        "pad": 8,
         "children": [
           {
-            "kind": "label",
-            "id": "climate",
-            "flags": ["stretch", "rest"],
-            "style": "reading",
-            "text": "--.- °C   -- %",
-            "text_size": 24,
-            "take": "climate"
+            "kind": "box",
+            "flags": ["row", "stretch", "rest"],
+            "children": [
+              {
+                "kind": "label",
+                "flags": ["stretch"],
+                "look": "icon",
+                "style": "icon",
+                "text": "",
+                "want": [96, 0]
+              },
+              {
+                "kind": "label",
+                "id": "temperature",
+                "flags": ["stretch", "rest"],
+                "style": "reading",
+                "text": "--.- °C",
+                "text_size": 16,
+                "take": "temperature"
+              }
+            ]
+          },
+          {
+            "kind": "box",
+            "flags": ["row", "stretch", "rest"],
+            "children": [
+              {
+                "kind": "label",
+                "flags": ["stretch"],
+                "look": "icon",
+                "style": "icon",
+                "text": "",
+                "want": [96, 0]
+              },
+              {
+                "kind": "label",
+                "id": "humidity",
+                "flags": ["stretch", "rest"],
+                "style": "reading",
+                "text": "-- %",
+                "text_size": 8,
+                "take": "humidity"
+              }
+            ]
           }
         ]
       }
 ```
 
-В `main/main_time.json` рядом со стилем `text` появился второй:
+В `main/main_time.json` рядом со стилем `text` появился второй, и облик иконок:
 
 ```json
-    "reading": {"fonts": ["reading"], "align": "center", "flags": ["middle"]}
+    "reading": {"fonts": ["reading"], "align": "left", "flags": ["middle"]}
+```
+
+```json
+  "looks": {
+    "icon": {"draw": "text", "params": {"ink": "accent", "paper": null}}
+  }
 ```
 
 а в конце `main/CMakeLists.txt` — строки шрифта:
@@ -1134,24 +1031,24 @@ dgx_ui_texts(reading_texts reading)
 dgx_font_need(reading SIZE 40px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${reading_texts} LETTERS "0123456789")  # size: 12.5% of the width
 ```
 
-Знаки `-`, `.`, `°`, `C` и `%` шрифт берёт из текста надписи, цифры — из `LETTERS`. Буфера в 24 байта хватает и на
-`-12.5 °C   100 %`: знак `°` в UTF-8 занимает два байта.
+Шрифт `reading` берёт знаки `-`, `.`, `°`, `C` и `%` из текстов надписей, цифры — из `LETTERS`. Две иконки попадают в
+шрифт иконок сами: `dgx_ui_texts(... ICONS)` из шага 11 отдаёт ему иконки страниц.
 
 **Программа.** Датчик запускает boards: `board_sensor_start()` находит на плате датчик влажности и запускает его так же,
 как это делает его библиотека, а `board_aht10()` отдаёт её дескриптор. Читает программа сама, через библиотеку
 k0i05/esp_ahtxx, которую boards добавил в проект вместе с платой. Чтение ждёт датчик около 80 мс, поэтому оно идёт в
-отдельной задаче, и цикл страницы не ждёт. Раз в 2 секунды задача шлёт сообщение `MSG_CLIMATE`, а надпись забирает его
-в функции `climate()`.
+отдельной задаче, и цикл страницы не ждёт. Раз в 2 секунды задача шлёт сообщение `MSG_CLIMATE`. Его читают обе надписи,
+каждая в своей функции, `temperature()` и `humidity()`: сообщение, которое читают два виджета, не забирает ни один,
+поэтому обе возвращают `false`.
 
-Добавьте третье сообщение в `main/messages.h`:
+Добавьте второе сообщение в `main/messages.h`:
 
 ```c
 #pragma once
 
 enum {
-    MSG_CLOCK      = 1, /* the ticker of the loop, once a second */
-    MSG_WIFI_SETUP = 2, /* a tap on the Wi-Fi sign */
-    MSG_CLIMATE    = 3, /* a measurement of the sensor, every 2 s */
+    MSG_CLOCK   = 1, /* the ticker of the loop, once a second */
+    MSG_CLIMATE = 2, /* a measurement of the sensor, every 2 s */
 };
 ```
 
@@ -1160,17 +1057,10 @@ enum {
 ```c
 #pragma once
 
-#include <stdbool.h>
-
-#include "dgx_ui.h"
-#include "dgx_ui_msg.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 
-/* the take of the label of the sensor: MSG_CLIMATE written into it */
-bool climate(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);
-
-/* the task of the sensor started: every 2 s a measurement, sent to the loop's queue */
+/* the task of the sensor started: every 2 s a measurement, sent to the loop's queue as MSG_CLIMATE */
 void climate_start(QueueHandle_t queue);
 ```
 
@@ -1185,6 +1075,7 @@ void climate_start(QueueHandle_t queue);
 #include "dgx_ui_text.h"
 #include "esp_log.h"
 #include "freertos/task.h"
+#include "home.h" /* made from home.json: temperature() and humidity() declared */
 #include "messages.h"
 
 static const char *TAG = "climate";
@@ -1217,32 +1108,28 @@ void climate_start(QueueHandle_t queue)
     xTaskCreate(climate_task, "climate", 4096, queue, 4, NULL);
 }
 
-bool climate(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
+/* The takes of the two labels: each writes its value of MSG_CLIMATE. The message is for both, so neither claims it. */
+bool temperature(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
 {
     measurement_t now;
-    if (dgx_ui_msg_copy(msg, MSG_CLIMATE, &now, sizeof now) != ESP_OK) return false;
-    dgx_ui_text_printf(ui, i, "%.1f °C   %.0f %%", now.temperature, now.humidity);
-    return true;
+    if (dgx_ui_msg_copy(msg, MSG_CLIMATE, &now, sizeof now) == ESP_OK) dgx_ui_text_printf(ui, i, "%.1f °C", now.temperature);
+    return false;
+}
+
+bool humidity(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
+{
+    measurement_t now;
+    if (dgx_ui_msg_copy(msg, MSG_CLIMATE, &now, sizeof now) == ESP_OK) dgx_ui_text_printf(ui, i, "%.0f %%", now.humidity);
+    return false;
 }
 ```
 
-В `main/home_names.h` подключите `climate.h`: там объявлена функция `climate()`, которую называет страница.
-
-```c
-#pragma once
-
-#include "climate.h"
-#include "dgx_ui_msg.h"
-#include "wifi_sign.h"
-
-/* the take of the label of the time */
-bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);
-```
+`temperature()` и `humidity()` объявляет `home.h`, который сборка делает из страницы.
 
 В `main/CMakeLists.txt` впишите `climate.c` в `SRCS`:
 
 ```cmake
-idf_component_register(SRCS "main.c" "wifi_sign.c" "climate.c")
+idf_component_register(SRCS "main.c" "climate.c")
 ```
 
 В `main/main.c` подключите заголовок:
@@ -1251,15 +1138,22 @@ idf_component_register(SRCS "main.c" "wifi_sign.c" "climate.c")
 #include "climate.h"
 ```
 
-и запустите задачу датчика в `started()`, рядом с очередью значка:
+запустите задачу датчика, когда стартует цикл, — функция перед `app_main()`:
 
 ```c
+/* the loop started: the task of the sensor, its messages to the loop's queue */
 static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
 {
     (void)ui, (void)ctx;
-    wifi_sign_queue(queue);
     climate_start(queue);
 }
+```
+
+и отдайте её `dgx_ui_run()`, это две последние строки его вызова:
+
+```c
+                               .ticker_count = 1,
+                               .started      = started});
 ```
 
 На компьютере у boards вместо библиотеки заглушка: датчика нет, `board_aht10()` возвращает `NULL`, задача пишет в журнал
@@ -1278,9 +1172,8 @@ static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
 | `main/main_time.json` | построитель | цвета, стили и облики |
 | `main/CMakeLists.txt` | построитель и вы | что собирается: страница, шрифт, картинки, настройки |
 | `main/main.c`, `main/messages.h` | вы или агент | программа |
-| `main/wifi_sign.*`, `main/home_names.h`, `main/art/` | вы или агент | значок Wi-Fi |
 | `main/settings.html` | вы или агент | страница настроек |
-| `main/climate.*` | вы или агент | датчик: задача, которая его читает, и функция надписи |
+| `main/climate.*` | вы или агент | датчик: задача, которая его читает, и функции его надписей |
 | `components/local-boards/`, `selection.json` | редактор boards или вы | плата программы: JC3248W535 с модулем AHT10 |
 | `sdkconfig.defaults` | вы | настройки сборки, общие для всех плат |
 | `sdkconfig.defaults.<плата>`, `CMakePresets.json` | `board_select.py` | выбранные платы |
@@ -1296,9 +1189,10 @@ static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
 | панель с экраном обрезана | масштаб выбран вручную: в кнопке экрана вверху справа выберите 1× |
 | надпись не видна сразу после правки | шрифт переделывается под новые буквы; над панелью в это время написано «делается шрифт…» |
 | у стиля `text` нет шрифта | внешний вид сделали раньше шрифта: «Внешний вид», «Стили», `text`, «Добавить шрифт» |
-| `'wifi_sign' undeclared` или `'timer' undeclared` | нет `home_names.h` или `HEADERS home_names.h` в `dgx_ui_tree()` |
-| `undefined reference to 'wifi_event'` | `wifi_sign.c` не вписан в `SRCS` |
-| «облик wifi_sign: рисует программа; здесь рамка с его именем» | это не ошибка: построитель не может нарисовать облик программы |
+| `undefined reference to 'wifi_event'` или `'temperature'` | страница называет функцию, которой в программе ещё нет: скопируйте код, потом соберите |
+| квадратик вместо иконки | в шрифте иконок нет этой иконки: ту, что пишет программа, кладут в `dgx_ui_icons()` его заявки — в построителе «Иконка…» под «Ещё знаки» |
+| `dgx_ui_icons(...): <name>: no icon of that name` | такой иконки нет: имена — те, что в выборе иконки в построителе |
+| построитель показывает шестерёнку там, где на плате знак Wi-Fi | это не ошибка: страница даёт первую иконку, программа меняет её по ходу работы |
 | на другой плате время мелкое или не помещается | шрифт посчитан для прежнего экрана: в построителе под шрифтом нажмите «Пересчитать» |
 | цифры не по центру, программа большая | в строке шрифта стоит `TEXTS home.json`, как писал прежний построитель: замените на `TEXTS ${timer_texts}` и добавьте `dgx_ui_texts()` (шаг 6) |
 | `app partition is too small` | в `sdkconfig.defaults` нет строк из шага 10. На ESP-IDF 5 после того, как их дописали, ещё удалите `sdkconfig.<плата>` |

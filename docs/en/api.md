@@ -21,6 +21,7 @@ things in words of their own; their usual names are in [The words of these pages
 | [`dgx_ui_load.h`](#dgx_ui_loadh) | a tree made from a description in JSON |
 | [`dgx_ui_di.h`](#dgx_ui_dih) | the touch of DGX-DI as the pointer of a tree; its keyboard for a field |
 | [`dgx_ui_appearance.h`](#dgx_ui_appearanceh) | colours, text styles and looks from a description in JSON, one for all the pages |
+| [`dgx_ui_icons.h`](#dgx_ui_iconsh) | the icons of Material Symbols by their names, for the texts of a font of icons |
 | [`dgx_ui_picture_file.h`](#dgx_ui_picture_fileh) | pictures of a file of DGX, made of PNG files when the program is built, read where they lie into a table of the widgets' pictures |
 | [`project_include.cmake`](#project_includecmake) | three calls of CMake: descriptions, names files and appearances made C when the program is built |
 
@@ -2160,6 +2161,38 @@ picture of 16 bits with transparency that a widget draws by another look of the 
 made C cannot see it, in a description loaded while the program runs, that look draws paper and says so once in the
 log.
 
+## dgx_ui_icons.h
+
+The icons dgx-ui brings: Material Symbols Rounded of Google, filled, a font of 4304 icons in `icons/` of the component,
+under the Apache License 2.0 ([icons/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/icons/README.md)). An icon is a character of the
+font, in the private use area of Unicode, and a text draws it as any character: a label, a button, a field. DGX makes of
+the file, when the program is built, a font of only the icons the program shows, at the size its need asks, of soft edges
+at 4 bits; the colour is the ink of the text's look, as for letters. Two icons of 40 pixels weigh about 1 KB.
+
+```cmake
+dgx_ui_texts(icons_texts icons ICONS)
+dgx_ui_icons(icons_more wifi wifi_off settings)
+dgx_font_need(icons SIZE 40px BITS 4 SOURCE ${DGX_UI_ICONS_FONT} TEXTS ${icons_texts} ${icons_more})
+```
+
+`DGX_UI_ICONS_FONT` is the path of the font, set by the component's `project_include.cmake`. A style of the appearance
+whose font is `icons` draws an icon: a label of that style, its text the icon, shows it. The builder of pages chooses an
+icon by its name, and draws it on the panel. `ICONS` gives the need of the texts of the pages their icons alone. The
+icons the program writes and no page shows are named by `dgx_ui_icons()`, which sets its variable to a file of their
+characters for `TEXTS`; a name of no icon stops the configure. The builder writes that line from its form of the font.
+
+The header gives each icon by its name, a string of its UTF-8, for the program's texts:
+
+```c
+#include "dgx_ui_icons.h"
+
+dgx_ui_text_set(ui, wifi_sign, connected ? DGX_UI_ICON_WIFI : DGX_UI_ICON_WIFI_OFF);
+```
+
+The names are those of the source, `icons/material_symbols.codepoints`, in capitals: `DGX_UI_ICON_DEVICE_THERMOSTAT`,
+`DGX_UI_ICON_SETTINGS`. A string of the header is a literal, and joins others: `DGX_UI_ICON_WIFI " CLOCK"`. The header
+is of macros alone: a program pays only for the icons its font has.
+
 ## project_include.cmake
 
 Five calls for the `CMakeLists.txt` of a component, the program's `main` among them, after `idf_component_register()`;
@@ -2173,7 +2206,8 @@ the tool's own page: [tools/README.md](https://github.com/jef-sure/esp32-compone
 dgx_ui_tree(<description> [PREFIX <prefix>] [NAMES <names file>] [APPEARANCE <appearance>] [HEADERS <header>...])
 dgx_ui_names(<names file> [PREFIX <prefix>] [APPEARANCE <appearance>] [HEADERS <header>...])
 dgx_ui_appearance(<appearance> [PREFIX <prefix>] [NAMES <names file>] [HEADERS <header>...])
-dgx_ui_texts(<variable> <font>)
+dgx_ui_texts(<variable> <font> [ICONS])
+dgx_ui_icons(<variable> <icon>...)
 dgx_ui_program(<source>...)
 ```
 
@@ -2207,6 +2241,11 @@ the first of its page's appearance. A font of an appearance is the need of its n
 the program's. A font that no style has takes every text. What the program writes, what a person types into a field, and a
 text whose style the program changes are not in the pages: their letters are the need's `LETTERS`. A page loaded while the
 program runs is given to no `dgx_ui_tree()`: its texts are the need's own `TEXTS`.
+
+A font of icons, `ICONS`, takes of those texts their icons alone, the characters of the private use areas of Unicode: a
+text of letters in the style of the icons, or one the font takes as no style has it, gives it nothing, as its face has no
+letters ([dgx_ui_icons.h](#dgx_ui_iconsh)). A need with no character at all stops the build, as DGX makes no font of
+none: a font of icons no page uses yet takes an icon by `dgx_ui_icons()`.
 
 **Where the files go.** Into `dgx_ui_made` of the build directory of the component that calls. The `.c` is compiled
 into that component, and the directory is on the component's own include path, with the directory of each header

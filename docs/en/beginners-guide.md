@@ -14,7 +14,7 @@ In this guide we make a clock on a board with a display, from nothing:
 
 At the end the display shows this:
 
-![A clock: the time in large digits at a third of the display's height, a Wi-Fi sign in the upper left corner, the temperature and the humidity at the bottom; the computer has no sensor, so dashes stand there](../images/beginners-window.png)
+![A clock: the time in large digits at a third of the display's height, a Wi-Fi sign in the upper left corner, at the bottom two lines: a thermometer with the temperature and a drop with the humidity](../images/beginners-window.png)
 
 The interface can be built in two ways:
 
@@ -33,14 +33,15 @@ the second part. Either way can also start from a page of the builder's gallery 
 - ESP-IDF 6.1, and Linux with SDL2 and libbsd for the window on the computer. On Debian and Ubuntu:
 
   ```sh
-  sudo apt install build-essential libsdl2-dev libbsd-dev libfreetype-dev pkg-config fontconfig fonts-dejavu python3-pil
+  sudo apt install build-essential libsdl2-dev libbsd-dev libfreetype-dev pkg-config fontconfig fonts-dejavu
   ```
 
 - VS Code with the extensions ESP-IDF and CMake Tools.
 - A board. Here it is the Guition JC3248W535: an ESP32-S3, a display of 320 x 480, a touch panel. For another board, put
-  its name from [the table of boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.md) in place of
-  `jc3248w535`. Wi-Fi needs a chip with both Wi-Fi and Bluetooth LE: an ESP32-S2 or an ESP32-P4 will not do. The steps
-  before the ninth need no board: they run in the window on the computer.
+  its name from [the table of boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.md) in place
+  of `jc3248w535`; if it is not there, see [If your board is not in the catalog](#if-your-board-is-not-in-the-catalog).
+  Wi-Fi needs a chip with both Wi-Fi and Bluetooth LE: an ESP32-S2 or an ESP32-P4 will not do. The steps before the
+  ninth need no board: they run in the window on the computer.
 - For the steps with Wi-Fi, a phone with the application ESP BLE Provisioning (Google Play, App Store).
 - For step 13, an AHT10 sensor module and a cable to the connector of the board: see [step 13](#13-add-a-sensor).
 - For part 1, Claude Code or another agent that works with MCP.
@@ -101,6 +102,45 @@ display in a window. The second is the current one, and we begin with it.
 
 If you have not chosen a board yet, the editor of boards helps to find one:
 [Getting started with boards](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/getting-started.md).
+
+### If your board is not in the catalog
+
+The catalog of boards is the table of boards in its README. If your board is not there:
+
+1. **Choose in the editor of boards.** In [the editor of
+   boards](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/getting-started.md#no-board-chosen-yet-the-editor)
+   put a display and a touch panel on the canvas: on the right come the boards of the catalog that have them, and the
+   card of each tells what is on which pins.
+
+   ![The editor of boards: the blocks Display and Touch panel on the canvas, the boards that fit on the right, the first the Guition JC4827W543C with the display and the touch on the board](../images/beginners-en-boards.png)
+
+   A development board, such as the ESP32-S3 DevKit, with a display module does as well. The module is chosen in the
+   "Part" of the block Display, for instance "2.8-inch TFT on an ILI9341, SPI, with touch and an SD slot", a module with
+   touch: on the right stay the boards the editor wires it to, and the card gives the wires by the labels of the
+   module's contacts. A module with touch is wired from boards 0.2.8 on (its version is in the line `jef-sure/boards` of
+   `main/idf_component.yml`).
+
+   ![The editor of boards: the 2.8-inch module on an ILI9341 with touch pinned in the block Display, on the right the card of the ESP32-S3 DevKit with its notes and the wires to the module](../images/beginners-en-devkit.png)
+
+   Read the notes of the card. The module's jumper J1 is closed when VCC takes 3.3 V, and open at 5 V. The module's
+   touch calibration is approximate: it is measured on the board, see
+   [The touch calibration](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/calibration.md#the-touch-calibration).
+   The program for such a board builds; on the module itself the guide has not been tried yet.
+
+   With a module without touch, take the block Touch panel off the canvas. With no touch the Wi-Fi sign of step 11
+   cannot be tapped, and only the phone opens the setup.
+
+   The editor writes a board of the program, `my_ui_project_<board>`, and the computer `host_my_ui_project_<board>`:
+   put them in place of `jc3248w535` and `host_jc3248w535`. Step 13 adds the sensor to the board the same way.
+
+2. **A board of your own.** A board the catalog has not can be described in the program itself, in
+   `components/local-boards/`: [A board of your own, outside the
+   component](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/adding-a-board.md#a-board-of-your-own-outside-the-component).
+   And for it to come into the catalog, send a report of it: [Or send a
+   report](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/adding-a-board.md#or-send-a-report).
+
+3. **No board yet.** Steps 1–8 run in the window on the computer: choose in the table a board with a display of the size
+   of yours, and build the pages for it.
 
 ## 4. Open the project in VS Code
 
@@ -306,37 +346,38 @@ sign stands in the upper left corner:
 | The sign | What it means |
 | --- | --- |
 | a gear | Wi-Fi is not set up |
-| moving arcs | it is connecting |
+| the Wi-Fi sign filling up, one bar at a time | it is connecting |
 | the Wi-Fi sign | it is connected |
 
-A tap on the sign sends the program the message `MSG_WIFI_SETUP`, and the program restarts into the setup.
+A tap on the sign opens the setup of Wi-Fi, and once the board knows a network, the settings.
 
-dgx-ui has no such widget, so this is a widget of the kind "The program's own" (`own`): the page gives it a place, and the
-program draws it. In place of the sign the builder draws a frame with its name.
+dgx-ui brings a font of icons, Material Symbols of Google: a text of it shows icons, as a text of letters shows letters.
+The sign is a button whose text is one icon, and the program changes the icon.
 
-> Add a Wi-Fi sign to the upper left corner. When Wi-Fi is not set up it is a gear, while it connects an animation, when
-> it is connected the Wi-Fi sign. With no network the clock must run, and the setup of board-setup opens by a tap on the
-> sign.
+> Add a Wi-Fi sign to the upper left corner: a button of an icon of the icons of dgx-ui, 40 pixels. When Wi-Fi is not set
+> up it shows the icon settings, while it connects wifi_1_bar, wifi_2_bar and wifi in turn, and when it is connected wifi.
+> With no network the clock must run, and a tap on the sign opens the setup of board-setup.
 
-The agent adds the widget to the page and prepares the code and the pictures. Go in this order:
+The agent fills the form of the font of the icons, with the four icons the program writes. Go in this order:
 
-1. save the page (Ctrl+S);
-2. say "copy it";
-3. put the lines the agent names into `CMakeLists.txt`;
+1. press "Add the font" under the form;
+2. when the agent has put the button, save the page (Ctrl+S);
+3. say "copy it";
 4. build.
 
-If you build between the first and the second, the build stops: the page already names functions the program has not
+If you build between the second and the third, the build stops: the page already names a function the program has not
 yet.
 
 ### What came out
 
-![The page with the sign: a frame with the name wifi_sign in the upper left corner, the time below it](../images/beginners-en-sign.png)
+![The page with the sign: a gear in the upper left corner, the time below it](../images/beginners-en-sign.png)
 
-Build it and run it on the computer (step 8). The Wi-Fi sign is in the corner at once: the computer has its network.
+The builder draws the button with the icon the page gives it, the gear: the icons of the moment are the program's. Build
+it and run it on the computer (step 8). The Wi-Fi sign is in the corner at once: the computer has its network.
 
 On a board that keeps no network there are a gear and the clock. Tap the gear: the board restarts and shows the QR code.
-After the setup the animation runs, and once the board is connected, the Wi-Fi sign appears. If the board already knows a
-network from step 10, there is no gear.
+After the setup the sign fills up bar by bar, and once the board is connected, the whole Wi-Fi sign stays. If the board
+already knows a network from step 10, there is no gear.
 
 ## 12. Make the page of settings
 
@@ -405,18 +446,20 @@ After the build the builder knows the display of the new board. Before it, it sh
 
 **The page and the program.** Say:
 
-> In the lower third show the temperature and the humidity of the AHT10 in one line, like 21.4 °C   46 %, in a font
-> reading, DejaVu Sans Condensed Bold at 12.5 % of the display's width. Name the label climate; the function climate
-> writes into it on the message MSG_CLIMATE. boards starts the sensor, and the program reads it through its library in a
-> task of its own every 2 seconds, with no #if.
+> In the lower third show the temperature and the humidity of the AHT10 in two lines: in the first the icon
+> device_thermostat and the temperature like 21.4 °C, in the second the icon humidity_percentage and the humidity like
+> 46 %. The icons in the font of the icons, in the colour accent; the numbers in a font reading, DejaVu Sans Condensed
+> Bold at 12.5 % of the display's width, from the left edge. Name the labels temperature and humidity; their functions
+> temperature and humidity take the message MSG_CLIMATE. boards starts the sensor, and the program reads it through its
+> library in a task of its own every 2 seconds, with no #if.
 
-The agent fills the form of the font: press "Add the font". Then it makes the style `reading` and the label. Then as
-before: save the page (Ctrl+S), say "copy it", put into `CMakeLists.txt` what the agent names (`climate.c` in `SRCS`), and
-build.
+The agent fills the form of the font `reading`: press "Add the font". Then it makes the style, the look of the icons and
+the two lines of the labels. Then as before: save the page (Ctrl+S), say "copy it", put into `CMakeLists.txt` what the
+agent names (`climate.c` in `SRCS`), and build.
 
 ### What came out
 
-![The page in the builder: in the lower third a label with dashes in place of the temperature and the humidity, its properties at the right](../images/beginners-en-climate.png)
+![The page in the builder: in the lower third a thermometer and a drop with dashes in place of the temperature and the humidity, the label of the temperature selected](../images/beginners-en-climate.png)
 
 The computer has no sensor: dashes stand in place of the numbers, and the log has the line
 `climate: the board has no AHT10`. Flash the board:
@@ -634,280 +677,75 @@ What should come out is told in step 10.
 
 ## The Wi-Fi sign by hand (step 11)
 
-**The widget on the page.** In the builder select the first box of "take the rest", the one above the label, and in
-its "Layout" uncheck "in a column": the sign is then placed by both numbers of "Place". Add into it "The program's own".
-Give it:
+**The font of the icons.** Under "Fonts" press "Add a font":
+
+- the name `icons`;
+- in "Face" type `icons` and choose "Material Symbols Rounded · Fill · icons of dgx-ui";
+- the unit "% of the width", the number 12.5: the builder says it is 40 pixels;
+- under "Letters besides" press "Icon…", and in the choice type a part of a name and click the icon: `settings`,
+  `wifi_1_bar`, `wifi_2_bar`, `wifi`. These are the icons the program writes; their names stand under the button.
+
+Press "Add the font" under the form. The builder writes at the end of `main/CMakeLists.txt`:
+
+```cmake
+dgx_ui_texts(icons_texts icons ICONS)
+dgx_ui_icons(icons_more settings wifi_1_bar wifi_2_bar wifi)
+dgx_font_need(icons SIZE 40px BITS 4 SOURCE ${DGX_UI_ICONS_FONT} TEXTS ${icons_texts} ${icons_more})  # size: 12.5% of the width
+```
+
+- `SOURCE ${DGX_UI_ICONS_FONT}` is the font of the icons dgx-ui brings.
+- `dgx_ui_texts(... ICONS)` gives it the icons the pages show.
+- `dgx_ui_icons()` gives it the icons the program writes, by their names.
+
+**The style.** In the tab "Appearance", under "Styles", type `icon` into the field "a new style's name" and press "Add".
+Choose `icons` in its `fonts`, set `align` to `center` and check `middle` in `flags`. Go back to the tab "Widget".
+
+**The button.** In the tree select the first box of "take the rest", the one above the label, and in its "Layout"
+uncheck "in a column": the sign is then placed by both numbers of "Place". "+ Add a widget", "Button": it goes into that
+box. Give it:
 
 | Property | Key | Value |
 | --- | --- | --- |
-| Name for the program | `id` | `wifi` |
-| Look | `look` | "a new name…" and `wifi_sign` |
-| Value | `value` | "a new name…" and `wifi_shown` |
+| Look | `look` | "One line of text": a text with no face of a button |
+| Text | `text` | "Icon…" under the text, and `settings` |
+| Text style | `style` | `icon` |
 | Place | `at` | 4 and 4 |
 | Size | `want` | 48 and 48 |
+| Name for the program | `id` | `wifi` |
+| Text buffer, bytes | `text_size` | 8 |
 | Events | `on_event` | "a new name…" and `wifi_event` |
-| Tick, ms | `tick_ms` | 100 |
+| Tick, ms | `tick_ms` | 300 |
 
-Save: Ctrl+S. In place of the sign the builder draws a frame with its name: only the program has the drawing.
+The last four are in the group "For the program's code". Save: Ctrl+S.
 
-**The pictures.** A small program in Python draws them. Make `main/art/make_art.py`:
+The box in `main/home.json` (the order of the keys may differ):
 
-```python
-#!/usr/bin/env python3
-"""Draws the pictures of the Wi-Fi sign, masks for dgx_image_need(): gear.png, wifi.png and connecting.gif.
-
-The sign of Wi-Fi is a dot and three quarter arcs over it. The animation has no arc, one, two and three, 300 ms each,
-the last one twice as long. Needs Pillow. Run it after a change: python3 make_art.py
-"""
-import math
-import os
-
-from PIL import Image, ImageDraw
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-SIZE, K = 32, 16  # the side of a picture, and how many times larger it is drawn to have soft edges
-ARCS = 3
-
-
-def canvas():
-    image = Image.new("L", (SIZE * K, SIZE * K), 0)
-    return image, ImageDraw.Draw(image)
-
-
-def disc(draw, x, y, r, ink=255):
-    draw.ellipse([(x - r) * K, (y - r) * K, (x + r) * K, (y + r) * K], fill=ink)
-
-
-def small(image):
-    return image.resize((SIZE, SIZE), Image.LANCZOS)
-
-
-def wifi(arcs):
-    image, draw = canvas()
-    cx, cy, pen = SIZE / 2, SIZE - 6.5, 3.2
-    disc(draw, cx, cy, 2.5)
-    for k in range(1, arcs + 1):
-        r = (cy - 4) * k / ARCS
-        box = [(cx - r - pen / 2) * K, (cy - r - pen / 2) * K, (cx + r + pen / 2) * K, (cy + r + pen / 2) * K]
-        draw.arc(box, 225, 315, fill=255, width=round(pen * K))
-        for angle in (225, 315):
-            a = math.radians(angle)
-            disc(draw, cx + r * math.cos(a), cy + r * math.sin(a), pen / 2)
-    return small(image)
-
-
-def gear():
-    image, draw = canvas()
-    c, teeth, body, tip = SIZE / 2, 8, 10.0, 14.0
-    for k in range(teeth):
-        a = 2 * math.pi * k / teeth
-        at = lambda r, w: ((c + r * math.cos(a) - w * math.sin(a)) * K, (c + r * math.sin(a) + w * math.cos(a)) * K)
-        draw.polygon([at(body - 2, -3.2), at(tip, -2.2), at(tip, 2.2), at(body - 2, 3.2)], fill=255)
-    disc(draw, c, c, body)
-    disc(draw, c, c, 4.4, 0)
-    return small(image)
-
-
-def masked(mask):
-    image = Image.new("RGBA", mask.size, (255, 255, 255, 0))
-    image.putalpha(mask)
-    return image
-
-
-masked(gear()).save(os.path.join(HERE, "gear.png"), optimize=True)
-masked(wifi(ARCS)).save(os.path.join(HERE, "wifi.png"), optimize=True)
-# a GIF has no soft opacity: light on black, the brightness is the mask
-palette = [v for k in range(256) for v in (k, k, k)]
-frames = []
-for n in range(ARCS + 1):
-    frame = Image.frombytes("P", (SIZE, SIZE), wifi(n).tobytes())
-    frame.putpalette(palette)
-    frames.append(frame)
-frames[0].save(os.path.join(HERE, "connecting.gif"), save_all=True, append_images=frames[1:],
-               duration=[300] * ARCS + [600], loop=0, optimize=False, disposal=1)
+```json
+          {
+            "kind": "box",
+            "flags": ["rest"],
+            "children": [
+              {
+                "kind": "button",
+                "id": "wifi",
+                "look": "text",
+                "style": "icon",
+                "text": "",
+                "text_size": 8,
+                "at": [4, 4],
+                "want": [48, 48],
+                "on_event": "wifi_event",
+                "tick_ms": 300
+              }
+            ]
+          },
 ```
 
-Run it: `gear.png`, `wifi.png` and `connecting.gif` appear beside it.
+`""` is the icon `settings`: the builder shows it by its name, `[settings]`.
 
-```sh
-python3 main/art/make_art.py
-```
-
-**The code of the widget.** Make `main/wifi_sign.h`:
-
-```c
-#pragma once
-
-#include <stdbool.h>
-#include <stdint.h>
-
-#include "dgx_ui.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/queue.h"
-
-extern const dgx_ui_look_t wifi_sign;  /* "look": draws the picture of the value */
-extern int32_t             wifi_shown; /* "value": which picture */
-
-/* "on_event": at a tick the picture of the moment, at a tap the message */
-void wifi_event(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx);
-
-/* before the page is added: the pictures read; started: Wi-Fi is started, so it is connecting or connected */
-void wifi_sign_begin(bool started);
-
-/* the queue of the loop MSG_WIFI_SETUP goes to; NULL: the loop has ended */
-void wifi_sign_queue(QueueHandle_t queue);
-```
-
-and `main/wifi_sign.c`:
-
-```c
-#include "wifi_sign.h"
-
-#include "board_setup.h"
-#include "dgx_assets.h"
-#include "dgx_image.h"
-#include "dgx_image_file.h"
-#include "dgx_ui_msg.h"
-#include "dgx_ui_paint.h"
-#include "esp_log.h"
-#include "esp_timer.h"
-#include "main_time.h"
-#include "messages.h"
-
-static const char *TAG = "wifi_sign";
-
-/* the values: the gear, the sign, and from CONNECTING on the frames of the animation */
-enum { GEAR, CONNECTED, CONNECTING };
-
-int32_t wifi_shown;
-
-static dgx_image_file_t gear, connected, connecting; /* count 0: the file did not read, and its place is paper */
-static bool             wifi_started;
-static int64_t          connecting_since; /* us; 0: not connecting */
-static QueueHandle_t    loop_queue;
-
-static void read(dgx_image_file_t *file, const uint8_t *bytes, uint32_t size, const char *name)
-{
-    if (dgx_image_file_open(bytes, size, file) == ESP_OK && file->kind == DGX_IMAGE_FILE_MASK) return;
-    ESP_LOGE(TAG, "%s: not a file of masks", name);
-    *file = (dgx_image_file_t){0};
-}
-
-/* the picture of now: the animation begins anew each time the connection is lost */
-static int32_t picture_now(void)
-{
-    if (!wifi_started) return GEAR;
-    if (board_setup_connected()) {
-        connecting_since = 0;
-        return CONNECTED;
-    }
-    const int64_t now = esp_timer_get_time();
-    if (!connecting_since) connecting_since = now;
-    return CONNECTING + (int32_t)dgx_image_file_frame(&connecting, (uint64_t)(now - connecting_since) / 1000);
-}
-
-void wifi_sign_begin(bool started)
-{
-    read(&gear, dgx_asset_wifi_gear, dgx_asset_wifi_gear_size, "wifi_gear");
-    read(&connected, dgx_asset_wifi_on, dgx_asset_wifi_on_size, "wifi_on");
-    read(&connecting, dgx_asset_wifi_connecting, dgx_asset_wifi_connecting_size, "wifi_connecting");
-    wifi_started     = started;
-    connecting_since = 0;
-    wifi_shown       = picture_now();
-}
-
-void wifi_sign_queue(QueueHandle_t queue)
-{
-    loop_queue = queue;
-}
-
-void wifi_event(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
-{
-    (void)node, (void)ctx;
-    if (what == DGX_UI_EVENT_TICK) {
-        dgx_ui_set_value(ui, i, picture_now());
-    } else if (what == DGX_UI_EVENT_ACTIVATED && loop_queue) {
-        const dgx_ui_msg_t msg = {.what = MSG_WIFI_SETUP};
-        xQueueSend(loop_queue, &msg, 0);
-    }
-}
-
-static bool draw(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
-{
-    (void)look, (void)now_ms;
-    const dgx_ui_node_t    *n     = dgx_ui_node(ui, i);
-    const int               value = dgx_ui_value_of(n);
-    const dgx_image_file_t *file  = value == GEAR ? &gear : value == CONNECTED ? &connected : &connecting;
-    const unsigned          index = value > CONNECTING ? (unsigned)(value - CONNECTING) : 0;
-    dgx_image_t             image;
-    if (index >= file->count || dgx_image_file_image(file, index, &image) != ESP_OK) {
-        dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, n->y, n->w, n->h);
-        return false;
-    }
-    const int x = n->x + (n->w - image.width) / 2, y = n->y + (n->h - image.height) / 2;
-    if (paint->on_background) {
-        dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, n->y, n->w, n->h);
-    } else {
-        /* the paper in four pieces round the picture, so that every pixel is written once */
-        const int right = x + image.width, below = y + image.height;
-        if (y > n->y) dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, n->y, n->w, y - n->y);
-        if (below < n->y + n->h) dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, below, n->w, n->y + n->h - below);
-        if (x > n->x) dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, y, x - n->x, image.height);
-        if (right < n->x + n->w) dgx_ui_lay_paper(paint, DGX_UI_PAPER, right, y, n->x + n->w - right, image.height);
-    }
-    const int              ink = value == GEAR ? main_time_color_accent : main_time_color_ink;
-    const dgx_image_blit_t how = {.flags = DGX_IMAGE_SOFT | DGX_IMAGE_SILHOUETTE | (paint->on_background ? 0u : DGX_IMAGE_OPAQUE),
-                                  .color = dgx_ui_color(paint, ink),
-                                  .bg    = dgx_ui_color(paint, paint->paper),
-                                  .scale = 1};
-    dgx_image_blit(paint->scr, x - paint->ox, y - paint->oy, &image, &how);
-    return false;
-}
-
-/* the finger alone: pressed and clicked, the focus left where it is */
-static const dgx_ui_behavior_t tapped    = {0};
-const dgx_ui_look_t            wifi_sign = {.draw = draw, .fill = DGX_UI_PAPER, .behavior = &tapped};
-```
-
-Make `main/home_names.h`. It holds what the page names of the program. The build cannot declare the look `wifi_sign` by
-itself, so we give it a header, and then `timer()` is declared there too:
-
-```c
-#pragma once
-
-#include "dgx_ui_msg.h"
-#include "wifi_sign.h"
-
-/* the take of the label of the time */
-bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);
-```
-
-Add the second message to `main/messages.h`:
-
-```c
-#pragma once
-
-enum {
-    MSG_CLOCK      = 1, /* the ticker of the loop, once a second */
-    MSG_WIFI_SETUP = 2, /* a tap on the Wi-Fi sign */
-};
-```
-
-In `main/CMakeLists.txt` add `wifi_sign.c`, the pictures and `HEADERS home_names.h`:
-
-```cmake
-idf_component_register(SRCS "main.c" "wifi_sign.c")
-dgx_image_need(wifi_gear PNG art/gear.png MASK BITS 4)
-dgx_image_need(wifi_on PNG art/wifi.png MASK BITS 4)
-dgx_image_need(wifi_connecting GIF art/connecting.gif MASK BITS 4)
-dgx_ui_appearance(main_time.json)
-dgx_ui_tree(home.json APPEARANCE main_time.json HEADERS home_names.h)
-dgx_ui_texts(timer_texts timer)
-dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${timer_texts} LETTERS "0123456789")  # size: 31.25% of the width
-dgx_fonts_files()
-```
-
-Replace `main/main.c`:
+**The program.** Every 300 ms the button is told a tick, and `wifi_event()` writes the icon of the moment into it, by its
+name from `dgx_ui_icons.h`. A tap tells it `DGX_UI_EVENT_ACTIVATED`, and `board_setup_settings()` restarts the board into
+the setup. Replace `main/main.c`:
 
 ```c
 #include <stdlib.h>
@@ -917,11 +755,13 @@ Replace `main/main.c`:
 #include "boards.h"
 #include "boards_dgx.h"
 #include "boards_dgx_di.h"
+#include "dgx_ui_icons.h"
 #include "dgx_ui_run.h"
-#include "home.h"      /* made from home.json: home_add(); timer() declared too */
+#include "home.h"      /* made from home.json: home_add(); timer() and wifi_event() declared too */
 #include "main_time.h" /* made from main_time.json: main_time_appearance */
-#include "messages.h"  /* MSG_CLOCK, MSG_WIFI_SETUP */
-#include "wifi_sign.h"
+#include "messages.h"
+
+static bool wifi_started; /* board-setup started Wi-Fi: the board knows a network */
 
 /* the label's take: the clock's tick, the time written into the label */
 bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
@@ -934,17 +774,16 @@ bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
     return true;
 }
 
-static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
+/* the Wi-Fi sign, a button of an icon: at each tick the icon of the moment, a tap opens the setup */
+void wifi_event(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
 {
-    (void)ui, (void)ctx;
-    wifi_sign_queue(queue);
-}
-
-static bool message(dgx_ui_t *ui, const dgx_ui_msg_t *msg, void *ctx)
-{
-    (void)ui, (void)ctx;
-    if (msg->what == MSG_WIFI_SETUP) board_setup_settings();
-    return true;
+    static const char *const connecting[] = {DGX_UI_ICON_WIFI_1_BAR, DGX_UI_ICON_WIFI_2_BAR, DGX_UI_ICON_WIFI};
+    static unsigned          frame;
+    if (what == DGX_UI_EVENT_ACTIVATED) board_setup_settings();
+    if (what != DGX_UI_EVENT_TICK) return;
+    if (!wifi_started) dgx_ui_text_set(ui, i, DGX_UI_ICON_SETTINGS);
+    else if (board_setup_connected()) dgx_ui_text_set(ui, i, DGX_UI_ICON_WIFI);
+    else dgx_ui_text_set(ui, i, connecting[frame++ % 3]);
 }
 
 void app_main(void)
@@ -956,11 +795,10 @@ void app_main(void)
     board_touch_t touch;
     const bool    touched = board_touch_start(&display, &touch);
     /* a board with no touch has no sign to tap, and waits for the phone here */
-    const bool wifi = board_setup_start(&(board_setup_t){.name            = "CLOCK",
-                                                         .pop             = "morphing",
-                                                         .screen          = board_dgx_screen(&display),
-                                                         .without_network = touched});
-    wifi_sign_begin(wifi);
+    wifi_started = board_setup_start(&(board_setup_t){.name            = "CLOCK",
+                                                      .pop             = "morphing",
+                                                      .screen          = board_dgx_screen(&display),
+                                                      .without_network = touched});
     dgx_ui_run(&(dgx_ui_run_t){.scr          = board_dgx_screen(&display),
                                .appearance   = &main_time_appearance,
                                .page         = home_add,
@@ -968,9 +806,7 @@ void app_main(void)
                                .mm_w         = display.mm_w,
                                .mm_h         = display.mm_h,
                                .tickers      = (const dgx_ui_run_ticker_t[]){{MSG_CLOCK, 1000}},
-                               .ticker_count = 1,
-                               .started      = started,
-                               .message      = message});
+                               .ticker_count = 1});
 }
 ```
 
@@ -1049,7 +885,7 @@ Take the time zone from the settings: replace the first two lines of `app_main()
 and give the form to board-setup, by a line added to the call of `board_setup_start()`:
 
 ```c
-                                                         .form            = &settings_form,
+                                                      .form            = &settings_form,
 ```
 
 What should come out is told in step 12.
@@ -1097,16 +933,32 @@ board. Connect the module by the table of step 13.
 Press "Add the font" under the form.
 
 **The style.** In the tab "Appearance", under "Styles", type `reading` into the field "a new style's name" and press
-"Add". A new style takes the first font of the project, `timer`. Choose `reading` in its `fonts`, set `align` to `center`
-and check `middle` in `flags`. Go back to the tab "Widget".
+"Add". A new style takes the first font of the project, `timer`. Choose `reading` in its `fonts`, set `align` to `left`
+and check `middle` in `flags`: the numbers start from one edge, right after the icons.
 
-**The label.** Click the last box in the tree, the lower third, and press "+ Add a widget", "Label": it goes into the
-box. Give it:
+**The look of the icons.** Under "Looks" type `icon` into the field "a new look's name", choose "One line of text" in
+"its draw" and press "Add". In its "params" set `ink` to `accent` and `paper` to "null, what lies under": the icons are
+drawn in the colour accent, straight on the page. Go back to the tab "Widget".
 
-- in "Content": "Text" `--.- °C   -- %` (three spaces between °C and the dashes), "Text style" `reading`;
-- in "Layout": check "to the full width" and "take the rest";
-- in the group "For the program's code": "Name for the program" `climate`, "Text buffer, bytes" 24, "Messages" "a new
-  name…" and `climate`.
+**Two lines.** Click the last box in the tree, the lower third, and give it "Padding" 8; it stays "in a column". Add two
+boxes into it: both times click the lower third, "+ Add a widget", "Box". In the "Layout" of each of them check "in a
+row" ("in a column" is unchecked by it), "to the full width" and "take the rest": the lines share the lower third
+equally.
+
+**The labels.** Two labels in each line: click the line, "+ Add a widget", "Label": it goes into it; then, while that
+label is selected, "Label" once more: it goes after it. In the first line the icon of the temperature and the
+temperature, in the second the icon of the humidity and the humidity.
+
+| | The icon of the temperature | The temperature | The icon of the humidity | The humidity |
+| --- | --- | --- | --- | --- |
+| Look | `icon` | | `icon` | |
+| Text | "Icon…", `device_thermostat` | `--.- °C` | "Icon…", `humidity_percentage` | `-- %` |
+| Text style | `icon` | `reading` | `icon` | `reading` |
+| Layout | "to the full height" | "to the full height", "take the rest" | "to the full height" | "to the full height", "take the rest" |
+| Size, wide | 96 | | 96 | |
+| Name for the program | | `temperature` | | `humidity` |
+| Text buffer, bytes | | 16 | | 8 |
+| Messages | | "a new name…", `temperature` | | "a new name…", `humidity` |
 
 Save: Ctrl+S.
 
@@ -1118,24 +970,68 @@ The lower box of `main/home.json` is now (the order of the keys may differ):
       {
         "kind": "box",
         "flags": ["column", "rest"],
+        "pad": 8,
         "children": [
           {
-            "kind": "label",
-            "id": "climate",
-            "flags": ["stretch", "rest"],
-            "style": "reading",
-            "text": "--.- °C   -- %",
-            "text_size": 24,
-            "take": "climate"
+            "kind": "box",
+            "flags": ["row", "stretch", "rest"],
+            "children": [
+              {
+                "kind": "label",
+                "flags": ["stretch"],
+                "look": "icon",
+                "style": "icon",
+                "text": "",
+                "want": [96, 0]
+              },
+              {
+                "kind": "label",
+                "id": "temperature",
+                "flags": ["stretch", "rest"],
+                "style": "reading",
+                "text": "--.- °C",
+                "text_size": 16,
+                "take": "temperature"
+              }
+            ]
+          },
+          {
+            "kind": "box",
+            "flags": ["row", "stretch", "rest"],
+            "children": [
+              {
+                "kind": "label",
+                "flags": ["stretch"],
+                "look": "icon",
+                "style": "icon",
+                "text": "",
+                "want": [96, 0]
+              },
+              {
+                "kind": "label",
+                "id": "humidity",
+                "flags": ["stretch", "rest"],
+                "style": "reading",
+                "text": "-- %",
+                "text_size": 8,
+                "take": "humidity"
+              }
+            ]
           }
         ]
       }
 ```
 
-In `main/main_time.json` a second style stands beside `text`:
+In `main/main_time.json` a second style stands beside `text`, and the look of the icons:
 
 ```json
-    "reading": {"fonts": ["reading"], "align": "center", "flags": ["middle"]}
+    "reading": {"fonts": ["reading"], "align": "left", "flags": ["middle"]}
+```
+
+```json
+  "looks": {
+    "icon": {"draw": "text", "params": {"ink": "accent", "paper": null}}
+  }
 ```
 
 and at the end of `main/CMakeLists.txt`, the lines of the font:
@@ -1145,24 +1041,25 @@ dgx_ui_texts(reading_texts reading)
 dgx_font_need(reading SIZE 40px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${reading_texts} LETTERS "0123456789")  # size: 12.5% of the width
 ```
 
-The font takes the characters `-`, `.`, `°`, `C` and `%` from the text of the label, and the digits from `LETTERS`. A
-buffer of 24 bytes holds `-12.5 °C   100 %` too: the `°` takes two bytes in UTF-8.
+The font `reading` takes the characters `-`, `.`, `°`, `C` and `%` from the texts of the labels, and the digits from
+`LETTERS`. The two icons go into the font of the icons by themselves: `dgx_ui_texts(... ICONS)` of step 11 gives it the
+icons of the pages.
 
 **The program.** boards starts the sensor: `board_sensor_start()` finds the sensor of humidity on the board and starts it
 as its library does, and `board_aht10()` gives the handle of that library. The program reads it itself, through the
 library k0i05/esp_ahtxx, which boards added to the project with the board. A reading waits for the sensor about 80 ms, so
 it runs in a task of its own, and the loop of the page does not wait. Every 2 seconds the task sends the message
-`MSG_CLIMATE`, and the label takes it in the function `climate()`.
+`MSG_CLIMATE`. Both labels read it, each in its own function, `temperature()` and `humidity()`: a message two widgets
+read is claimed by neither, so each returns `false`.
 
-Add the third message to `main/messages.h`:
+Add the second message to `main/messages.h`:
 
 ```c
 #pragma once
 
 enum {
-    MSG_CLOCK      = 1, /* the ticker of the loop, once a second */
-    MSG_WIFI_SETUP = 2, /* a tap on the Wi-Fi sign */
-    MSG_CLIMATE    = 3, /* a measurement of the sensor, every 2 s */
+    MSG_CLOCK   = 1, /* the ticker of the loop, once a second */
+    MSG_CLIMATE = 2, /* a measurement of the sensor, every 2 s */
 };
 ```
 
@@ -1171,17 +1068,10 @@ Make `main/climate.h`:
 ```c
 #pragma once
 
-#include <stdbool.h>
-
-#include "dgx_ui.h"
-#include "dgx_ui_msg.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 
-/* the take of the label of the sensor: MSG_CLIMATE written into it */
-bool climate(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);
-
-/* the task of the sensor started: every 2 s a measurement, sent to the loop's queue */
+/* the task of the sensor started: every 2 s a measurement, sent to the loop's queue as MSG_CLIMATE */
 void climate_start(QueueHandle_t queue);
 ```
 
@@ -1196,6 +1086,7 @@ and `main/climate.c`:
 #include "dgx_ui_text.h"
 #include "esp_log.h"
 #include "freertos/task.h"
+#include "home.h" /* made from home.json: temperature() and humidity() declared */
 #include "messages.h"
 
 static const char *TAG = "climate";
@@ -1228,32 +1119,28 @@ void climate_start(QueueHandle_t queue)
     xTaskCreate(climate_task, "climate", 4096, queue, 4, NULL);
 }
 
-bool climate(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
+/* The takes of the two labels: each writes its value of MSG_CLIMATE. The message is for both, so neither claims it. */
+bool temperature(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
 {
     measurement_t now;
-    if (dgx_ui_msg_copy(msg, MSG_CLIMATE, &now, sizeof now) != ESP_OK) return false;
-    dgx_ui_text_printf(ui, i, "%.1f °C   %.0f %%", now.temperature, now.humidity);
-    return true;
+    if (dgx_ui_msg_copy(msg, MSG_CLIMATE, &now, sizeof now) == ESP_OK) dgx_ui_text_printf(ui, i, "%.1f °C", now.temperature);
+    return false;
+}
+
+bool humidity(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
+{
+    measurement_t now;
+    if (dgx_ui_msg_copy(msg, MSG_CLIMATE, &now, sizeof now) == ESP_OK) dgx_ui_text_printf(ui, i, "%.0f %%", now.humidity);
+    return false;
 }
 ```
 
-In `main/home_names.h` include `climate.h`: it declares the function `climate()` the page names.
-
-```c
-#pragma once
-
-#include "climate.h"
-#include "dgx_ui_msg.h"
-#include "wifi_sign.h"
-
-/* the take of the label of the time */
-bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);
-```
+`temperature()` and `humidity()` are declared by `home.h`, which the build makes of the page.
 
 In `main/CMakeLists.txt` add `climate.c` to `SRCS`:
 
 ```cmake
-idf_component_register(SRCS "main.c" "wifi_sign.c" "climate.c")
+idf_component_register(SRCS "main.c" "climate.c")
 ```
 
 In `main/main.c` include the header:
@@ -1262,15 +1149,22 @@ In `main/main.c` include the header:
 #include "climate.h"
 ```
 
-and start the task of the sensor in `started()`, beside the queue of the sign:
+start the task of the sensor when the loop starts, a function before `app_main()`:
 
 ```c
+/* the loop started: the task of the sensor, its messages to the loop's queue */
 static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
 {
     (void)ui, (void)ctx;
-    wifi_sign_queue(queue);
     climate_start(queue);
 }
+```
+
+and give it to `dgx_ui_run()`, the last two lines of its call:
+
+```c
+                               .ticker_count = 1,
+                               .started      = started});
 ```
 
 On the computer boards has a stand-in for the library: there is no sensor, `board_aht10()` returns `NULL`, the task writes
@@ -1289,9 +1183,8 @@ What should come out is told in step 13.
 | `main/main_time.json` | the builder | colours, styles and looks |
 | `main/CMakeLists.txt` | the builder and you | what is built: the page, the font, the pictures, the settings |
 | `main/main.c`, `main/messages.h` | you or the agent | the program |
-| `main/wifi_sign.*`, `main/home_names.h`, `main/art/` | you or the agent | the Wi-Fi sign |
 | `main/settings.html` | you or the agent | the page of settings |
-| `main/climate.*` | you or the agent | the sensor: the task that reads it, and the function of the label |
+| `main/climate.*` | you or the agent | the sensor: the task that reads it, and the functions of its labels |
 | `components/local-boards/`, `selection.json` | the editor of boards, or you | the board of the program: the JC3248W535 with an AHT10 module |
 | `sdkconfig.defaults` | you | settings of the build, for all boards |
 | `sdkconfig.defaults.<board>`, `CMakePresets.json` | `board_select.py` | the boards chosen |
@@ -1307,9 +1200,10 @@ What should come out is told in step 13.
 | the panel with the display is cut off | a zoom was chosen by hand: choose 1× in the button of the screen at the upper right |
 | a label is not seen right after an edit | the font is made anew for the new letters; "the font … is being made…" stands over the panel meanwhile |
 | the style `text` has no font | the appearance was made before the font: "Appearance", "Styles", `text`, "Add a font" |
-| `'wifi_sign' undeclared` or `'timer' undeclared` | no `home_names.h`, or no `HEADERS home_names.h` in `dgx_ui_tree()` |
-| `undefined reference to 'wifi_event'` | `wifi_sign.c` is not in `SRCS` |
-| "look wifi_sign: the program draws it; here a frame with its name" | no error: the builder cannot draw a look of the program |
+| `undefined reference to 'wifi_event'` or `'temperature'` | the page names a function the program has not yet: copy the code, then build |
+| a square in place of an icon | the font of the icons has not that icon: one the program writes goes into `dgx_ui_icons()` of its need, "Icon…" under "Letters besides" in the builder |
+| `dgx_ui_icons(...): <name>: no icon of that name` | a name of no icon: the names are those of the choice of an icon in the builder |
+| the builder shows a gear where the board shows the Wi-Fi sign | no error: the page gives the first icon, the program changes it while it runs |
 | on another board the time is small or does not fit | the font was counted for the previous display: press "Recount" under the font in the builder |
 | the digits are not in the middle, the program is large | the line of the font has `TEXTS home.json`, as older builders wrote it: replace it with `TEXTS ${timer_texts}` and add `dgx_ui_texts()` (step 6) |
 | `app partition is too small` | no lines of step 10 in `sdkconfig.defaults`. On ESP-IDF 5, also delete `sdkconfig.<board>` after adding them |

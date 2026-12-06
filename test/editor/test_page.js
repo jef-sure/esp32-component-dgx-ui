@@ -771,6 +771,12 @@ const { chrome, devtools } = require('./chrome');
         await evaluate(`${store}.removeKey('id')`);
         const flagWords = await evaluate(`JSON.stringify([...document.querySelectorAll('.dgx-ui-builder .field[data-key="flags"] label[data-word]')].map((one) => one.dataset.word))`);
         check(flagWords === '["stretch","canvas","rest"]', 'a label in a column: the flags that work on it alone: ' + flagWords);
+        const stretchWord = `document.querySelector('.dgx-ui-builder .field[data-key="flags"] label[data-word="stretch"]')?.textContent.trim()`;
+        check(await evaluate(stretchWord) === 'to the full width', 'stretch in a column: to the full width');
+        await evaluate(`(() => { const label = ${store}.selection; ${store}.select(label.slice(0, -1)); ${store}.toggleWord('flags', 'row'); ${store}.select(label); })()`);
+        await until(`${stretchWord} === 'to the full height'`, 'stretch in a row: to the full height');
+        await evaluate(`(() => { const label = ${store}.selection; ${store}.undo(); ${store}.select(label); })()`);
+        await until(`${stretchWord} === 'to the full width'`, 'the column back');
         check(await evaluate(`(() => { const id = document.querySelector('.dgx-ui-builder .field[data-key="id"] .key');
                                         return id.textContent.trim() === 'Name for the program' && id.title.startsWith('id: '); })()`),
               'a property by its name, its key in the title');

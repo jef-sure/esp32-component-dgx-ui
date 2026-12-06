@@ -28,6 +28,14 @@
 # them.
 
 set(DGX_UI_COMPONENT_DIR "${COMPONENT_DIR}")
+# the font of the icons dgx-ui brings, Material Symbols Rounded filled (icons/README.md), for a need of DGX:
+#     dgx_ui_texts(icons_texts icons ICONS)   # ICONS: of the texts their icons alone
+#     dgx_font_need(icons SOURCE ${DGX_UI_ICONS_FONT} SIZE 40px BITS 4 TEXTS ${icons_texts})
+# and the names of its icons in C, DGX_UI_ICON_<NAME> of dgx_ui_icons.h; the icons the program writes, which no page
+# shows, by their names: dgx_ui_icons(<variable> <name>...), a file of their characters for TEXTS
+#     dgx_ui_icons(icons_more wifi wifi_off settings)
+#     dgx_font_need(icons SOURCE ${DGX_UI_ICONS_FONT} SIZE 40px BITS 4 TEXTS ${icons_texts} ${icons_more})
+set(DGX_UI_ICONS_FONT "${COMPONENT_DIR}/icons/MaterialSymbolsRounded-Fill.ttf")
 
 function(_dgx_ui_absolute out path)
     get_filename_component(abs "${path}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_LIST_DIR}")
@@ -283,8 +291,13 @@ endfunction()
 # tools/dgx_ui_texts.py; a page edited makes it again with no new configure, and the fonts only when the texts changed.
 function(dgx_ui_texts variable)
     set(call "dgx_ui_texts(${variable} ${ARGN})")
-    if(NOT ARGC EQUAL 2 OR NOT variable MATCHES "^[A-Za-z_][A-Za-z0-9_]*$" OR NOT ARGV1 MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
-        message(FATAL_ERROR "${call}: a variable and the name of a font, of the dgx_font_need() that takes the texts")
+    if(NOT (ARGC EQUAL 2 OR (ARGC EQUAL 3 AND ARGV2 STREQUAL "ICONS")) OR NOT variable MATCHES "^[A-Za-z_][A-Za-z0-9_]*$"
+       OR NOT ARGV1 MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+        message(FATAL_ERROR "${call}: a variable and the name of a font, of the dgx_font_need() that takes the texts, and ICONS "
+                            "for a font of icons")
+    endif()
+    if(ARGC EQUAL 3) # a font of icons takes of the texts their icons alone, the characters of the private use area
+        set_property(GLOBAL APPEND PROPERTY DGX_UI_TEXTS_ICONS "${ARGV1}")
     endif()
     set(out "${CMAKE_BINARY_DIR}/dgx_ui_texts")
     set(texts "${out}/${ARGV1}.txt")
@@ -294,6 +307,65 @@ function(dgx_ui_texts variable)
     endif()
     set_property(GLOBAL APPEND PROPERTY DGX_UI_TEXTS_FONTS "${ARGV1}")
     set(${variable} "${texts}" PARENT_SCOPE)
+endfunction()
+
+# The icons a program writes, by their names of icons/material_symbols.codepoints: the variable set to a file of their
+# characters, written at the configure when it changes, for TEXTS of a need of the font of the icons. A name the icons
+# have not stops the configure.
+function(dgx_ui_icons variable)
+    string(JOIN " " call "dgx_ui_icons(${variable}" ${ARGN})
+    string(APPEND call ")")
+    if(ARGC LESS 2 OR NOT variable MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+        message(FATAL_ERROR "${call}: a variable and the names of icons")
+    endif()
+    get_property(names GLOBAL PROPERTY DGX_UI_ICON_NAMES)
+    if(NOT names)
+        file(STRINGS "${DGX_UI_COMPONENT_DIR}/icons/material_symbols.codepoints" lines REGEX "^[a-z0-9_]+ [0-9a-f]+$")
+        set(names "")
+        set(codes "")
+        foreach(line IN LISTS lines)
+            string(REPLACE " " ";" words "${line}")
+            list(GET words 0 name)
+            list(GET words 1 code)
+            list(APPEND names "${name}")
+            list(APPEND codes "${code}")
+        endforeach()
+        set_property(GLOBAL PROPERTY DGX_UI_ICON_NAMES "${names}")
+        set_property(GLOBAL PROPERTY DGX_UI_ICON_CODES "${codes}")
+    endif()
+    get_property(codes GLOBAL PROPERTY DGX_UI_ICON_CODES)
+    set(text "")
+    foreach(name IN LISTS ARGN)
+        list(FIND names "${name}" at)
+        if(at LESS 0)
+            message(FATAL_ERROR "${call}: ${name}: no icon of that name in icons/material_symbols.codepoints of dgx-ui")
+        endif()
+        list(GET codes ${at} code)
+        math(EXPR point "0x${code}")
+        # the character in UTF-8: the icons lie at U+E000 and above, of three bytes, or past U+FFFF, of four
+        if(point LESS 65536)
+            math(EXPR b1 "224 + (${point} >> 12)")
+            math(EXPR b2 "128 + ((${point} >> 6) & 63)")
+            math(EXPR b3 "128 + (${point} & 63)")
+            string(ASCII ${b1} ${b2} ${b3} character)
+        else()
+            math(EXPR b1 "240 + (${point} >> 18)")
+            math(EXPR b2 "128 + ((${point} >> 12) & 63)")
+            math(EXPR b3 "128 + ((${point} >> 6) & 63)")
+            math(EXPR b4 "128 + (${point} & 63)")
+            string(ASCII ${b1} ${b2} ${b3} ${b4} character)
+        endif()
+        string(APPEND text "${character}")
+    endforeach()
+    set(out "${CMAKE_BINARY_DIR}/dgx_ui_icons/${variable}.txt")
+    set(old "")
+    if(EXISTS "${out}")
+        file(READ "${out}" old)
+    endif()
+    if(NOT old STREQUAL "${text}\n")
+        file(WRITE "${out}" "${text}\n")
+    endif()
+    set(${variable} "${out}" PARENT_SCOPE)
 endfunction()
 
 # The program's own sources joined to the component, after idf_component_register(): dgx_ui_program(<source>...), each a
@@ -392,11 +464,16 @@ function(_dgx_ui_texts_finish)
     if(NOT old STREQUAL "${pages}")
         file(WRITE "${list_file}" "${pages}")
     endif()
+    get_property(icons GLOBAL PROPERTY DGX_UI_TEXTS_ICONS)
     set(stamps "")
     foreach(font IN LISTS fonts)
+        set(only "")
+        if(font IN_LIST icons)
+            set(only "--icons")
+        endif()
         add_custom_command(OUTPUT "${out}/${font}.stamp"
             BYPRODUCTS "${out}/${font}.txt"
-            COMMAND ${python} "${tool}" "${font}" "${out}/${font}.txt" "${out}/${font}.stamp" ${pages}
+            COMMAND ${python} "${tool}" "${font}" "${out}/${font}.txt" "${out}/${font}.stamp" ${only} ${pages}
             DEPENDS "${tool}" "${list_file}" ${depends}
             COMMENT "dgx-ui: the texts drawn in the font ${font}"
             VERBATIM)
