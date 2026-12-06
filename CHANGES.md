@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.18 - 2026-12-06
 
 - Icons: Material Symbols Rounded of Google, filled, in `icons/` (Apache 2.0), and `dgx_ui_icons.h`, each icon by its name,
   `DGX_UI_ICON_WIFI`. A font of them is made by DGX of `DGX_UI_ICONS_FONT`; `dgx_ui_texts(... ICONS)` gives it the icons
