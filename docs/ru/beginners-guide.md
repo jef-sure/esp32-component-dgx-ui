@@ -9,11 +9,12 @@
 3. напишем программу и запустим её в окне на компьютере, потом на плате;
 4. подключим Wi-Fi, чтобы часы брали время из сети;
 5. добавим значок Wi-Fi, по касанию которого открываются настройки;
-6. сделаем страницу настроек с выбором часового пояса.
+6. сделаем страницу настроек с выбором часового пояса;
+7. добавим датчик температуры и влажности в нижнюю треть экрана.
 
 В конце на экране будет вот это:
 
-![Часы: время крупными цифрами на высоте одной трети экрана, в левом верхнем углу знак Wi-Fi](../images/beginners-window.png)
+![Часы: время крупными цифрами на высоте одной трети экрана, в левом верхнем углу знак Wi-Fi, внизу температура и влажность; на компьютере датчика нет, поэтому там прочерки](../images/beginners-window.png)
 
 Интерфейс можно построить двумя способами:
 
@@ -41,13 +42,14 @@
   Для Wi-Fi нужен чип, у которого есть и Wi-Fi, и Bluetooth LE: ESP32-S2 и ESP32-P4 не подойдут. Шаги до девятого
   проходятся и без платы, в окне на компьютере.
 - Для шагов с Wi-Fi — телефон с приложением ESP BLE Provisioning (Google Play, App Store).
+- Для шага 13 — модуль датчика AHT10 и кабель к разъёму платы, подробнее в [шаге 13](#13-добавьте-датчик).
 - Для части 1 — Claude Code или другой агент, который работает с MCP.
 
 Из компонентов понадобятся три, все из реестра ESP:
 
 | Компонент | Что делает |
 | --- | --- |
-| `jef-sure/boards` | знает железо: запускает экран и тачскрин выбранной платы |
+| `jef-sure/boards` | знает железо: запускает экран, тачскрин и датчики выбранной платы |
 | `jef-sure/dgx-ui` | рисует страницы с виджетами; вместе с ним приходит графическая библиотека `jef-sure/dgx` |
 | `jef-sure/board-setup` | Wi-Fi с телефона, время из сети и страница настроек |
 
@@ -345,6 +347,75 @@ QR-код вместо часов мешает, если сети нет. Сде
 
 Если сети плата не знает, то же касание открывает настройку Wi-Fi с телефона.
 
+## 13. Добавьте датчик
+
+Нижнюю треть экрана мы оставили пустой. Поставим туда температуру и влажность с датчика AHT10.
+
+Понадобятся модуль AHT10 (маленькая плата с четырьмя отверстиями VIN, GND, SCL, SDA) и кабель с разъёмом HC 1.25 на
+4 контакта с одной стороны и гнёздами 2,54 мм с другой. Отверстия модуля — под пайку: впаяйте в них гребёнку из комплекта
+или сами провода.
+
+Нужен boards 0.2.7 или новее. Посмотрите строку `jef-sure/boards` в `main/idf_component.yml`: если версия там ниже,
+напишите `^0.2.7`, выполните `idf.py reconfigure` и перезапустите агента.
+
+**Плата.** Датчик меняет железо проекта, а его ведёт редактор boards. Он открыт по той же ссылке, что и построитель, на
+вкладке «подбор».
+
+1. На вкладке «подбор», в карточке Guition JC3248W535, нажмите «закрепить плату»: это плата, которая у вас уже есть.
+2. Скажите агенту:
+
+   > Добавь к плате модуль AHT10, датчик температуры и влажности. Он включается в разъём P3, JST1.25 4P. Экран и
+   > тачскрин платы остаются.
+
+   Агент поставит блоки на холст, а справа появится набор «Guition JC3248W535 + AHT10 module».
+3. Раскройте в карточке набора «провода» и подключите модуль так, как там написано:
+
+   ![Карточка набора: кабель от P3 платы к модулю, отверстия модуля под пайку, провода SDA, SCL, VIN и GND на контакты разъёма P3](../images/beginners-wires.png)
+
+   | Модуль AHT10 | Разъём P3 платы |
+   | --- | --- |
+   | GND | контакт 1, GND |
+   | VIN | контакт 2, 3V3 |
+   | SDA | контакт 3, GPIO 17 |
+   | SCL | контакт 4, GPIO 18 |
+
+4. Отметьте «добавить сборку на компьютере» и нажмите в карточке «сделать проект…». Редактор покажет, какие файлы
+   запишет; нажмите «записать».
+
+Редактор запишет плату программы `my_ui_project_jc3248w535` в `components/local-boards/` и компьютер для неё,
+`host_my_ui_project_jc3248w535`. Текущим станет компьютер. Повторите пункты 2, 3 и 5 шага 4; пресет теперь «the computer
+as Guition JC3248W535 with AHT10 module for my_ui_project». Соберите один раз:
+
+```sh
+idf.py build
+```
+
+После сборки построитель знает экран новой платы. До неё он показывает 320 на 240.
+
+**Страница и программа.** Скажите:
+
+> В нижней трети покажи температуру и влажность с AHT10 одной строкой, вида 21.4 °C   46 %, шрифтом reading — DejaVu
+> Sans Condensed Bold, 12.5 % ширины экрана. Надпись назови climate, текст в неё пишет функция climate по сообщению
+> MSG_CLIMATE. Датчик запускает boards, а программа читает его через его библиотеку в своей задаче раз в 2 секунды, без
+> #if.
+
+Агент заполнит форму шрифта: нажмите «Добавить шрифт». Потом он сделает стиль `reading` и надпись. Дальше как раньше:
+сохраните страницу (Ctrl+S), скажите «копируй», впишите в `CMakeLists.txt` то, что агент назовёт (`climate.c` в `SRCS`),
+и соберите.
+
+### Что получилось
+
+![Страница в построителе: в нижней трети надпись с прочерками вместо температуры и влажности, справа её свойства](../images/beginners-climate.png)
+
+На компьютере датчика нет: вместо чисел стоят прочерки, а в журнале строка `climate: the board has no AHT10`. Прошейте
+плату:
+
+```sh
+idf.py --preset my_ui_project_jc3248w535 -p /dev/ttyACM0 build flash monitor
+```
+
+Через пару секунд внизу появятся температура и влажность, они обновляются раз в 2 секунды.
+
 # Часть 2. Вручную
 
 Здесь то, что в первой части делал агент: построитель без агента, страница, код и файлы. Остальное общее и
@@ -352,7 +423,8 @@ QR-код вместо часов мешает, если сети нет. Сде
 
 - подготовка — шаги 1–4;
 - запуск — шаги 8 и 9;
-- компонент board-setup и `sdkconfig.defaults` — начало шага 10.
+- компонент board-setup и `sdkconfig.defaults` — начало шага 10;
+- модуль, кабель и версия boards — начало шага 13.
 
 ## Построитель без агента (шаг 5)
 
@@ -971,6 +1043,231 @@ board_setup_form(settings.html)
 
 Что должно получиться — в шаге 12.
 
+## Датчик вручную (шаг 13)
+
+Сначала то, что общее для обоих способов: модуль, кабель и версия boards — в [начале шага 13](#13-добавьте-датчик).
+
+**Плата.** Без агента плату с датчиком можно собрать в редакторе мышью, теми же блоками на вкладке «подбор», а можно
+описать файлом. Файл короче. Создайте `components/local-boards/boards/my_ui_project_jc3248w535/board.json`:
+
+```json
+{
+    "format": "jef-sure/boards",
+    "format_version": 2,
+    "kind": "project",
+    "name": "my_ui_project_jc3248w535",
+    "extends": "jc3248w535",
+    "title": "Guition JC3248W535 with AHT10 module",
+    "buses": {"i2c": {"i2c1": {"sda": 17, "scl": 18}}},
+    "modules": {"climate": {"module": "aht10_module", "on": {"i2c.i2c1": {}}, "supply": {"VIN": "3V3"}}}
+}
+```
+
+- `extends` — плата каталога, к которой добавляется модуль;
+- `buses` — шина I2C на выводах разъёма P3: SDA на GPIO 17, SCL на GPIO 18;
+- `modules` — модуль AHT10 на этой шине, питание 3,3 В.
+
+Выберите эту плату вместе с компьютером:
+
+```sh
+python3 managed_components/jef-sure__boards/tools/board_select.py host --as my_ui_project_jc3248w535 .
+```
+
+Повторите пункты 2, 3 и 5 шага 4 и соберите один раз (`idf.py build`): после этого построитель знает экран новой платы.
+Модуль подключите по таблице из шага 13.
+
+**Шрифт.** В разделе «Шрифты» нажмите «Добавить шрифт»:
+
+- имя `reading`;
+- в «Начертании» наберите `Condensed` и выберите «DejaVu Sans · Condensed Bold»;
+- единица «% ширины», число 12.5: построитель напишет, что это 40 пикселей;
+- «Ещё знаки» оставьте как есть.
+
+Нажмите «Добавить шрифт» под формой.
+
+**Стиль.** На вкладке «Внешний вид», под «Стилями», в поле «имя нового стиля» введите `reading` и нажмите «Добавить».
+Новый стиль берёт первый шрифт проекта, `timer`. Выберите в его `fonts` шрифт `reading`, поставьте `align` — `center` и
+отметьте в `flags` `middle`. Вернитесь на вкладку «Виджет».
+
+**Надпись.** Щёлкните в дереве последний контейнер — это нижняя треть — и нажмите «+ Добавить виджет», «Надпись»: она
+ляжет внутрь. Дайте ей:
+
+- в «Содержимом»: «Текст» `--.- °C   -- %` (между °C и прочерками три пробела), «Стиль текста» `reading`;
+- в «Раскладке»: отметьте «во всю ширину» и «занять остаток»;
+- в группе «Для кода программы»: «Имя для программы» `climate`, «Буфер текста, байт» 24, «Сообщения» — «новое имя…» и
+  `climate`.
+
+Сохраните: Ctrl+S.
+
+### Что получилось
+
+Нижний контейнер в `main/home.json` теперь такой (порядок ключей может быть другим):
+
+```json
+      {
+        "kind": "box",
+        "flags": ["column", "rest"],
+        "children": [
+          {
+            "kind": "label",
+            "id": "climate",
+            "flags": ["stretch", "rest"],
+            "style": "reading",
+            "text": "--.- °C   -- %",
+            "text_size": 24,
+            "take": "climate"
+          }
+        ]
+      }
+```
+
+В `main/main_time.json` рядом со стилем `text` появился второй:
+
+```json
+    "reading": {"fonts": ["reading"], "align": "center", "flags": ["middle"]}
+```
+
+а в конце `main/CMakeLists.txt` — строки шрифта:
+
+```cmake
+dgx_ui_texts(reading_texts reading)
+dgx_font_need(reading SIZE 40px BITS 4 POSTSCRIPT DejaVuSansCondensed-Bold TEXTS ${reading_texts} LETTERS "0123456789")  # size: 12.5% of the width
+```
+
+Знаки `-`, `.`, `°`, `C` и `%` шрифт берёт из текста надписи, цифры — из `LETTERS`. Буфера в 24 байта хватает и на
+`-12.5 °C   100 %`: знак `°` в UTF-8 занимает два байта.
+
+**Программа.** Датчик запускает boards: `board_sensor_start()` находит на плате датчик влажности и запускает его так же,
+как это делает его библиотека, а `board_aht10()` отдаёт её дескриптор. Читает программа сама, через библиотеку
+k0i05/esp_ahtxx, которую boards добавил в проект вместе с платой. Чтение ждёт датчик около 80 мс, поэтому оно идёт в
+отдельной задаче, и цикл страницы не ждёт. Раз в 2 секунды задача шлёт сообщение `MSG_CLIMATE`, а надпись забирает его
+в функции `climate()`.
+
+Добавьте третье сообщение в `main/messages.h`:
+
+```c
+#pragma once
+
+enum {
+    MSG_CLOCK      = 1, /* the ticker of the loop, once a second */
+    MSG_WIFI_SETUP = 2, /* a tap on the Wi-Fi sign */
+    MSG_CLIMATE    = 3, /* a measurement of the sensor, every 2 s */
+};
+```
+
+Создайте `main/climate.h`:
+
+```c
+#pragma once
+
+#include <stdbool.h>
+
+#include "dgx_ui.h"
+#include "dgx_ui_msg.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+
+/* the take of the label of the sensor: MSG_CLIMATE written into it */
+bool climate(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);
+
+/* the task of the sensor started: every 2 s a measurement, sent to the loop's queue */
+void climate_start(QueueHandle_t queue);
+```
+
+и `main/climate.c`:
+
+```c
+#include "climate.h"
+
+#include "boards.h"
+#include "boards_esp_ahtxx.h"
+#include "dgx_ui_post.h"
+#include "dgx_ui_text.h"
+#include "esp_log.h"
+#include "freertos/task.h"
+#include "messages.h"
+
+static const char *TAG = "climate";
+
+/* one measurement: what the message MSG_CLIMATE carries */
+typedef struct {
+    float temperature; /* °C */
+    float humidity;    /* %RH */
+} measurement_t;
+
+/* The sensor started by boards, then read here, through its library: the reading waits for the sensor about 80 ms,
+   so it runs in a task of its own, and the loop of the page never waits. The AHT10 asks for 2 s between measurements. */
+static void climate_task(void *queue)
+{
+    board_sensor_t sensor;
+    ahtxx_handle_t aht10 = board_sensor_start(BOARD_ROLE_HUMIDITY, &sensor) ? board_aht10(&sensor) : NULL;
+    if (!aht10) {
+        ESP_LOGW(TAG, "the board has no AHT10");
+        vTaskDelete(NULL);
+    }
+    for (;;) {
+        measurement_t now;
+        if (ahtxx_get_measurement(aht10, &now.temperature, &now.humidity) == ESP_OK) dgx_ui_post(queue, MSG_CLIMATE, &now, sizeof now);
+        vTaskDelay(pdMS_TO_TICKS(2000));
+    }
+}
+
+void climate_start(QueueHandle_t queue)
+{
+    xTaskCreate(climate_task, "climate", 4096, queue, 4, NULL);
+}
+
+bool climate(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
+{
+    measurement_t now;
+    if (dgx_ui_msg_copy(msg, MSG_CLIMATE, &now, sizeof now) != ESP_OK) return false;
+    dgx_ui_text_printf(ui, i, "%.1f °C   %.0f %%", now.temperature, now.humidity);
+    return true;
+}
+```
+
+В `main/home_names.h` подключите `climate.h`: там объявлена функция `climate()`, которую называет страница.
+
+```c
+#pragma once
+
+#include "climate.h"
+#include "dgx_ui_msg.h"
+#include "wifi_sign.h"
+
+/* the take of the label of the time */
+bool timer(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg);
+```
+
+В `main/CMakeLists.txt` впишите `climate.c` в `SRCS`:
+
+```cmake
+idf_component_register(SRCS "main.c" "wifi_sign.c" "climate.c")
+```
+
+В `main/main.c` подключите заголовок:
+
+```c
+#include "climate.h"
+```
+
+и запустите задачу датчика в `started()`, рядом с очередью значка:
+
+```c
+static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
+{
+    (void)ui, (void)ctx;
+    wifi_sign_queue(queue);
+    climate_start(queue);
+}
+```
+
+На компьютере у boards вместо библиотеки заглушка: датчика нет, `board_aht10()` возвращает `NULL`, задача пишет в журнал
+одну строку и заканчивается, а на экране остаются прочерки. Поэтому `#if` в программе не нужен: тот же код собирается и
+для платы, и для окна.
+
+Что должно получиться — в шаге 13.
+
 # Справка
 
 ## Файлы проекта
@@ -983,6 +1280,8 @@ board_setup_form(settings.html)
 | `main/main.c`, `main/messages.h` | вы или агент | программа |
 | `main/wifi_sign.*`, `main/home_names.h`, `main/art/` | вы или агент | значок Wi-Fi |
 | `main/settings.html` | вы или агент | страница настроек |
+| `main/climate.*` | вы или агент | датчик: задача, которая его читает, и функция надписи |
+| `components/local-boards/`, `selection.json` | редактор boards или вы | плата программы: JC3248W535 с модулем AHT10 |
 | `sdkconfig.defaults` | вы | настройки сборки, общие для всех плат |
 | `sdkconfig.defaults.<плата>`, `CMakePresets.json` | `board_select.py` | выбранные платы |
 
@@ -1004,6 +1303,11 @@ board_setup_form(settings.html)
 | цифры не по центру, программа большая | в строке шрифта стоит `TEXTS home.json`, как писал прежний построитель: замените на `TEXTS ${timer_texts}` и добавьте `dgx_ui_texts()` (шаг 6) |
 | `app partition is too small` | в `sdkconfig.defaults` нет строк из шага 10. На ESP-IDF 5 после того, как их дописали, ещё удалите `sdkconfig.<плата>` |
 | плата перезагружается снова и снова, в журнале `stack overflow in task main` | в `sdkconfig.defaults` нет строки стека (шаг 1). На ESP-IDF 5 после того, как её дописали, ещё удалите `sdkconfig.<плата>` |
+| построитель показывает экран 320 на 240 | новую плату ещё не собирали: `idf.py build`, потом обновите страницу построителя |
+| на плате прочерки, в журнале `the board has no AHT10` | модуль не отвечает: проверьте провода по карточке набора, не перепутаны ли SDA и SCL, и что модуль включён в P3 |
+| на компьютере прочерки, в журнале `the board has no AHT10` | это не ошибка: у компьютера датчика нет |
+| `boards_esp_ahtxx.h: No such file or directory` при сборке на компьютере | boards старше 0.2.7: поднимите версию, как сказано в начале шага 13 |
+| редактор ставит модуль не на P3, а провода питания ведёт неизвестно куда | boards старше 0.2.7: поднимите версию, как сказано в начале шага 13 |
 | прошивка не подключается к порту | порт держит монитор или агент: закройте монитор, остановите запись журнала |
 | часы показывают не то время | пока нет сети, это нормально; при знаке Wi-Fi проверьте часовой пояс |
 

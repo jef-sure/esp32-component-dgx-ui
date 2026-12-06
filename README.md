@@ -39,7 +39,7 @@ the program draws them on the computer.
 
 | Page | What it holds |
 | ---- | ------------- |
-| [The beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/docs/en/beginners-guide.md) | a clock on a board from an empty folder: the pages made with an agent first, then by hand; the program, Wi-Fi and a page of settings |
+| [The beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/docs/en/beginners-guide.md) | a clock on a board from an empty folder: the pages made with an agent first, then by hand; the program, Wi-Fi, a page of settings and a sensor |
 | [Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/docs/en/getting-started.md) | adding the component, the first program piece by piece, building for a chip and for the computer |
 | [How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/docs/en/how-it-works.md) | the tree, the layout, state and events, messages, time, the painter and the looks, memory |
 | [Cookbook](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.17/docs/en/cookbook.md) | recipes: a value from a task, a clock, buttons, a slider, a list, a dropdown, an icon, pictures, from PNG files too, and a frame of nine of them, texts of several lines, a page that scrolls, a handwritten text, colours of your own, popups and pages, keys and touch, a field and a keyboard, pages and appearances from descriptions, a look and a control of your own, a display of 18 or 24 bits, a monochrome screen, the tree as a layer in another compositor's strips; most with a picture drawn by the recipe's own code |

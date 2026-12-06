@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- docs: the beginner's guide goes on to step 13, the temperature and the humidity of an AHT10 sensor in the lower third
+  of the clock, read by the program in a task of its own; with boards 0.2.7.
+
 ## 0.1.17 - 2026-12-04
 
 - The README's quick start and `examples/hello` run by `dgx_ui_run()`; How it works keeps the loop written by hand.
