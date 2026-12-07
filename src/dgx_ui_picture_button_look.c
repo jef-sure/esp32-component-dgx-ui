@@ -34,7 +34,7 @@ static const dgx_ui_picture_t *shown_picture(const dgx_ui_node_t *n)
 }
 
 /* the face's inside: the picture in the middle of the face, cut to it, the face laid round it */
-static void picture_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int fy, int fw, int fh, uint32_t face, uint32_t ink, int unit)
+static void picture_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int fy, int fw, int fh, uint32_t face, uint32_t ink, int unit16)
 {
     const dgx_ui_picture_t *pic = shown_picture(n);
     if (!pic || !pic->image || pic->image->format != DGX_IMAGE_1BPP) {
@@ -47,7 +47,7 @@ static void picture_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, 
         return;
     }
     const dgx_image_t  *im   = pic->image;
-    const int           by   = pic->scale * unit, k = !pic->scale ? 1 : by > 255 ? 255 : by; /* as dgx_ui_picture_scale() */
+    const int           by   = pic->scale * (unit16 >> 4), k = !pic->scale ? 1 : by > 255 ? 255 : by; /* as dgx_ui_picture_scale(): a point's whole pixels */
     const dgx_ui_rect_t area = dgx_ui_rect(fx, fy, fw, fh);
     const dgx_ui_rect_t hole = dgx_ui_rect(fx + (fw - im->width * k) / 2, fy + (fh - im->height * k) / 2, im->width * k, im->height * k);
     dgx_ui_rect_t       parts[4], cut;

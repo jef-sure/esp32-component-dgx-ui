@@ -25,8 +25,8 @@ static const char ELLIPSIS[] = "...";
 #define width_of  dgx_ui_width_of
 
 /* the shared laying of lines, by the fonts' own measure; a variant of no bitmap or dot font is not drawn here */
-#define LINES_MEASURE(v, s, n, unit) (width_of((v)->font, s, n) * dgx_ui_variant_scale(v, unit))
-#define LINES_HEIGHT(v, unit)        (dgx_ui_variant_usable((v)->font) ? (v)->font->y_advance * dgx_ui_variant_scale(v, unit) : 0)
+#define LINES_MEASURE(v, s, n, unit16) (width_of((v)->font, s, n) * dgx_ui_variant_scale(v, unit16))
+#define LINES_HEIGHT(v, unit16)        (dgx_ui_variant_usable((v)->font) ? (v)->font->y_advance * dgx_ui_variant_scale(v, unit16) : 0)
 #include "dgx_ui_lines_layout.h"
 
 /* the clip of the screen cut to rows top .. bottom of the tree's screen; false when nothing of them is left */
@@ -62,7 +62,7 @@ static bool draw_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
     /* the variant: fitted again when the text or the width changed */
     int v = box->variant;
     if (chosen >= 0) v = chosen;
-    else if (w->marks & DGX_UI_MARK_FIT) v = fit_lines(st, text, len, w->w, w->h, ui->unit);
+    else if (w->marks & DGX_UI_MARK_FIT) v = fit_lines(st, text, len, w->w, w->h, dgx_ui_unit16(ui));
     if (v < 0 || v >= st->count || !dgx_ui_variant_usable(st->fonts[v].font)) {
         if (paint->whole) dgx_ui_lay_paper(paint, p->paper, w->x, w->y, w->w, w->h);
         return false;
@@ -72,14 +72,14 @@ static bool draw_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
     const dgx_ui_font_variant_t *var = &st->fonts[v];
     const dgx_font_t            *f = var->font, *f0 = dgx_ui_variant_usable(st->fonts[0].font) ? st->fonts[0].font : f;
     /* the pixels a pixel of its font takes, and of the first variant's whose base line it stands on */
-    const int scale = dgx_ui_variant_scale(var, ui->unit), scale0 = f0 == f ? scale : dgx_ui_variant_scale(&st->fonts[0], ui->unit);
+    const int scale = dgx_ui_variant_scale(var, dgx_ui_unit16(ui)), scale0 = f0 == f ? scale : dgx_ui_variant_scale(&st->fonts[0], dgx_ui_unit16(ui));
     const int      lh = f->y_advance * scale, cell_top = f->y_offset_lowest * scale, cell = (f->y_bottom_max - f->y_offset_lowest) * scale;
     const int      rows = w->h / lh > 0 ? w->h / lh : 1;
 
     /* the lines and letters of the text: counted again only when the text, the width or the variant changed */
     int total, all_letters;
     if (!(box->flags & DGX_UI_TEXTBOX_COUNTED) || (w->marks & (DGX_UI_MARK_CHANGED | DGX_UI_MARK_FIT)) || v != box->variant) {
-        total = count_lines(text, len, var, w->w, MAX_LINES, MAX_LINES, &all_letters, ui->unit);
+        total = count_lines(text, len, var, w->w, MAX_LINES, MAX_LINES, &all_letters, dgx_ui_unit16(ui));
     } else {
         total = box->total_lines, all_letters = box->total_letters;
     }
@@ -153,7 +153,7 @@ static bool draw_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
         /* the line of this row */
         int start = len, end = len;
         while (from < len && line <= top + k) {
-            const int next = lay_line(text, len, from, var, w->w, &end, ui->unit);
+            const int next = lay_line(text, len, from, var, w->w, &end, dgx_ui_unit16(ui));
             start          = from;
             if (line < top + k) letters_before += letters_in(text, from, end);
             from = next, ++line;

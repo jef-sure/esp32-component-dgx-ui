@@ -81,11 +81,12 @@ TOOLS = [
                      "folder": {"type": "string", "description": "the component's folder, main by default"}, "why": NOTE}}},
     {"name": "propose_font", "description": "Fills the builder's form of a new font, for the person to press its button: its line "
      "dgx_font_need() at the end of the component's CMakeLists.txt, made at once for the panel. postscript: a face of this computer by "
-     "its PostScript name (a refusal lists those near it); size in pixels, or in percent of the screen's width or height by unit; "
+     "its PostScript name (a refusal lists those near it); size in pixels, in percent of the screen's width or height, or by unit pt in "
+     "points of the frame the project's dgx_fonts_scale() declares, which grow with the display as its page in points does; "
      "letters: those the program writes at run time, beside the texts of the pages. Nothing is written until the person presses it.",
      "inputSchema": {"type": "object", "required": ["name", "postscript", "size", "why"], "properties": {"name": {"type": "string"},
                      "postscript": {"type": "string"}, "size": {"type": "number"},
-                     "unit": {"type": "string", "enum": ["px", "width", "height"]}, "bits": {"type": "integer", "enum": [1, 2, 4]},
+                     "unit": {"type": "string", "enum": ["px", "width", "height", "pt"]}, "bits": {"type": "integer", "enum": [1, 2, 4]},
                      "letters": {"type": "string"}, "why": NOTE}}},
     {"name": "propose_appearance", "description": "Fills the builder's form of an appearance for the page open, for the person to press "
      "its button: <folder>/<name>.json of four colours and a style text of the project's first font, its call dgx_ui_appearance() before "

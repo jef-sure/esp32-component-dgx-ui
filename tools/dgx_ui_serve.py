@@ -857,6 +857,7 @@ POSTSCRIPT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,62}")
 LETTERS_OUT = re.compile(r'["\\$;\x00-\x1f\x7f]')
 FONT_BITS = (1, 2, 4)
 FONT_PX = (4, 1000)
+FONT_PT = (1, 1000)  # a size in points of the frame of dgx_fonts_scale(), which DGX counts in pixels at the build
 MOST_FACES = 5000
 FONTS_S = 90  # font2c built and run: some seconds; the first time the faces are found, more
 NEED_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_font_need[ \t]*\(", re.IGNORECASE)
@@ -972,14 +973,18 @@ def dgx_fonts_tool(root):
 
 
 def font_problem(one):
-    """What is wrong with a font asked of the builder, or None: {"name", "size", "bits", "postscript", "letters"}."""
+    """What is wrong with a font asked of the builder, or None: {"name", "size", "unit", "bits", "postscript", "letters"},
+    unit "px", the default, or "pt"."""
     if not isinstance(one, dict):
         return "a font is an object"
     if not isinstance(one.get("name"), str) or not FONT_NAME.fullmatch(one["name"]):
         return "a font's name is a name of C of at most 40 characters"
-    size, bits = one.get("size"), one.get("bits", 1)
-    if not isinstance(size, int) or isinstance(size, bool) or not FONT_PX[0] <= size <= FONT_PX[1]:
-        return f"a font's size is {FONT_PX[0]} to {FONT_PX[1]} pixels"
+    size, bits, unit = one.get("size"), one.get("bits", 1), one.get("unit", "px")
+    if unit not in ("px", "pt"):
+        return "a font's size in px, pixels, or in pt, points of the frame"
+    least, most = FONT_PX if unit == "px" else FONT_PT
+    if not isinstance(size, int) or isinstance(size, bool) or not least <= size <= most:
+        return f"a font's size is {least} to {most} pixels" if unit == "px" else f"a font's size is {least} to {most} points"
     if bits not in FONT_BITS:
         return "a font of 1, 2 or 4 bits a pixel"
     if not isinstance(one.get("postscript"), str) or not POSTSCRIPT_NAME.fullmatch(one["postscript"]):
@@ -1228,9 +1233,9 @@ def size_note(percent):
     return f"size: {value}% of the {percent['of']}"
 
 
-def sized_need(listed, name, size, percent):
-    """A CMakeLists' text, the size of a font's need in it changed: (the text, None), or (None, what is wrong). Every other
-    character kept, the comment at the end of the need's line but for what it says of the size."""
+def sized_need(listed, name, size, percent, unit="px"):
+    """A CMakeLists' text, the size of a font's need in it changed, in px or in pt: (the text, None), or (None, what is
+    wrong). Every other character kept, the comment at the end of the need's line but for what it says of the size."""
     clean, found = without_comments(listed), []
     for call in NEED_CALL.finditer(clean):
         words, close, at = [], None, call.end()
@@ -1252,8 +1257,8 @@ def sized_need(listed, name, size, percent):
         if words[k][0] == "SIZE":
             sized = words[k + 1]
         k += 2 if words[k][0] == "SIZE" or words[k][0] in ONE_VALUE else 1
-    if sized is None or not re.fullmatch(r"[0-9]+(\.[0-9]+)?px", sized[0]):
-        return None, f"the need of the font {name} has no SIZE in pixels: its size is changed by hand"
+    if sized is None or not re.fullmatch(r"[0-9]+(\.[0-9]+)?(px|pt)", sized[0]):
+        return None, f"the need of the font {name} has no SIZE in pixels nor in points: its size is changed by hand"
     end = close + 1 + len(re.match(r"[^\r\n]*", listed[close + 1:]).group())
     rest = listed[close + 1:end]
     if clean[close + 1:end].strip():
@@ -1264,28 +1269,31 @@ def sized_need(listed, name, size, percent):
                 else re.sub(r"[ \t]*#[ \t]*$", "", re.sub("(; ?)?" + SIZE_NOTE.pattern, "", rest, count=1)))
     elif percent:
         rest = f"{rest.rstrip()}; {size_note(percent)}" if rest.strip() else f"  # {size_note(percent)}"
-    return listed[:sized[1]] + f"{size}px" + listed[sized[1] + len(sized[0]):close + 1] + rest + listed[end:], None
+    return listed[:sized[1]] + f"{size}{unit}" + listed[sized[1] + len(sized[0]):close + 1] + rest + listed[end:], None
 
 
 def set_font_size(root, asked):
-    """The size of a font's need, as the builder asks it: {"lists", "name", "size", "percent"}, lists the CMakeLists of a
-    component, the percent of the screen's side the pixels were counted of, or null. ({"size"}, None), or (None, what is
-    wrong)."""
+    """The size of a font's need, as the builder asks it: {"lists", "name", "size", "percent", "unit"}, lists the CMakeLists
+    of a component, the percent of the screen's side the pixels were counted of, or null; unit "px", or "pt", points of
+    the frame of dgx_fonts_scale(), of no percent. ({"size"}, None), or (None, what is wrong)."""
     lists = asked.get("lists") if isinstance(asked, dict) else None
     if not isinstance(lists, str) or not lists.endswith("/CMakeLists.txt"):
         return None, "the CMakeLists of a component"
-    name, size, percent = asked.get("name"), asked.get("size"), asked.get("percent")
+    name, size, percent, unit = asked.get("name"), asked.get("size"), asked.get("percent"), asked.get("unit", "px")
     if not isinstance(name, str) or not FONT_NAME.fullmatch(name):
         return None, "a font's name is a name of C of at most 40 characters"
-    if not isinstance(size, int) or isinstance(size, bool) or not FONT_PX[0] <= size <= FONT_PX[1]:
-        return None, f"a font's size is {FONT_PX[0]} to {FONT_PX[1]} pixels"
+    if unit not in ("px", "pt") or (unit == "pt" and percent is not None):
+        return None, "a font's size in px, pixels, maybe counted of a percent, or in pt, points of the frame"
+    least, most = FONT_PX if unit == "px" else FONT_PT
+    if not isinstance(size, int) or isinstance(size, bool) or not least <= size <= most:
+        return None, f"a font's size is {least} to {most} pixels" if unit == "px" else f"a font's size is {least} to {most} points"
     problem = percent_problem(percent)
     if problem:
         return None, problem
     lists, listed, problem = component_lists(root, lists[:-len("/CMakeLists.txt")])
     if problem:
         return None, problem
-    after, problem = sized_need(listed, name, size, percent)
+    after, problem = sized_need(listed, name, size, percent, unit)
     if problem:
         return None, f"{lists}: {problem}"
     write_file(root, lists, after.encode())
@@ -1348,15 +1356,15 @@ def remove_font(root, asked):
 def font_call(one, texts=()):
     """The need of a font in a CMakeLists: dgx_font_need() of its size in pixels, its face by its PostScript name, the
     texts it carries, files of the component or the variable of a dgx_ui_texts(), and its letters."""
-    call = f"dgx_font_need({one['name']} SIZE {one['size']}px" + (f" BITS {one['bits']}" if one.get("bits", 1) != 1 else "")
+    call = f"dgx_font_need({one['name']} SIZE {one['size']}{one.get('unit', 'px')}" + (f" BITS {one['bits']}" if one.get("bits", 1) != 1 else "")
     face = f" SOURCE {ICONS_SOURCE}" if one["postscript"] == ICONS_FACE else f" POSTSCRIPT {one['postscript']}"
     call += face + ("".join(f" {word}" for word in ["TEXTS", *texts]) if texts else "")
     return call + (f' LETTERS "{one["letters"]}"' if one.get("letters") else "") + ")"
 
 
 def new_font(root, asked):
-    """A font for the project, as the builder's Add a font asks it: {"folder", "name", "size", "bits", "postscript",
-    "pages", "texts", "letters"}. Its dgx_font_need() put at the end of the component's CMakeLists, and dgx_fonts_files()
+    """A font for the project, as the builder's Add a font asks it: {"folder", "name", "size", "unit", "bits", "postscript",
+    "pages", "texts", "letters"}, unit "px" or "pt". Its dgx_font_need() put at the end of the component's CMakeLists, and dgx_fonts_files()
     after it where no CMakeLists of the project calls it; with "pages" a dgx_ui_texts() before it, whose texts of the pages
     it takes. ({"from", "call", "files"}, None), or (None, what is wrong)."""
     problem = font_problem(asked)
@@ -1385,6 +1393,8 @@ def new_font(root, asked):
         rel = posixpath.normpath(posixpath.join(folder, word)) if isinstance(word, str) and CALL_WORD.fullmatch(word) else None
         if not rel or rel.startswith("../") or problem_of(root, rel) or not os.path.isfile(os.path.join(root, rel)):
             return None, f"a text of a font is a file of the project the builder reads: {word}"
+    if asked.get("unit", "px") == "pt" and asked.get("percent") is not None:
+        return None, "a size in points of the frame is counted of no percent"
     problem = percent_problem(asked.get("percent"))
     if problem:
         return None, problem
@@ -1643,6 +1653,8 @@ def without_boards(main_text):
 
 
 SIZED_NEED = re.compile(r"(dgx_font_need\([^)]*?\bSIZE[ \t]+)([0-9]+)px")
+# the words of a dgx_fonts_scale() of DGX, a scale of points: FIT 320 240 FRACTION and the like
+SCALE_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_fonts_scale[ \t]*\(([^)]*)\)", re.I)
 
 
 def sized_for(line, screen):
@@ -1671,11 +1683,20 @@ def example_plan(root, pool, asked):
     files = {f"{folder}/{rel}": text.encode() for rel, text in one["files"].items()}
     files.update({f"{folder}/{rel}": base64.b64decode(data) for rel, data in one["binary"].items()})
     lines, main_text = [sized_for(line, screen) for line in one["lines"]], one["main"]
+    # DGX takes one scale a program: an example's scale of points another the project declares already is refused
+    scales = {" ".join(rule.split()) for rule in SCALE_CALL.findall("\n".join(without_comments(line) for line in lines))}
+    declared = {" ".join(rule.split()) for text in project_lists(root).values() for rule in SCALE_CALL.findall(text)}
+    if scales and declared and scales != declared:
+        return None, (f"the project declares dgx_fonts_scale({', '.join(sorted(declared))}), the example dgx_fonts_scale({', '.join(sorted(scales))}): "
+                      "DGX takes one scale a program")
     if not has_boards(root):
         with open(os.path.join(PRISTINE, "display.c"), encoding="utf-8") as source:
             display = source.read().replace("@WIDTH@", str(screen["width"])).replace("@HEIGHT@", str(screen["height"]))
         files[f"{folder}/display.c"] = display.encode()
         lines = [re.sub(r"^(dgx_ui_program\([^)]*)\)", r"\1 display.c)", line) for line in lines]
+        # the display of display.c told to DGX, whose scale of points takes it; boards tells it of a board
+        if scales:
+            lines.append(f"dgx_fonts_board(PIXELS {screen['width']} {screen['height']})")
         main_text = without_boards(main_text)
     for rel in files:
         real = os.path.realpath(os.path.join(root, rel))

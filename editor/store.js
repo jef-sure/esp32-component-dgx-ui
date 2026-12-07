@@ -251,7 +251,7 @@ const dgxUiBuilderStore = (() => {
         const directory = file.split('/').slice(0, -1).join('/');
         const calls = [], notUnderstood = [], fontNeeds = [], pageTexts = new Map(); // the variable of a dgx_ui_texts(), its font
         const iconTexts = new Map(); // the variable of a dgx_ui_icons(), the names of its icons
-        let fontsFiles = false;
+        let fontsFiles = false, scale = null;
         const command = /([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(/g;
         let depth = 0;
         for (let match; (match = command.exec(clean));) {
@@ -280,6 +280,7 @@ const dgxUiBuilderStore = (() => {
                 continue;
             }
             if (name === 'dgx_fonts_files') fontsFiles = true;
+            if (name === 'dgx_fonts_scale' && !level && !depth) scale = scaleRuleOf(cmakeWords(clean.slice(open, end - 1)));
             if (name === 'dgx_ui_texts' && !level && !depth) {
                 const words = cmakeWords(clean.slice(open, end - 1));
                 if (words?.length === 2 || (words?.length === 3 && words[2] === 'ICONS')) pageTexts.set(words[0], words[1]);
@@ -343,8 +344,37 @@ const dgxUiBuilderStore = (() => {
             if (wrong) said(...wrong);
             else calls.push(found);
         }
-        return { calls, notUnderstood, fontNeeds, fontsFiles };
+        return { calls, notUnderstood, fontNeeds, fontsFiles, scale };
     }
+
+    // ---- the scale of points, dgx_fonts_scale() of DGX: a page of points grows with its fonts in pt by the scale DGX
+    // works out on the board's display; the builder works it out on the screen it shows ----
+
+    // a rule of dgx_fonts_scale(): {fit: [width, height], fraction} of FIT, {value} of a number; null for MM, which takes
+    // the display's millimetres, and for what the builder does not read
+    function scaleRuleOf(words) {
+        if (words?.length === 1 && /^[0-9]+(\.[0-9]+)?$/.test(words[0]) && +words[0] > 0) return { value: +words[0] };
+        const fit = words?.[0] === 'FIT' && (words.length === 3 || (words.length === 4 && words[3] === 'FRACTION'));
+        if (fit && /^[1-9][0-9]*$/.test(words[1]) && /^[1-9][0-9]*$/.test(words[2])) return { fit: [+words[1], +words[2]], fraction: words.length === 4 };
+        return null;
+    }
+
+    // a point of a rule on a screen in sixteenths of a pixel, as DGX works it out: FIT FRACTION the smaller of width and
+    // height of the frame in sixteenths, whole FIT in whole pixels, each at least a pixel; a number its own, the nearest
+    // sixteenth; null for no rule
+    function sixteenthsOf(rule, screen) {
+        if (!rule) return null;
+        if (rule.value) return Math.max(16, Math.round(rule.value * 16));
+        const [width, height] = rule.fit;
+        if (rule.fraction) return Math.max(16, Math.min(Math.floor((screen.width * 16) / width), Math.floor((screen.height * 16) / height)));
+        return 16 * Math.max(1, Math.min(Math.floor(screen.width / width), Math.floor(screen.height / height)));
+    }
+
+    // the pixels of a size in points at so many sixteenths of a pixel a point, halves up, as DGX makes a font in pt
+    const pointPixels = (points, sixteenths) => Math.floor((points * sixteenths) / 16 + 0.5);
+
+    // the rule of an example's lines, its main/CMakeLists.txt after idf_component_register(); null none
+    const exampleScale = (files) => cmakeCalls('main/CMakeLists.txt', ['idf_component_register()', ...files.lines].join('\n')).scale;
 
     // the words of a need of DGX; a variable a dgx_ui_texts() set, the texts of the pages drawn in a font, as
     // PAGE_TEXTS and that font
@@ -395,7 +425,7 @@ const dgxUiBuilderStore = (() => {
             }
         }
         need.texts = need.texts.filter((path) => path !== null);
-        need.made = need.postscript && need.unit === 'px' && !need.other && [1, 2, 4].includes(need.bits) ? 'now' : 'build';
+        need.made = need.postscript && (need.unit === 'px' || need.unit === 'pt') && !need.other && [1, 2, 4].includes(need.bits) ? 'now' : 'build';
         return need;
     }
 
@@ -440,7 +470,7 @@ const dgxUiBuilderStore = (() => {
 
     // the text of a CMakeLists, the size of a font's need in it changed: {text}, or {wrong}; every other character kept,
     // the comment at the end of the need's line but for what it says of the size. As tools/dgx_ui_serve.py sized_need()
-    function sizedNeed(text, name, size, percent) {
+    function sizedNeed(text, name, size, percent, unit = 'px') {
         const clean = cmakeWithoutComments(text), call = /(?<![A-Za-z0-9_])dgx_font_need[ \t]*\(/gi, found = [];
         for (let match; (match = call.exec(clean));) {
             const words = [], word = /\s+|"(?:[^"\\]|\\[^])*"|[^\s"()]+|([^])/y;
@@ -460,7 +490,7 @@ const dgxUiBuilderStore = (() => {
             if (words[k].text === 'SIZE') sized = words[k + 1];
             if (words[k].text === 'SIZE' || ONE_VALUE.includes(words[k].text)) ++k;
         }
-        if (!sized || !/^[0-9]+(\.[0-9]+)?px$/.test(sized.text)) return { wrong: ['the need of the font {0} has no SIZE in pixels: its size is changed by hand', name] };
+        if (!sized || !/^[0-9]+(\.[0-9]+)?(px|pt)$/.test(sized.text)) return { wrong: ['the need of the font {0} has no SIZE in pixels nor in points: its size is changed by hand', name] };
         const end = close + 1 + /^[^\r\n]*/.exec(text.slice(close + 1))[0].length;
         let rest = text.slice(close + 1, end);
         if (clean.slice(close + 1, end).trim()) {
@@ -471,12 +501,18 @@ const dgxUiBuilderStore = (() => {
         } else if (percent) {
             rest = rest.trim() ? `${rest.trimEnd()}; ${sizeNote(percent)}` : `  # ${sizeNote(percent)}`;
         }
-        return { text: text.slice(0, sized.at) + `${size}px` + text.slice(sized.at + sized.text.length, close + 1) + rest + text.slice(end) };
+        return { text: text.slice(0, sized.at) + `${size}${unit}` + text.slice(sized.at + sized.text.length, close + 1) + rest + text.slice(end) };
     }
 
-    // what is wrong with a size asked, or null; its percent of one of the screen's sides when it is counted of one
-    function sizeWrong(size, percent) {
+    // what is wrong with a size asked, or null; its percent of one of the screen's sides when it is counted of one; one
+    // in points of the frame, pt, by its pixels on the screen shown too
+    function sizeWrong(size, percent, unit = 'px', pixels = size) {
         let wrong = null;
+        if (unit === 'pt') {
+            if (percent || !Number.isInteger(size) || size < 1 || size > 1000) wrong = ['a font\'s size is 1 to 1000 points'];
+            else if (!(Number.isInteger(pixels) && pixels >= FONT_PX[0] && pixels <= FONT_PX[1])) wrong = ['a font\'s size is 4 to 1000 pixels'];
+            return wrong;
+        }
         if (percent && !(percent.value >= 0.01 && percent.value <= 100)) wrong = ['a size of the screen is 0.01 to 100 percent'];
         else if (!Number.isInteger(size) || size < FONT_PX[0] || size > FONT_PX[1]) wrong = ['a font\'s size is 4 to 1000 pixels'];
         return wrong;
@@ -546,7 +582,7 @@ const dgxUiBuilderStore = (() => {
     const iconsCall = (one) => `dgx_ui_icons(${one.name}_more ${one.icons.join(' ')})`;
     const fontCall = (one, pages) => {
         const texts = [...(pages ? [`\${${one.name}_texts}`] : []), ...(one.icons?.length ? [`\${${one.name}_more}`] : [])];
-        return `dgx_font_need(${one.name} SIZE ${one.size}px${one.bits !== 1 ? ` BITS ${one.bits}` : ''} ` +
+        return `dgx_font_need(${one.name} SIZE ${one.size}${one.unit ?? 'px'}${one.bits !== 1 ? ` BITS ${one.bits}` : ''} ` +
             `${one.postscript === ICONS_FACE ? `SOURCE ${ICONS_SOURCE}` : `POSTSCRIPT ${one.postscript}`}` +
             `${texts.length ? ` TEXTS ${texts.join(' ')}` : ''}${one.letters ? ` LETTERS "${one.letters}"` : ''})`;
     };
@@ -707,7 +743,7 @@ const dgxUiBuilderStore = (() => {
     async function readProject(host) {
         const project = { name: host.name, pages: [], namesFiles: [], appearances: [], notUnderstood: [], fontDirs: [], fontDir: null, board: null,
                           boardScreen: null, notes: [], needsFiles: [], imageDirs: [], imageDir: null, components: [],
-                          fontNeeds: [], fontsFiles: false };
+                          fontNeeds: [], fontsFiles: false, scale: null };
         const lists = ['CMakeLists.txt', 'main/CMakeLists.txt'];
         for (const entry of (await host.list('components')) ?? []) if (entry.directory) lists.push(`components/${entry.name}/CMakeLists.txt`);
         const calls = [];
@@ -720,6 +756,7 @@ const dgxUiBuilderStore = (() => {
             const said = cmakeCalls(file, text);
             calls.push(...said.calls), project.notUnderstood.push(...said.notUnderstood);
             project.fontNeeds.push(...said.fontNeeds), project.fontsFiles ||= said.fontsFiles;
+            if (said.scale) project.scale ??= said.scale;
         }
         for (const call of calls.filter((one) => one.call === 'dgx_ui_appearance')) {
             if (!project.appearances.some((one) => one.path === call.file))
@@ -1261,8 +1298,9 @@ const dgxUiBuilderStore = (() => {
                             else if (node && typeof node === 'object') for (const [name, value] of Object.entries(node)) name === 'text' && typeof value === 'string' ? lettersOfText('', value).forEach((c) => letters.add(c)) : walk(value);
                         };
                         for (const [rel, text] of Object.entries(files.files)) if (rel.endsWith('.json')) try { walk(JSON.parse(text).tree); } catch { /* no page */ }
+                        const sixteenths = sixteenthsOf(read.scale, this.screen) ?? 16;
                         for (const need of read.fontNeeds.filter((one) => one.made === 'now')) {
-                            const size = need.percent ? pixelsOf(need.percent, this.screen) : need.size;
+                            const size = need.percent ? pixelsOf(need.percent, this.screen) : need.unit === 'pt' ? pointPixels(need.size, sixteenths) : need.size;
                             asked.push({ name: need.name, size, bits: need.bits, postscript: need.postscript, letters: [...letters, ...need.letters].join('') || '0' });
                         }
                         try {
@@ -1298,6 +1336,7 @@ const dgxUiBuilderStore = (() => {
                 for (const { one, files } of all) {
                     const look = files.lines.map((line) => /^dgx_ui_appearance\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
                     const page = one.pages?.[0], names = dgxUiExampleNames(files.lines, page);
+                    side.screen(width, height, depth, this.unitOf(exampleScale(files)));
                     for (const [name, bytes] of Object.entries(this.raw.exampleFonts[one.key] ?? {})) side.font(name, bytes);
                     for (const [asset, bytes] of Object.entries(this.raw.examplePictures[one.key] ?? {})) side.picture(asset, bytes);
                     // its appearance by the rule, as its dgx_ui_appearance() names no file; its page on its names file
@@ -1377,8 +1416,8 @@ const dgxUiBuilderStore = (() => {
                 }
                 const about = (this.examples ?? []).find((one) => one.key === key) ?? { key };
                 // the panel given the screen, which a project of no page has not given it yet, and the example's fonts
-                const { width, height, depth, unit } = this.screen;
-                preview.screen(width, height, depth, unit);
+                const { width, height, depth } = this.screen;
+                preview.screen(width, height, depth, this.unitOf(exampleScale(files)));
                 await this.drawThumbs();
                 for (const [name, bytes] of Object.entries(this.raw.exampleFonts?.[key] ?? {})) preview.font(name, bytes);
                 for (const [asset, bytes] of Object.entries(this.raw.examplePictures?.[key] ?? {})) preview.picture(asset, bytes);
@@ -1594,7 +1633,8 @@ const dgxUiBuilderStore = (() => {
                 this.raw.fontKeys ??= {};
                 const asked = [];
                 for (const need of needs) {
-                    const one = { name: need.name, size: need.size, bits: need.bits, postscript: need.postscript, letters: await this.needLetters(need) };
+                    const size = need.unit === 'pt' ? pointPixels(need.size, this.unitOf(this.project.scale) * 16) : need.size;
+                    const one = { name: need.name, size, bits: need.bits, postscript: need.postscript, letters: await this.needLetters(need) };
                     // a font of no characters yet, a font of icons none of whose icons a page shows, is not asked: DGX
                     // refuses it, and with it the others it would be made with
                     if (!one.letters) {
@@ -1683,7 +1723,7 @@ const dgxUiBuilderStore = (() => {
                 else if (this.project?.fontNeeds.some((need) => need.name.toLowerCase() === one.name.toLowerCase())) wrong = ['a font {0} is needed already', one.name];
                 else if (!this.project?.components.includes(folder)) wrong = ['{0}: not a component\'s, no idf_component_register()', lists];
                 else if (!/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,62}$/.test(one.postscript ?? '')) wrong = ['choose a face'];
-                else if (sizeWrong(one.size, one.percent)) wrong = sizeWrong(one.size, one.percent);
+                else if (sizeWrong(one.size, one.percent, one.unit, one.pixels)) wrong = sizeWrong(one.size, one.percent, one.unit, one.pixels);
                 else if (/["\\$;\u0000-\u001f\u007f]/.test(one.letters)) wrong = ['a font\'s letters carry no ", \\, $ nor ;'];
                 else if (!pages && !one.letters) wrong = ['a font of no letters: a page of its component, or letters given'];
                 else if (one.postscript === ICONS_FACE && ![...one.letters].some((c) => PRIVATE_USE.test(c)))
@@ -1756,16 +1796,20 @@ const dgxUiBuilderStore = (() => {
 
             // a size asked for a need, of pixels or of a percent of the screen: {size, percent, wrong}
             sizePlan({ value, unit }) {
+                if (unit === 'pt') {
+                    const size = Math.round(+value), pixels = pointPixels(size, this.unitOf(this.project?.scale) * 16);
+                    return { size, percent: null, unit: 'pt', pixels, wrong: sizeWrong(size, null, 'pt', pixels) };
+                }
                 const percent = unit === 'px' ? null : { of: unit, value: Math.round(+value * 100) / 100 };
                 const size = percent ? pixelsOf(percent, this.screen) : +value;
-                return { size, percent, wrong: sizeWrong(size, percent) };
+                return { size, percent, unit: 'px', pixels: size, wrong: sizeWrong(size, percent) };
             },
 
             // the size of a need changed in its CMakeLists, by the server or by the files of a host that writes in place;
             // then the font is made again
-            async setFontSize(need, { size, percent }) {
+            async setFontSize(need, { size, percent, unit = 'px', pixels = size }) {
                 const host = this.raw.host, lists = need.from.split(':')[0];
-                const wrong = sizeWrong(size, percent);
+                const wrong = sizeWrong(size, percent, unit, pixels);
                 if (wrong) {
                     this.say(wrong[0], wrong.slice(1), true);
                     return false;
@@ -1773,9 +1817,9 @@ const dgxUiBuilderStore = (() => {
                 let made = null;
                 try {
                     if (host.sizeFont) {
-                        made = await host.sizeFont({ lists, name: need.name, size, percent });
+                        made = await host.sizeFont({ lists, name: need.name, size, percent, ...(unit === 'pt' ? { unit } : {}) });
                     } else {
-                        const listed = textOf(await host.read(lists)), changed = listed === null ? { wrong: ['{0}: no such file', lists] } : sizedNeed(listed, need.name, size, percent);
+                        const listed = textOf(await host.read(lists)), changed = listed === null ? { wrong: ['{0}: no such file', lists] } : sizedNeed(listed, need.name, size, percent, unit);
                         if (changed.wrong) {
                             this.say(changed.wrong[0], changed.wrong.slice(1), true);
                             return false;
@@ -1786,8 +1830,9 @@ const dgxUiBuilderStore = (() => {
                     this.say('the size of the font {0} not changed: {1}', [need.name, String(error?.message ?? error)], true);
                     return false;
                 }
-                need.size = size, need.percent = percent;
-                this.say('{0}: {1} px in {2}', [need.name, size, lists]);
+                need.size = size, need.percent = percent, need.unit = unit;
+                if (unit === 'pt') this.say('{0}: {1} pt in {2}', [need.name, size, lists]);
+                else this.say('{0}: {1} px in {2}', [need.name, size, lists]);
                 this.wrote(made);
                 await this.makeFonts();
                 return true;
@@ -1845,10 +1890,10 @@ const dgxUiBuilderStore = (() => {
             // page drawn with it as the first font of every style; no file of the project touched. False where no font is made
             async sampleFont() {
                 const one = this.fontFormFont(), host = this.raw.host, file = this.files[this.current];
-                if (!one || !this.canMakeFonts || !file || !/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,62}$/.test(one.postscript ?? '') || sizeWrong(one.size, one.percent))
+                if (!one || !this.canMakeFonts || !file || !/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,62}$/.test(one.postscript ?? '') || sizeWrong(one.size, one.percent, one.unit, one.pixels))
                     return false;
                 const letters = [...new Set([...lettersOfText(this.current, file.text), ...one.letters])].join('').replace(/["\\$;\u0000-\u001f\u007f]/g, '');
-                const asked = { name: 'sample', size: one.size, bits: one.bits, postscript: one.postscript, letters: letters || '0' };
+                const asked = { name: 'sample', size: one.pixels ?? one.size, bits: one.bits, postscript: one.postscript, letters: letters || '0' };
                 let made;
                 try {
                     made = await host.makeFonts([asked]);
@@ -1869,9 +1914,9 @@ const dgxUiBuilderStore = (() => {
             fontFormFont() {
                 const form = this.fontForm;
                 if (!form) return null;
-                const { size, percent } = this.sizePlan(form.size);
+                const { size, percent, unit, pixels } = this.sizePlan(form.size);
                 const folder = this.page?.from?.split('/CMakeLists.txt:')[0];
-                return { name: form.name.trim(), postscript: form.postscript, size, percent, bits: +form.bits, letters: form.letters,
+                return { name: form.name.trim(), postscript: form.postscript, size, percent, ...(unit === 'pt' ? { unit, pixels } : {}), bits: +form.bits, letters: form.letters,
                          folder: this.project?.components.includes(folder) ? folder : this.project?.components[0] ?? '' };
             },
 
@@ -2290,9 +2335,15 @@ const dgxUiBuilderStore = (() => {
                 this.version++;
             },
 
+            // pixels a point on the screen shown: for a rule of dgx_fonts_scale() its scale, a fraction the page grows by with
+            // its fonts in pt, as on the board; else the screen's own unit
+            unitOf(rule) {
+                return (sixteenthsOf(rule, this.screen) ?? this.screen.unit * 16) / 16;
+            },
+
             giveScreen() {
                 const { width, height, depth, unit } = this.screen;
-                if (this.raw.preview.screen(width, height, depth, unit) !== 0)
+                if (this.raw.preview.screen(width, height, depth, this.unitOf(this.project?.scale)) !== 0)
                     this.say('the screen {0}x{1}, depth {2}, {3} a point, not taken', [width, height, depth, unit], true);
                 this.giveAll();
             },
@@ -3373,13 +3424,14 @@ const dgxUiBuilderStore = (() => {
                         const near = (this.faces ?? []).filter((one) => words.some((word) => one.postscript.toLowerCase().includes(word))).slice(0, 20);
                         return { error: `${postscript || 'no postscript'}: no face of this computer by that PostScript name`, faces_near: near.map((one) => one.postscript) };
                     }
-                    const unit = ['px', 'width', 'height'].includes(args.unit) ? args.unit : 'px';
+                    const unit = ['px', 'width', 'height', 'pt'].includes(args.unit) ? args.unit : 'px';
                     const value = Number(args.size), bits = [1, 2, 4].includes(args.bits) ? args.bits : 4;
                     const letters = typeof args.letters === 'string' ? args.letters : '0123456789';
                     const sized = this.sizePlan({ value, unit });
                     if (sized.wrong) return { error: english(sized.wrong) };
                     const folder = this.project.components[0];
-                    const plan = this.newFontPlan({ name, postscript, size: sized.size, percent: sized.percent, bits, letters, folder });
+                    const plan = this.newFontPlan({ name, postscript, size: sized.size, percent: sized.percent, ...(sized.unit === 'pt' ? { unit: 'pt', pixels: sized.pixels } : {}),
+                                                    bits, letters, folder });
                     if (plan.wrong) return { error: english(plan.wrong) };
                     const values = { name, postscript, size: { value, unit }, bits, letters };
                     await this.openFontForm({ ...values, size: { ...values.size }, filter: postscript });
@@ -3431,6 +3483,8 @@ const dgxUiBuilderStore = (() => {
                     this.edit((doc) => (description.setBuilder(doc, { ...builderOf(doc), screen: chosen }), selection));
                 }
                 this.giveScreen();
+                // fonts in pt are of the scale, which the screen changes: made again for it
+                if (this.project?.fontNeeds.some((need) => need.unit === 'pt')) this.makeFontsNow();
                 return true;
             },
 

@@ -47,11 +47,11 @@ bool dgx_ui_dropdown_open(dgx_ui_t *ui, int i, dgx_ui_dropdown_t *dd, const dgx_
     const dgx_ui_node_t   *n = dgx_ui_node(ui, i);
     const dgx_ui_widget_t *w = n ? n->widget : NULL;
     if (!w || w->kind != DGX_UI_DROPDOWN || dd->tree.level || w->max < w->min) return false;
-    const int W = ui->screen_w, H = ui->screen_h, u = ui->unit, pad = u; /* the frame's border, one point */
+    const int W = ui->screen_w, H = ui->screen_h, pad = dgx_ui_points(ui, 1); /* the frame's border, one point */
     if (W <= 0 || H <= 0) return false;
     /* the rows as high as the dropdown, never lower than a line of its text: the list's step, in whole points */
     const int rows = w->max - w->min + 1, line = w->text ? dgx_ui_textbox_height(ui, w->text) / (w->text->lines ? w->text->lines : 1) : 0;
-    const int step = ((n->h > line ? n->h : line) + u - 1) / u, rh = step * u;
+    const int tall = n->h > line ? n->h : line, step = (tall * 16 + dgx_ui_unit16(ui) - 1) / dgx_ui_unit16(ui), rh = dgx_ui_points(ui, step);
     if (rh <= 0) return false;
     /* all of its rows under it; above it; else, all fitting the screen, moved up to fit over it. More rows than the
        screen takes, it scrolls and never lies over the dropdown: as many rows as the larger room takes, under it or
@@ -86,7 +86,7 @@ bool dgx_ui_dropdown_open(dgx_ui_t *ui, int i, dgx_ui_dropdown_t *dd, const dgx_
                                   .look  = list_look ? list_look : &dgx_ui_look_list,
                                   .on_event    = on_list,
                                   .ctx   = dd};
-    dgx_ui_init(&dd->tree, dd->nodes, 2, u);
+    dgx_ui_init16(&dd->tree, dd->nodes, 2, dgx_ui_unit16(ui));
     dgx_ui_add(&dd->tree, -1, &dd->frame);
     const int li = dgx_ui_add(&dd->tree, 0, &dd->list);
     /* over the top of the chain the dropdown's tree is in: a popup opened over a tree closes the one it had, and a

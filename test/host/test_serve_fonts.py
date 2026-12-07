@@ -238,7 +238,12 @@ try:
             ("dgx_font_need(f SIZE 10px) x()\n", None, "dgx_font_need(f SIZE 24px) x()\n")):
         changed, said = serve.sized_need(before_size, "f", 24, percent)
         check(changed == after_size, f"the size of a need: {changed!r} {said}")
-    for text, percent, words in (("dgx_font_need(f SIZE 10pt)", None, "no SIZE in pixels"), ("dgx_font_need(f SIZE 10)", None, "no SIZE in pixels"),
+    # in points of the frame: a need of pt, or of px whose percent goes, written in pt
+    for before_size, after_size in (("dgx_font_need(f SIZE 10pt)\n", "dgx_font_need(f SIZE 24pt)\n"),
+                                    ("dgx_font_need(f SIZE 10px)  # size: 3% of the width\n", "dgx_font_need(f SIZE 24pt)\n")):
+        changed, said = serve.sized_need(before_size, "f", 24, None, "pt")
+        check(changed == after_size, f"the size of a need in points: {changed!r} {said}")
+    for text, percent, words in (("dgx_font_need(f SIZE 10mm)", None, "no SIZE in pixels"), ("dgx_font_need(f SIZE 10)", None, "no SIZE in pixels"),
                                  ("dgx_font_need(g SIZE 9px)", None, "0 needs"), ("dgx_font_need(f SIZE 9px)\ndgx_font_need(f SIZE 9px)", None, "2 needs"),
                                  ("dgx_font_need(f SIZE 10px", None, "0 needs"), ("dgx_font_need(f SIZE 9px) x()", {"of": "width", "value": 5}, "goes on")):
         changed, said = serve.sized_need(text, "f", 24, percent)
@@ -256,7 +261,15 @@ try:
                           ({"percent": {"of": "width", "value": "5"}}, "0.01 to 100")):
         made, said = serve.set_font_size(root, dict(size, **change))
         check(made is None and words in said, f"a size refused with \"{words}\": {made} {said}")
+    for change, words in (({"unit": "pt", "percent": {"of": "width", "value": 5}}, "points of the frame"), ({"unit": "mm"}, "points of the frame"),
+                          ({"unit": "pt", "size": 0, "percent": None}, "1 to 1000 points")):
+        made, said = serve.set_font_size(root, dict(size, **change))
+        check(made is None and words in said, f"a size in points refused with \"{words}\": {made} {said}")
     check(serve.set_font_size(root, [])[0] is None and lists.read_text() == written, "nothing written of a size refused")
+    made, said = serve.set_font_size(root, dict(size, unit="pt", size=12, percent=None))
+    check(made == {"size": 12} and "title SIZE 12pt POSTSCRIPT DejaVuSans TEXTS home.json)\n" in lists.read_text(), f"a size set in points: {said}")
+    serve.set_font_size(root, dict(size, size=320))
+    written = lists.read_text()
     made, said = serve.new_font(root, dict(body, name="part", folder="main", pages=True, size=100, percent={"of": "height", "value": 20.5}))
     check(made and lists.read_text().endswith("TEXTS ${part_texts} LETTERS \"" + body["letters"] + "\")  # size: 20.5% of the height\n"),
           f"a font added of a percent: {said} {lists.read_text()[-200:]}")

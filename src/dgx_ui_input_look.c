@@ -43,7 +43,7 @@ static bool draw(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui,
     }
     const uint8_t bits  = dgx_ui_bits_shown(ui, n);
     const bool    caret = bits & DGX_UI_FOCUSED;
-    const int   cw    = caret ? (ui->unit > 1 ? ui->unit : 1) : 0;
+    const int   cw    = caret ? dgx_ui_points(ui, 1) : 0;
     /* the caret's phase: from the text set or the focus come, shown the first half of each period; kept, but by a
        composing. Only time changed: the caret alone, when its phase did */
     const uint32_t half    = caret ? p->blink_ms : 0;
@@ -54,7 +54,7 @@ static bool draw(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui,
     const bool     was     = box->flags & DGX_UI_TEXTBOX_CARET;
     if (!paint->composing) box->since_ms = since, box->flags = (uint8_t)((box->flags & ~(DGX_UI_TEXTBOX_START | DGX_UI_TEXTBOX_CARET)) | (shown ? DGX_UI_TEXTBOX_CARET : 0));
     if (half) dgx_ui_wake_in(paint, half * (halves + 1) - gone);
-    const int   s    = dgx_ui_variant_scale(&box->style->fonts[0], ui->unit); /* the pixels a pixel of the font takes */
+    const int   s    = dgx_ui_variant_scale(&box->style->fonts[0], dgx_ui_unit16(ui)); /* the pixels a pixel of the font takes */
     const int   cell = (f->y_bottom_max - f->y_offset_lowest) * s;
     const int   base = (box->style->flags & DGX_UI_STYLE_MIDDLE) ? n->y + (n->h - cell) / 2 - f->y_offset_lowest * s : n->y - f->y_offset_lowest * s;
     const int   top = base + f->y_offset_lowest * s, bottom = base + f->y_bottom_max * s;

@@ -46,7 +46,7 @@ void dgx_ui_scroll_measure(const dgx_ui_t *ui, int i, dgx_ui_scroll_box_t *b)
     b->content = top <= bottom ? bottom - top + 2 * pad : 0;
     b->offset  = top <= bottom ? n->y + pad - top : 0;
     b->most    = b->content > view ? b->content - view : 0;
-    b->bar     = b->most ? dgx_ui_scroll_params(n)->width * ui->unit : 0;
+    b->bar     = b->most ? dgx_ui_points(ui, dgx_ui_scroll_params(n)->width) : 0;
     if (b->bar > n->w - 2 * pad) b->bar = n->w - 2 * pad > 0 ? n->w - 2 * pad : 0;
     b->bar_x  = n->x + n->w - pad - b->bar;
     b->column = dgx_ui_rect(n->x, b->rows.y, b->bar ? b->bar_x - n->x : n->w, view);
@@ -122,7 +122,7 @@ static void scroll_to(dgx_ui_t *ui, int i, const dgx_ui_scroll_box_t *b, int to)
 static int step_of(const dgx_ui_t *ui, int i, const dgx_ui_scroll_box_t *b, int way)
 {
     const dgx_ui_node_t *n = dgx_ui_at(ui, i);
-    if (n->widget->step > 0) return n->widget->step * ui->unit;
+    if (n->widget->step > 0) return dgx_ui_points(ui, n->widget->step);
     int best = 0;
     for (int c = n->child; c >= 0; c = dgx_ui_at(ui, c)->next) {
         const dgx_ui_node_t *k = dgx_ui_at(ui, c);
@@ -171,7 +171,7 @@ static bool moved(dgx_ui_t *ui, int i, int x, int y)
     dgx_ui_scroll_box_t b;
     dgx_ui_scroll_measure(ui, i, &b);
     const int dy = ui->move_y - ui->press_y;
-    if (!ui->dragged && (dy < 0 ? -dy : dy) < 4 * ui->unit) return false;
+    if (!ui->dragged && (dy < 0 ? -dy : dy) < dgx_ui_points(ui, 4)) return false;
     if (b.bar && ui->press_x >= b.bar_x) {
         int ah, ky, kh;
         dgx_ui_scroll_bar(dgx_ui_scroll_params(dgx_ui_at(ui, i)), &b, &ah, &ky, &kh);
@@ -257,7 +257,7 @@ static bool take(dgx_ui_t *ui, int x, int y)
         a = dgx_ui_at(ui, a)->parent;
     if (a < 0) return false;
     const int dx = x - ui->press_x, dy = y - ui->press_y, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
-    int       least = 4 * ui->unit;
+    int       least = dgx_ui_points(ui, 4);
     if (n->h / 2 < least) least = n->h / 2 > 0 ? n->h / 2 : 1;
     if (ay < least || ay <= ax) return false;
     if (w->value && w->kind != DGX_UI_RADIO && dgx_ui_value_of(n) != ui->press_value) dgx_ui_set_value_as_user(ui, p, ui->press_value);

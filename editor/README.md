@@ -175,8 +175,21 @@ sizes the `CMakeLists.txt` has, those of the build. A project built for several 
 board it was last counted for. The percent is of the font's size, not of a text's width: "00:00" in DejaVu Sans
 Condensed Bold is 2.87 times as wide as its size, so 31.25% of the width makes it 90% of the display.
 
-A size of one need of its name, in pixels, in the `CMakeLists.txt` of a component, is changed; any other, in points or
-millimetres, in another file or with code after it on its line, by hand.
+A project whose page grows with the display declares a frame of points, `dgx_fonts_scale(FIT 320 240 FRACTION)` in a
+`CMakeLists.txt`: its sizes are in points, and its fonts too, typed in "points of the frame" and written in `pt`, which
+DGX counts in pixels at the build ([A page for every display](../docs/en/api.md#a-page-for-every-display)). The builder
+works the scale out on the screen it shows as DGX does on the board's display, and draws the page and makes such a
+font at it: on another screen both grow or shrink with it, and nothing is recounted. The examples of the gallery are
+made so.
+
+```cmake
+dgx_fonts_scale(FIT 320 240 FRACTION)
+dgx_font_need(clock_big SIZE 86pt BITS 4 POSTSCRIPT DejaVuSans-Bold TEXTS ${clock_big_texts} LETTERS "0123456789:")
+```
+
+A size of one need of its name, in pixels or in points, in the `CMakeLists.txt` of a component, is changed; any other,
+in millimetres, in another file or with code after it on its line, by hand. A start from an example in a project that
+declares another scale is refused: DGX takes one scale a program.
 
 ## From a terminal
 
@@ -282,7 +295,7 @@ done, and the panel shows the title so](../docs/images/builder-agent.png)
 | `read_file` | a description, names file or appearance as the builder holds it, its edits too |
 | `edit_file` | the whole text of one of them put in, with why: the verdicts come back |
 | `select` | a page opened and a widget selected, for the person to see |
-| `propose_page`, `propose_font`, `propose_appearance` | the builder's form of a new page, a font or an appearance filled and marked, with why, for the person to press its button; what the button would write comes back, or why it would not. A font's face is one of this computer by its PostScript name, a refusal listing those near it; its size in pixels or in percent of the screen |
+| `propose_page`, `propose_font`, `propose_appearance` | the builder's form of a new page, a font or an appearance filled and marked, with why, for the person to press its button; what the button would write comes back, or why it would not. A font's face is one of this computer by its PostScript name, a refusal listing those near it; its size in pixels, in percent of the screen, or in points of the frame |
 | `formats` | what the loader takes: the keys of a description, an appearance and a names file |
 | `wait_for_person`, `say` | the builder's dialog: what the person writes, and what the agent tells |
 

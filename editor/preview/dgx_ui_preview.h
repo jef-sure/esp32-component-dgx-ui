@@ -80,6 +80,10 @@ int preview_json(const char *text, size_t length);
  */
 int preview_screen(int width, int height, int depth, int pixels_a_point);
 
+/** The panel as preview_screen() takes it, a point in sixteenths of a pixel, what the program gives dgx_ui_init16(),
+ * 16 to 256: a page that grows by a fraction with its fonts in points. */
+int preview_screen16(int width, int height, int depth, int sixteenths);
+
 /** Memory of the module's for a text the caller writes before handing it to a call: size bytes, until the next one. */
 char *preview_text(size_t size);
 

@@ -18,9 +18,8 @@
 int dgx_ui_variant_line(const dgx_ui_t *ui, const dgx_ui_font_variant_t *v)
 {
     if (!v || !v->font) return 0;
-    const int unit = ui ? ui->unit : 1;
-    if (v->font->f_type == DGX_FONT_HW) return v->height * unit;
-    return v->font->y_advance * (v->points && !v->hand ? unit : 1);
+    if (v->font->f_type == DGX_FONT_HW) return dgx_ui_points(ui, v->height);
+    return v->font->y_advance * (v->points && !v->hand ? (ui ? ui->unit : 1) : 1);
 }
 
 int dgx_ui_textbox_height(const dgx_ui_t *ui, const dgx_ui_textbox_t *box)

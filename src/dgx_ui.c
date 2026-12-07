@@ -74,16 +74,29 @@ const dgx_ui_widget_t *dgx_ui_widget(const dgx_ui_t *ui, int i)
 /* the node of a number known to be in the tree */
 #define NODE(ui, i) dgx_ui_at((ui), (i)) /* a number known to hold one */
 
-void dgx_ui_init(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int unit)
+void dgx_ui_init16(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int sixteenths)
 {
     memset(ui, 0, sizeof(*ui));
     ui->first      = first;
     ui->first_size = (int16_t)(first && first_size > 0 ? (first_size > 32767 ? 32767 : first_size) : 0);
-    ui->unit       = (uint8_t)(unit < 1 ? 1 : unit > 255 ? 255 : unit);
+    const int held = sixteenths < 16 ? 16 : sixteenths > 4080 ? 4080 : sixteenths;
+    ui->unit       = (uint8_t)(held >> 4);
+    ui->unit_part  = (uint8_t)(held & 15);
     ui->focus = ui->pressed = -1;
     ui->repeat_key   = -1;
     ui->needs_layout = true;
     ui->shown_told   = true; /* home is shown; a popup is told SHOWN when it comes */
+}
+
+int dgx_ui_points(const dgx_ui_t *ui, int points)
+{
+    const int32_t sixteenths = (int32_t)points * dgx_ui_unit16(ui);
+    return sixteenths >= 0 ? (int)((sixteenths + 8) >> 4) : -(int)((8 - sixteenths) >> 4);
+}
+
+void dgx_ui_init(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int unit)
+{
+    dgx_ui_init16(ui, first, first_size, (unit < 1 ? 1 : unit > 255 ? 255 : unit) * 16);
 }
 
 /* the freeing of a tree that lies in a chain of popups, named by dgx_ui_popup_open(): a program that opens no popup
@@ -101,7 +114,7 @@ static void wipe(dgx_ui_t *ui)
 {
     for (int b = 0; b < ui->block_count; ++b) free(ui->blocks[b]);
     free(ui->blocks);
-    dgx_ui_init(ui, ui->first, ui->first_size, ui->unit);
+    dgx_ui_init16(ui, ui->first, ui->first_size, dgx_ui_unit16(ui));
 }
 
 void dgx_ui_free(dgx_ui_t *ui)
@@ -266,7 +279,7 @@ static int picture_wants(const dgx_ui_t *ui, const dgx_ui_widget_t *w, bool acro
     if (!(kind & (OWN | ROOMED))) return -1;
     int pw, ph;
     dgx_ui_picture_size(w->picture, &pw, &ph);
-    return (across ? pw : ph) * dgx_ui_picture_scale(ui, w->picture) + (kind & ROOMED ? 5 * ui->unit : 0);
+    return (across ? pw : ph) * dgx_ui_picture_scale(ui, w->picture) + (kind & ROOMED ? dgx_ui_points(ui, 5) : 0);
 }
 
 /* a percent of a length in pixels, the percent 8.8 fixed point, rounded half away from zero; a running total of
@@ -288,7 +301,7 @@ static int32_t percent_total(int32_t total, int16_t percent)
 static int want_w(const dgx_ui_t *ui, const dgx_ui_widget_t *w, int length)
 {
     if (w->flags & DGX_UI_PERCENT_W) return percent_of(length, w->want_w);
-    if (w->want_w) return w->want_w * ui->unit;
+    if (w->want_w) return dgx_ui_points(ui, w->want_w);
     const int pictured = picture_wants(ui, w, true);
     return pictured >= 0 ? pictured : 0;
 }
@@ -303,10 +316,10 @@ static bool framed_with_text(const dgx_ui_widget_t *w)
 static int want_h(const dgx_ui_t *ui, const dgx_ui_widget_t *w, int length)
 {
     if (w->flags & DGX_UI_PERCENT_H) return percent_of(length, w->want_h);
-    if (w->want_h) return w->want_h * ui->unit;
+    if (w->want_h) return dgx_ui_points(ui, w->want_h);
     const int pictured = picture_wants(ui, w, false);
     if (pictured >= 0) return pictured;
-    if (w->text) return dgx_ui_textbox_height(ui, w->text) + (framed_with_text(w) ? 2 * ui->unit : 0); /* the frame's room */
+    if (w->text) return dgx_ui_textbox_height(ui, w->text) + (framed_with_text(w) ? dgx_ui_points(ui, 2) : 0); /* the frame's room */
     return 0;
 }
 
@@ -316,7 +329,7 @@ int dgx_ui_list_rows(const dgx_ui_t *ui, const dgx_ui_node_t *n, int *rh, int *t
     const dgx_ui_textbox_t *box = w->text;
     const int               all = w->max - w->min + 1;
     const int line  = box && box->style && box->style->count ? dgx_ui_variant_line(ui, &box->style->fonts[0]) : 0;
-    const int least = line > w->step * ui->unit ? line : w->step * ui->unit;
+    const int step  = dgx_ui_points(ui, w->step), least = line > step ? line : step;
     int       shown = all > 0 ? all : 0;
     if (all > 0 && least > 0 && all * least > n->h) shown = n->h / least > 0 ? n->h / least : 1; /* it scrolls */
     *rh   = shown > 0 ? n->h / shown : n->h;
@@ -364,13 +377,13 @@ static void place(dgx_ui_t *ui, int i, int x, int y, int w, int h)
    negative one, by the sign it was asked with, from the far edge, less the widget's size */
 static int place_in(const dgx_ui_t *ui, int16_t at, bool percent, int length, int size)
 {
-    const int pixels = percent ? percent_of(length, at) : at * ui->unit;
+    const int pixels = percent ? percent_of(length, at) : dgx_ui_points(ui, at);
     return at >= 0 ? pixels : length - size + pixels;
 }
 
 int dgx_ui_pad(const dgx_ui_t *ui, const dgx_ui_node_t *n)
 {
-    return n->widget->flags & DGX_UI_PERCENT_PAD ? percent_of(n->w, n->widget->pad) : n->widget->pad * ui->unit;
+    return n->widget->flags & DGX_UI_PERCENT_PAD ? percent_of(n->w, n->widget->pad) : dgx_ui_points(ui, n->widget->pad);
 }
 
 /* the children of i laid in its inside, narrower: so many pixels narrower at its right, a scrolling box's bar there;
@@ -384,10 +397,10 @@ static void lay(dgx_ui_t *ui, int i, int narrower)
         if ((p->flags & DGX_UI_SCROLL) && p->look && p->look->behavior && p->look->behavior->lay) return p->look->behavior->lay(ui, i);
         narrower = 0;
     }
-    const int  u = ui->unit, pad = p->flags & DGX_UI_PERCENT_PAD ? percent_of(pn->w, p->pad) : p->pad * u;
+    const int  pad = p->flags & DGX_UI_PERCENT_PAD ? percent_of(pn->w, p->pad) : dgx_ui_points(ui, p->pad);
     const int  ix = pn->x + pad, iy = pn->y + pad, iw = pn->w - 2 * pad - narrower, ih = pn->h - 2 * pad;
     const bool column = p->flags & DGX_UI_COLUMN, row = !column && (p->flags & DGX_UI_ROW);
-    const int  gap = p->flags & DGX_UI_PERCENT_GAP ? percent_of(column ? ih : iw, p->gap) : p->gap * u;
+    const int  gap = p->flags & DGX_UI_PERCENT_GAP ? percent_of(column ? ih : iw, p->gap) : dgx_ui_points(ui, p->gap);
     /* along the stacking: the room the children share, the inside less the gaps between those shown; what the children
        of points take, the percents by their running total, and the rest shared by those that take it. A hidden child is
        out of all of it: no gap, no part of the room, no step of the total */
@@ -754,7 +767,7 @@ static void point_to_value(dgx_ui_t *ui, int i, int lx, int ly)
     const dgx_ui_widget_t *w = n->widget;
     if (w->kind == DGX_UI_SLIDER) {
         /* the knob's middle at the point: its travel is the width less the knob; a slider too narrow: the width */
-        const int knob = DGX_UI_KNOB * ui->unit;
+        const int knob = dgx_ui_points(ui, DGX_UI_KNOB);
         int       span = n->w - knob, at = lx - knob / 2;
         if (span <= 0) span = n->w - 1, at = lx;
         at             = at < 0 ? 0 : at > span ? span : at;

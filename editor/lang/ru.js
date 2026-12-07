@@ -349,6 +349,9 @@ DGX_UI_LANGUAGES.ru = {
         pixels: 'пикселей',
         '% of the width': '% ширины',
         '% of the height': '% высоты',
+        'points of the frame': 'точек кадра',
+        'Points of the frame the project declares by dgx_fonts_scale(): the page in points grows with the font on every display, as DGX makes the font at the build.':
+            'Точки кадра, который проект объявляет строкой dgx_fonts_scale(): страница в точках растёт вместе со шрифтом на любом дисплее, как DGX делает шрифт при сборке.',
         '{0}% of the width': '{0} % ширины',
         '{0}% of the height': '{0} % высоты',
         '{0} px on this screen, {1}x{2}': '{0} px на этом экране, {1}x{2}',
@@ -356,9 +359,10 @@ DGX_UI_LANGUAGES.ru = {
         'Recount all for {0}x{1}': 'Пересчитать все под {0}x{1}',
         Apply: 'Применить',
         '{0}: {1} px in {2}': '{0}: {1} px в {2}',
+        '{0}: {1} pt in {2}': '{0}: {1} pt в {2}',
         'the size of the font {0} not changed: {1}': 'размер шрифта {0} не изменён: {1}',
         'the needs of the font {0} in it: {1}; its size is changed by hand': 'заявок на шрифт {0} в файле: {1}; размер меняется вручную',
-        'the need of the font {0} has no SIZE in pixels: its size is changed by hand': 'в заявке на шрифт {0} нет SIZE в пикселях: размер меняется вручную',
+        'the need of the font {0} has no SIZE in pixels nor in points: its size is changed by hand': 'в заявке на шрифт {0} нет SIZE ни в пикселях, ни в точках: размер меняется вручную',
         'after the need of the font {0} its line goes on: the size is changed by hand': 'после заявки на шрифт {0} строка продолжается: размер меняется вручную',
         'a size of the screen is 0.01 to 100 percent': 'размер от экрана — от 0,01 до 100 процентов',
         Edges: 'Края',
@@ -385,8 +389,8 @@ DGX_UI_LANGUAGES.ru = {
         'Make an appearance': 'Сделать внешний вид',
         'No font of the project yet: texts are drawn in the fonts DGX ships, Terminus 12 among them. Add one: the builder writes its line dgx_font_need() into the CMakeLists and draws it at once, and the build makes the same font.':
             'Своих шрифтов у проекта пока нет: тексты рисуются шрифтами, которые есть в DGX, например Terminus 12. Добавьте шрифт: построитель запишет строку dgx_font_need() в CMakeLists и сразу нарисует им, а сборка сделает такой же.',
-        'These fonts are made by a build, and drawn once it has made them: a font of a face by its PostScript name and a size in pixels the builder makes at once when served, by python3 managed_components/jef-sure__dgx-ui/tools/dgx_ui_serve.py.':
-            'Эти шрифты делает сборка, и рисуются они, когда она их сделала. Шрифт с начертанием по имени PostScript и размером в пикселях построитель делает сразу, если открыт через сервер: python3 managed_components/jef-sure__dgx-ui/tools/dgx_ui_serve.py.',
+        'These fonts are made by a build, and drawn once it has made them: a font of a face by its PostScript name and a size in pixels or in points the builder makes at once when served, by python3 managed_components/jef-sure__dgx-ui/tools/dgx_ui_serve.py.':
+            'Эти шрифты делает сборка, и рисуются они, когда она их сделала. Шрифт с начертанием по имени PostScript и размером в пикселях или в точках построитель делает сразу, если открыт через сервер: python3 managed_components/jef-sure__dgx-ui/tools/dgx_ui_serve.py.',
         'No appearance: the texts take the style the program gives in C. An appearance holds the colours, the styles with their fonts, and the looks; the program then packs its colours (docs: dgx_ui_appearance.h).':
             'Внешнего вида нет: тексты берут стиль, который программа задаёт на C. Во внешнем виде лежат цвета, стили со шрифтами и облики; цвета тогда упаковывает программа (документация: dgx_ui_appearance.h).',
         "A font reaches a text through a style of the page's appearance: Appearance, Styles, its fonts.":
@@ -398,6 +402,7 @@ DGX_UI_LANGUAGES.ru = {
         'a font {0} is needed already': 'шрифт {0} уже заказан',
         'choose a face': 'выберите начертание',
         "a font's size is 4 to 1000 pixels": 'размер шрифта — от 4 до 1000 пикселей',
+        "a font's size is 1 to 1000 points": 'размер шрифта — от 1 до 1000 точек',
         "a font's letters carry no \", \\, $ nor ;": 'в знаках шрифта не бывает ", \\, $ и ;',
         'a font of no letters: a page of its component, or letters given': 'у шрифта нет знаков: нужна страница в его компоненте или знаки в поле',
         'the page has a call of its own component, and no appearance': 'у страницы должен быть свой вызов в компоненте и не быть внешнего вида',

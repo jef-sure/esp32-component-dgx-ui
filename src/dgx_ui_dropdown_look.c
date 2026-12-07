@@ -61,14 +61,14 @@ static void draw_inside(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
         fill(paint, n->x, n->y, tw, n->h, face);
     } else {
         /* the option chosen, in the middle rows of the face: the rows above and below it, then its field */
-        const int s    = dgx_ui_variant_scale(&box->style->fonts[0], ui->unit); /* the pixels a pixel of the font takes */
+        const int s    = dgx_ui_variant_scale(&box->style->fonts[0], dgx_ui_unit16(ui)); /* the pixels a pixel of the font takes */
         const int cell = (f->y_bottom_max - f->y_offset_lowest) * s, base = n->y + (n->h - cell) / 2 - f->y_offset_lowest * s;
         const int top = base + f->y_offset_lowest * s, bottom = base + f->y_bottom_max * s;
         int       px, py, pw, ph;
         dgx_screen_clip_get(paint->scr, &px, &py, &pw, &ph);
         fill(paint, n->x, n->y, tw, top - n->y, face);
         fill(paint, n->x, bottom, tw, n->y + n->h - bottom, face);
-        const int pad = cell / 4 > 2 * ui->unit ? cell / 4 : 2 * ui->unit; /* the text away from the left edge, past the focus's frame */
+        const int pad = cell / 4 > dgx_ui_points(ui, 2) ? cell / 4 : dgx_ui_points(ui, 2); /* the text away from the left edge, past the focus's frame */
         char      line[DGX_UI_LINE + 1];
         line_of(box->buf ? box->buf : "", dgx_ui_row_of(w, dgx_ui_value_of(n)), line); /* none for a value of no option */
         const int y0 = (top > n->y ? top : n->y) - paint->oy, y1 = (bottom < n->y + n->h ? bottom : n->y + n->h) - paint->oy;

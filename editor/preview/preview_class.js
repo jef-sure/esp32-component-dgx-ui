@@ -182,12 +182,13 @@ class DgxUiPreview {
     }
 
     /**
-     * The board's panel: width, height, depth 16, 18 or 24, and the pixels a point of its program, each an integer as the
-     * module takes it; 0, or -2 refused, which leaves no panel.
+     * The board's panel: width, height and depth 16, 18 or 24, integers as the module takes them, and the pixels a point
+     * of its program, 1 to 16, a fraction in sixteenths for a page that grows with its fonts in points; 0, or -2 refused,
+     * which leaves no panel.
      */
     screen(width, height, depth, pixelsAPoint = 1) {
-        const across = width | 0, down = height | 0;
-        const said   = this.call(() => this.exports.preview_screen(across, down, depth | 0, pixelsAPoint | 0));
+        const across = width | 0, down = height | 0, sixteenths = Math.round(+pixelsAPoint * 16) | 0;
+        const said   = this.call(() => this.exports.preview_screen16(across, down, depth | 0, sixteenths));
         this.width = said === 0 ? across : 0, this.height = said === 0 ? down : 0;
         return said;
     }

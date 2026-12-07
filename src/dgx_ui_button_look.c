@@ -23,7 +23,7 @@ static void fill(dgx_ui_paint_t *paint, int x, int y, int w, int h, uint32_t c)
 }
 
 /* the face, fx, fy, fw, fh: its rows above and below the text's field, then the field */
-static void draw_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int fy, int fw, int fh, uint32_t face, uint32_t ink, int unit)
+static void draw_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int fy, int fw, int fh, uint32_t face, uint32_t ink, int unit16)
 {
     const dgx_ui_textbox_t *box = n->widget->text;
     const dgx_font_t       *f   = box && box->style && box->style->count ? box->style->fonts[0].font : NULL;
@@ -31,7 +31,7 @@ static void draw_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int
         fill(paint, fx, fy, fw, fh, face);
         return;
     }
-    const int s    = dgx_ui_variant_scale(&box->style->fonts[0], unit); /* the pixels a pixel of the font takes */
+    const int s    = dgx_ui_variant_scale(&box->style->fonts[0], unit16); /* the pixels a pixel of the font takes */
     const int cell = (f->y_bottom_max - f->y_offset_lowest) * s, base = fy + (fh - cell) / 2 - f->y_offset_lowest * s;
     const int top = base + f->y_offset_lowest * s, bottom = base + f->y_bottom_max * s;
     fill(paint, fx, fy, fw, top - fy, face);
@@ -59,7 +59,7 @@ void dgx_ui_draw_button_face(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, d
     const uint32_t shadow = dgx_ui_color(paint, p->shadow);
     const uint32_t face   = dgx_ui_color(paint, off ? p->disabled : pressed ? p->pressed : p->face);
     const uint32_t ink    = dgx_ui_color(paint, off ? p->ink_disabled : p->ink);
-    int            d      = p->depth * ui->unit;
+    int            d      = dgx_ui_points(ui, p->depth);
     const int      x = n->x, y = n->y, w = n->w, h = n->h;
     if (2 * d > w) d = w / 2;
     if (2 * d > h) d = h / 2;
@@ -80,7 +80,7 @@ void dgx_ui_draw_button_face(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, d
     /* the face, and round it the frame of the focus, which moves with it */
     const int      fw = w - d, fh = h - d;
     dgx_ui_frame_t frame;
-    if (dgx_ui_frame_begin(paint, ui, i, dgx_ui_rect(fx, fy, fw, fh), p->focused, &frame)) inside(paint, n, fx, fy, fw, fh, face, ink, ui->unit);
+    if (dgx_ui_frame_begin(paint, ui, i, dgx_ui_rect(fx, fy, fw, fh), p->focused, &frame)) inside(paint, n, fx, fy, fw, fh, face, ink, dgx_ui_unit16(ui));
     dgx_ui_frame_end(paint, ui, &frame);
 }
 

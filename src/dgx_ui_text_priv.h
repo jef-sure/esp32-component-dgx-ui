@@ -25,10 +25,12 @@ static inline int dgx_ui_next_char(const char *s, int i)
     return i;
 }
 
-/* the pixels of the screen a pixel of a variant's font takes: the unit for a bitmap variant of points, else 1 */
-static inline int dgx_ui_variant_scale(const dgx_ui_font_variant_t *v, int unit)
+/* the pixels of the screen a pixel of a variant's font takes, of a tree whose point is unit16 sixteenths of a pixel:
+   for a bitmap variant of points the whole part of a point, a pixel at least, as each of its pixels is drawn a whole
+   square; else 1 */
+static inline int dgx_ui_variant_scale(const dgx_ui_font_variant_t *v, int unit16)
 {
-    return v->points && !v->hand ? unit : 1;
+    return v->points && !v->hand && unit16 >= 32 ? unit16 >> 4 : 1;
 }
 
 /* how wide n bytes of a text are in a font, as dgx_font_draw() would set them: at most DGX_UI_LINE bytes measured */
@@ -48,10 +50,10 @@ static inline int dgx_ui_width_of(const dgx_font_t *font, const char *s, int n)
    one-line look's drawing of it */
 struct dgx_ui_hand_line_t; /* a line placed and timed for a pass: dgx_ui_hand_priv.h */
 struct dgx_ui_hand_t {
-    int (*width)(const dgx_ui_font_variant_t *v, int unit, const char *text, int field);
+    int (*width)(const dgx_ui_font_variant_t *v, int unit16, const char *text, int field);
     bool (*draw)(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms, const dgx_ui_font_variant_t *v);
     /* the rows of a variant's base line under the top of its line; -1 for a variant it cannot write */
-    int (*base_rows)(const dgx_ui_font_variant_t *v, int unit);
+    int (*base_rows)(const dgx_ui_font_variant_t *v, int unit16);
     /* the writing into the canvas of a widget of DGX_UI_CANVAS (dgx_ui_hand_canvas.c); NULL: always straight */
     const struct dgx_ui_hand_canvas_t *canvas;
 };
@@ -77,9 +79,9 @@ static inline bool dgx_ui_variant_usable(const dgx_font_t *font)
 
 /* the base line of a style's first variant, in rows under the box's top: a text in a smaller variant stands on it.
    -1 when the first variant cannot be drawn: the text stands on its own */
-static inline int dgx_ui_first_base(const dgx_ui_text_style_t *style, int unit)
+static inline int dgx_ui_first_base(const dgx_ui_text_style_t *style, int unit16)
 {
     const dgx_ui_font_variant_t *first = &style->fonts[0];
-    if (first->hand) return first->hand->base_rows(first, unit);
-    return dgx_ui_variant_usable(first->font) ? -first->font->y_offset_lowest * dgx_ui_variant_scale(first, unit) : -1;
+    if (first->hand) return first->hand->base_rows(first, unit16);
+    return dgx_ui_variant_usable(first->font) ? -first->font->y_offset_lowest * dgx_ui_variant_scale(first, unit16) : -1;
 }

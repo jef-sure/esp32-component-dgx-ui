@@ -492,7 +492,7 @@ typedef struct tree_t {
     int                 kept_count;
 } tree_t;
 
-static int           unit = 1;       /* pixels a point, as the board's program gives dgx_ui_init() */
+static int           unit16 = 16;    /* a point in sixteenths of a pixel, as the board's program gives dgx_ui_init16() */
 static char          note_lead[40]; /* "" for the home page's notes, "page <name>: " for a page's */
 static tree_t        home;
 static tree_t        pages[PAGES];
@@ -757,7 +757,7 @@ static bool tree_load(tree_t *tree, const char *text, size_t length, preview_ver
     }
     tree->nodes  = zeroed((size_t)need.nodes, sizeof *tree->nodes);
     tree->memory = zeroed(1, need.bytes);
-    dgx_ui_init(&tree->ui, tree->nodes, need.nodes, unit);
+    dgx_ui_init16(&tree->ui, tree->nodes, need.nodes, unit16);
     if (dgx_ui_load(&tree->ui, -1, text, length, &tree->names, tree->memory, need.bytes, &err) < 0) {
         verdict_of(verdict, &err);
         dgx_ui_free(&tree->ui);
@@ -1247,11 +1247,16 @@ const preview_verdict_t *preview_picture(const char *name, const void *bytes, si
 
 int preview_screen(int width, int height, int depth, int pixels_a_point)
 {
+    return preview_screen16(width, height, depth, pixels_a_point >= 1 && pixels_a_point <= 16 ? 16 * pixels_a_point : 0);
+}
+
+int preview_screen16(int width, int height, int depth, int sixteenths)
+{
     panel_free();
-    if (width < 1 || height < 1 || width > 4096 || height > 4096 || (depth != 16 && depth != 18 && depth != 24) || pixels_a_point < 1 ||
-        pixels_a_point > 16)
+    if (width < 1 || height < 1 || width > 4096 || height > 4096 || (depth != 16 && depth != 18 && depth != 24) || sixteenths < 16 ||
+        sixteenths > 256)
         return PREVIEW_NO_SCREEN;
-    unit              = pixels_a_point;
+    unit16            = sixteenths;
     panel_t *p        = zeroed(1, sizeof *p);
     p->rgba           = zeroed((size_t)width * (size_t)height, 4);
     p->bytes          = depth == 16 ? 2 : 3;

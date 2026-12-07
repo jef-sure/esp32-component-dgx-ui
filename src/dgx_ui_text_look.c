@@ -35,19 +35,19 @@ static int cut_for(const dgx_font_t *font, int scale, const char *text, int fiel
 /* the first variant the text goes into whole; else the one that shows the most letters, the earlier of equals; -1
    when there is none the look can draw. A handwritten one that does not go in even narrowed is cut by the box: it
    counts as showing none, taken only when nothing else can draw */
-static int fit(const dgx_ui_text_style_t *st, const char *text, int field, int unit)
+static int fit(const dgx_ui_text_style_t *st, const char *text, int field, int unit16)
 {
     int best = -1, most = -1;
     for (int v = 0; v < st->count; ++v) {
         const dgx_ui_font_variant_t *candidate = &st->fonts[v];
         const dgx_font_t            *f         = candidate->font;
         if (candidate->hand) {
-            if (candidate->hand->width(candidate, unit, text, field) <= field) return v;
+            if (candidate->hand->width(candidate, unit16, text, field) <= field) return v;
             if (most < 0) best = v, most = 0;
             continue;
         }
         if (!dgx_ui_variant_usable(f)) continue;
-        const int scale = dgx_ui_variant_scale(candidate, unit);
+        const int scale = dgx_ui_variant_scale(candidate, unit16);
         if (dgx_ui_width_of(f, text, (int)strlen(text)) * scale <= field && strlen(text) <= DGX_UI_LINE) return v;
         int letters;
         cut_for(f, scale, text, field, &letters);
@@ -72,7 +72,7 @@ bool dgx_ui_draw_text(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
     /* the variant: fitted again when the text or the width changed; remembered only by the painter's own pass, so
        that a composing does not hide from it that the variant, and with it the rows around the field, changed */
     int v = box->variant;
-    if (w->marks & DGX_UI_MARK_FIT) v = fit(st, text, w->w, ui->unit);
+    if (w->marks & DGX_UI_MARK_FIT) v = fit(st, text, w->w, dgx_ui_unit16(ui));
     if (v < 0 || v >= st->count || !(st->fonts[v].hand || dgx_ui_variant_usable(st->fonts[v].font))) {
         if (paint->whole) dgx_ui_lay_paper(paint, p->paper, w->x, w->y, w->w, w->h);
         return false;
@@ -81,9 +81,9 @@ bool dgx_ui_draw_text(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
     if (!paint->composing && paint->part + 1 >= paint->parts) box->variant = (uint8_t)v; /* stored by the last part only */
     if (st->fonts[v].hand) return st->fonts[v].hand->draw(look, paint, ui, i, now_ms, &st->fonts[v]); /* the library's handwriting */
     const dgx_font_t *f = st->fonts[v].font;
-    const int         s = dgx_ui_variant_scale(&st->fonts[v], ui->unit); /* the pixels a pixel of the font takes */
+    const int         s = dgx_ui_variant_scale(&st->fonts[v], dgx_ui_unit16(ui)); /* the pixels a pixel of the font takes */
     /* the base line: the first variant's, its own when the first cannot be drawn; or the middle of the box */
-    const int first_rows = dgx_ui_first_base(st, ui->unit);
+    const int first_rows = dgx_ui_first_base(st, dgx_ui_unit16(ui));
     /* the base line: the first variant's, or the middle of the box for a smaller one */
     const int cell = (f->y_bottom_max - f->y_offset_lowest) * s;
     const int base = (st->flags & DGX_UI_STYLE_MIDDLE) ? w->y + (w->h - cell) / 2 - f->y_offset_lowest * s

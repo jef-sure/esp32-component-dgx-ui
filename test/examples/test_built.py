@@ -26,7 +26,8 @@ board_sensor.c beside this file, its two calls under names of their own, and the
 board with no sensor, then on one with an SCD40 (BOARD_SENSOR_STANDIN=scd40): the two pictures differ.
 
 An example that asks for jef-sure/board-setup takes it from the folder BOARD_SETUP names, copied as dgx-ui and boards
-are; with none, from the registry by the example's own line.
+are; with none, from the registry by the example's own line. DGX, when the folder DGX names it, is taken from there, as
+a release of DGX not yet in the registry is tried; else the registry's, by dgx-ui's line.
 
 The boards dir may be "registry": boards comes from the ESP Component Registry by the example's own line, as a reader
 gets it, the project configured once to fetch it before its board_select.py chooses the board.
@@ -96,9 +97,12 @@ def copy_example(source, work, ui, boards):
             setup = next(line for line in asked.splitlines() if "jef-sure/board-setup" in line) + "\n"
     boards_line = (next(line for line in asked.splitlines() if "jef-sure/boards" in line) + "\n" if boards is None else
                    f"  jef-sure/boards:\n    version: \"*\"\n    override_path: \"{pathlib.Path(boards).resolve()}\"\n")
+    # DGX, when DGX names a folder: that copy, as a release of DGX not yet in the registry is tried; else dgx-ui's line
+    dgx = (f"  jef-sure/dgx:\n    version: \"*\"\n    override_path: \"{component_copy(work, os.environ['DGX'], 'jef-sure__dgx').resolve()}\"\n"
+           if os.environ.get("DGX") else "")
     (project / "main" / "idf_component.yml").write_text(
         "dependencies:\n  idf:\n    version: \">=5.5\"\n" + boards_line +
-        f"  jef-sure/dgx-ui:\n    version: \"*\"\n    override_path: \"{pathlib.Path(ui).resolve()}\"\n" + setup)
+        f"  jef-sure/dgx-ui:\n    version: \"*\"\n    override_path: \"{pathlib.Path(ui).resolve()}\"\n" + setup + dgx)
     return project
 
 

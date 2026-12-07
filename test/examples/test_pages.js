@@ -1,8 +1,9 @@
 /*
  * node test_pages.js <dgx-ui dir>: the page of every example of examples/ (a folder with an example.json), loaded by
  * the preview's module as the builder's panel loads it, at 320 x 240, 320 x 480 standing, 480 x 320 and 800 x 480 of 16
- * bits: its names file when its call names one, its appearance and every page taken, verdict 0; every widget but a box
- * shown, unless it starts hidden, and of an area; none outside the screen; the picture not of one colour. What a box of
+ * bits, a point the fraction of pixels its dgx_fonts_scale(FIT <frame> FRACTION) gives there, which each declares: its
+ * names file when its call names one, its appearance and every page taken, verdict 0; every widget but a box shown,
+ * unless it starts hidden, and of an area; none outside the screen; the picture not of one colour. What a box of
  * "scroll" holds is held across the screen alone, as it lies below the window when it is scrolled out; at 320 x 240 the
  * box has more than it shows, or it would not be there. A clock's time, as the page is loaded and before the program
  * sets any, reads as hours and minutes. Every file of an example that git knows is in the package, a line of "include"
@@ -31,8 +32,13 @@ function callsOf(text) {
     const clean = text.replace(/#[^\n]*/g, '');
     const words = (call) => [...clean.matchAll(new RegExp(`(?<![A-Za-z0-9_])${call}\\s*\\(([^)]*)\\)`, 'g'))].map((one) => one[1].trim().split(/\s+/));
     const withNames = (one) => ({ file: one[0], names: one.includes('NAMES') ? one[one.indexOf('NAMES') + 1] : null });
-    return { appearances: words('dgx_ui_appearance').map(withNames), trees: words('dgx_ui_tree').map(withNames) };
+    const fit = /(?<![A-Za-z0-9_])dgx_fonts_scale\s*\(\s*FIT\s+([0-9]+)\s+([0-9]+)\s+FRACTION\s*\)/.exec(clean);
+    return { appearances: words('dgx_ui_appearance').map(withNames), trees: words('dgx_ui_tree').map(withNames), frame: fit ? [+fit[1], +fit[2]] : null };
 }
+
+// pixels a point of a page in points of a frame on a screen, as DGX works the scale out in sixteenths: the smaller of
+// the two sides, a pixel at least
+const unitOn = (frame, width, height) => Math.max(16, Math.min(Math.floor((width * 16) / frame[0]), Math.floor((height * 16) / frame[1]))) / 16;
 
 // the files of the package: the lines of "include" of the manifest, each a glob of the component manager's
 function packaged(manifest) {
@@ -79,8 +85,10 @@ function packaged(manifest) {
         const main = path.join(pool, key, 'main');
         const calls = callsOf(fs.readFileSync(path.join(main, 'CMakeLists.txt'), 'utf8'));
         check(calls.trees.length > 0, `${key}: a page made by dgx_ui_tree()`);
+        check(calls.frame !== null, `${key}: its page in points of a frame, dgx_fonts_scale(FIT <width> <height> FRACTION)`);
         for (const [width, height] of SCREENS) {
-            check(preview.screen(width, height, 16, 1) === 0, `${key}: the screen ${width}x${height}`);
+            const unit = calls.frame ? unitOn(calls.frame, width, height) : 1;
+            check(preview.screen(width, height, 16, unit) === 0, `${key}: the screen ${width}x${height}, ${unit} pixels a point`);
             for (const tree of calls.trees) {
                 const at = `${key}, ${tree.file}, ${width}x${height}`;
                 const names = tree.names ? fs.readFileSync(path.join(main, tree.names), 'utf8') : null;

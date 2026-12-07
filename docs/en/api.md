@@ -304,7 +304,7 @@ A widget in a tree, 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM on a 32-bit chi
 
 `dgx_ui_t` is a tree and what the pointer and the keys are doing to it, 108 bytes<!-- sizeof dgx_ui_t -->. The program fills it by
 `dgx_ui_init()` and changes it by the calls only. Its first members are the program's to read, and a look's: `first`,
-`first_size` and `count`, the nodes; `root_rect`, where the root is laid; `screen_w` and `screen_h`; `unit`;
+`first_size` and `count`, the nodes; `root_rect`, where the root is laid; `screen_w` and `screen_h`; `unit`, the whole pixels of a point;
 `focus`, the number of the focused widget, and `pressed`, the one the pointer is held on, both -1 for none; `popup`,
 the popup open over it, with `popup_flags`; `level`, how many popups lie under it, 0 for a tree that is no popup;
 `screen_turn`. The rest is the library's, neither read nor written by a program.
@@ -314,6 +314,9 @@ the popup open over it, with `popup_flags`; `level`, how many popups lie under i
 | Call | What it does |
 | ---- | ------------ |
 | `void dgx_ui_init(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int unit)` | A tree in the program's array of `first_size` nodes; `NULL` and 0 when all nodes are to come in blocks. `unit` is the pixels of a point. |
+| `void dgx_ui_init16(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int sixteenths)` | The same, a point a fraction of pixels: `sixteenths` of a pixel, 16 to 4080, below 16 the same as 16. Sizes, places, pads, gaps, frames, bars and handwriting grow by the fraction, each rounded to whole pixels; a picture and a bitmap font of points grow by its whole part, `unit`, as each of their pixels is a whole square. |
+| `int dgx_ui_unit16(const dgx_ui_t *ui)` | A point of the tree in sixteenths of a pixel: 16 times `dgx_ui_init()`'s unit, or `dgx_ui_init16()`'s; `ui` `NULL`, 16. |
+| `int dgx_ui_points(const dgx_ui_t *ui, int points)` | The pixels so many points take in the tree, rounded half away from zero; `ui` `NULL`, a point of a pixel. A look of the program's counts its points by it. |
 | `void dgx_ui_free(dgx_ui_t *ui)` | Every widget removed and the blocks given back. A tree open as a popup is closed first, and so are the popups open over a tree, their roots told as a close tells them. The tree being freed is told `DGX_UI_EVENT_COVERED` when it was shown and never `DGX_UI_EVENT_SHOWN`; the trees that come to the screen are told after it is wiped. A tree is built again by `dgx_ui_init()` only while it is not open. |
 | `int dgx_ui_add(dgx_ui_t *ui, int parent, const dgx_ui_widget_t *w)` | A widget added as the last child of `parent`; the first one added is the root, whatever `parent` is. It returns its number; -1 for no such parent or no memory for a block. The tree keeps the pointer: the widget must live as long as it is in the tree. |
 | `int dgx_ui_insert(dgx_ui_t *ui, int parent, int before, const dgx_ui_widget_t *w)` | The same, before the child `before`; -1: as the last. |
@@ -330,6 +333,17 @@ the popup open over it, with `popup_flags`; `level`, how many popups lie under i
 | `void dgx_ui_relayout(dgx_ui_t *ui)` | The tree is laid again before it is next drawn or hit: after the program changed a widget it keeps in its own RAM. |
 | `void dgx_ui_screen(dgx_ui_t *ui, int width, int height, int turn)` | The screen the tree is shown on. The painter calls it at every pass; a program calls it in a test without a painter. Another size or `turn` lays the tree again and draws it whole. |
 | `bool dgx_ui_layout(dgx_ui_t *ui)` | The tree laid now if it has to be; `true` when it was. The painter and the pointer call it. |
+
+### A page for every display
+
+A page drawn for a frame of points, 320 x 240 say, takes every display when it grows with it: its sizes in points,
+its fonts in `pt`, and the line `dgx_fonts_scale(FIT 320 240 FRACTION)` in the program's CMakeLists. DGX 0.12.20 works
+the scale out on the display that boards 0.2.9 declares to it: the smaller of the display's width and height over the
+frame's, in sixteenths, a pixel at least; 1 on a display of 320 x 480 standing, 1.3125 on 480 x 320, 2 on 800 x 480,
+2.5 on 1024 x 600. It makes the fonts in `pt` at that scale and gives the program the number as `DGX_FONTS_SCALE16` of
+`dgx_fonts.h`. The program gives the tree the same point: `.unit16 = DGX_FONTS_SCALE16` in `dgx_ui_run_t`, or
+`dgx_ui_init16()`. What the frame does not fill, children of "take the rest" and sizes in percent share. The examples
+of the builder's gallery are made so, and its panel draws a page at the scale of the screen it shows.
 
 ### Changing the state
 
@@ -859,6 +873,7 @@ typedef struct dgx_ui_run_t {
     int (*page)(dgx_ui_t *ui, int parent);   /* made by dgx_ui_tree(), <name>_add: the page, added as the root */
     int                        nodes;        /* the widgets the tree may hold; 0: DGX_UI_RUN_NODES */
     int                        unit;         /* pixels a point; 0: 1 */
+    int                        unit16;       /* a point in sixteenths of a pixel, DGX_FONTS_SCALE16; 0: unit */
     dgx_ui_run_pointer_t      *pointer;      /* with DGX-DI, dgx_di_pointer_t: the touch; NULL: none */
     int                        mm_w, mm_h;   /* the display's size in mm, for the gestures of the touch */
     uint32_t (*buttons)(void *ctx);          /* the buttons held, DGX_UI_GAMEPAD_*, read at each tick; NULL: none */

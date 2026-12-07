@@ -138,10 +138,12 @@ const dgxUiBuilderMount = (() => {
                           TICK: 'a tick', NO_MEMORY: 'no memory', SHOWN: 'shown', COVERED: 'covered' };
     // the page's longer texts, each its own key of the translations
     const LONG_TEXTS = {
+        pointsOfFrame: 'Points of the frame the project declares by dgx_fonts_scale(): the page in points grows with the font on every ' +
+                       'display, as DGX makes the font at the build.',
         noFontsYet: 'No font of the project yet: texts are drawn in the fonts DGX ships, Terminus 12 among them. Add one: the builder ' +
                     'writes its line dgx_font_need() into the CMakeLists and draws it at once, and the build makes the same font.',
         fontsByBuild: 'These fonts are made by a build, and drawn once it has made them: a font of a face by its PostScript name and a size ' +
-                      'in pixels the builder makes at once when served, by python3 managed_components/jef-sure__dgx-ui/tools/dgx_ui_serve.py.',
+                      'in pixels or in points the builder makes at once when served, by python3 managed_components/jef-sure__dgx-ui/tools/dgx_ui_serve.py.',
         noAppearance: 'No appearance: the texts take the style the program gives in C. An appearance holds the colours, the styles with ' +
                       'their fonts, and the looks; the program then packs its colours (docs: dgx_ui_appearance.h).',
         noAppearanceShort: 'No appearance yet: the colours of the page, and the fonts of its texts. Make one:',
@@ -236,9 +238,10 @@ const dgxUiBuilderMount = (() => {
 
     // ---- the pages of the project and the widgets of the one open ----
 
-    // the size of a font: pixels, or a percent of the screen's width or height, the pixels it is there beside it; the unit
-    // first. A change of the unit keeps the size while the number is the form's own, and keeps the number once it is typed:
-    // 31.25 typed and "% of the width" chosen after it is 31.25 % of the width
+    // the size of a font: pixels, a percent of the screen's width or height, or points of the frame of the project's
+    // dgx_fonts_scale(), the pixels it is there beside it; the unit first. A change of the unit keeps the size while the
+    // number is the form's own, and keeps the number once it is typed: 31.25 typed and "% of the width" chosen after it is
+    // 31.25 % of the width
     const FontSize = {
         props: { modelValue: { type: Object, required: true } },
         emits: ['update:modelValue'],
@@ -249,18 +252,21 @@ const dgxUiBuilderMount = (() => {
             const typed = (value) => ((byHand.value = true), emit('update:modelValue', { ...props.modelValue, value }));
             const choose = (unit) => {
                 if (byHand.value) return emit('update:modelValue', { ...props.modelValue, unit });
-                const { size } = plan.value;
-                emit('update:modelValue', { unit, value: unit === 'px' ? size : Math.round((size / store.screen[unit]) * 10000) / 100 });
+                const { pixels } = plan.value;
+                const value = unit === 'px' ? pixels : unit === 'pt' ? Math.max(1, Math.round((pixels * 16) / (store.unitOf(store.project?.scale) * 16)))
+                    : Math.round((pixels / store.screen[unit]) * 10000) / 100;
+                emit('update:modelValue', { unit, value });
             };
-            return { ...words, plan, typed, choose };
+            return { ...words, plan, typed, choose, LONG_TEXTS };
         },
         template: `
             <label class="font-size">{{ t('Size') }}
                 <select :value="modelValue.unit" @change="choose($event.target.value)" :aria-label="t('Size')">
                     <option value="px">{{ t('pixels') }}</option><option value="width">{{ t('% of the width') }}</option>
-                    <option value="height">{{ t('% of the height') }}</option></select>
+                    <option value="height">{{ t('% of the height') }}</option>
+                    <option v-if="store.project?.scale || modelValue.unit === 'pt'" value="pt" :title="t(LONG_TEXTS.pointsOfFrame)">{{ t('points of the frame') }}</option></select>
                 <input type="number" :value="modelValue.value" @input="typed($event.target.value)" min="0" step="any"></label>
-            <p v-if="plan.percent && !plan.wrong" class="note size-said">{{ t('{0} px on this screen, {1}x{2}', plan.size, store.screen.width, store.screen.height) }}</p>
+            <p v-if="(plan.percent || plan.unit === 'pt') && !plan.wrong" class="note size-said">{{ t('{0} px on this screen, {1}x{2}', plan.pixels, store.screen.width, store.screen.height) }}</p>
         `,
     };
 
@@ -305,7 +311,7 @@ const dgxUiBuilderMount = (() => {
             const sizePlan = computed(() => store.sizePlan(sizeTyped.value));
             const startSizing = (need) => {
                 sizing.value = need.name;
-                sizeTyped.value = need.percent ? { value: need.percent.value, unit: need.percent.of } : { value: need.size, unit: 'px' };
+                sizeTyped.value = need.percent ? { value: need.percent.value, unit: need.percent.of } : { value: need.size, unit: need.unit === 'pt' ? 'pt' : 'px' };
             };
             const applySize = async (need) => {
                 if (!sizePlan.value.wrong && (await store.setFontSize(need, sizePlan.value))) sizing.value = null;

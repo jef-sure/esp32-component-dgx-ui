@@ -117,7 +117,6 @@ The catalog of boards is the table of boards in its README. If your board is not
    Read the notes of the card. The module's jumper J1 is closed when VCC takes 3.3 V, and open at 5 V. The module's
    touch calibration is approximate: it is measured on the board, see
    [The touch calibration](https://github.com/jef-sure/esp32-component-boards/blob/main/docs/en/calibration.md#the-touch-calibration).
-   The program for such a board builds; on the module itself the guide has not been tried yet.
 
    With a module without touch, take the block Touch panel off the canvas. With no touch the Wi-Fi sign of step 11
    cannot be tapped, and only the phone opens the setup.
@@ -492,11 +491,12 @@ tab "pages".
 ## The page from an example
 
 The builder's gallery holds pages that work as they are, each with its appearance, its fonts and its program's part.
-Started from one, the project builds and runs at once, and the page is yours to change from there.
+Started from one, the project builds and runs at once, and the page is yours to change from there. The pages of the
+examples are drawn in points of a frame of 320 x 240 and grow with the display, standing or lying.
 
 1. In the tab "pages", press "+ New page" under the pages. A project of no page shows the gallery at once.
 
-   ![The gallery: six pages drawn at the screen of the project, and a card for an empty page](../images/beginners-en-gallery.png)
+   ![The gallery: seven pages drawn at the screen of the project, 320 x 480 standing, and the card of an empty page with its name and its button](../images/beginners-en-gallery.png)
 
 2. Click Clock. Its sheet shows the page live, what its program's part does, and the files Start writes.
 

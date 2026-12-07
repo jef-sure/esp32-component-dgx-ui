@@ -7,6 +7,7 @@
 #include "boards_dgx_di.h"
 #include "clock_net.h"      /* made from clock_net.json: clock_net_add() */
 #include "clock_net_look.h" /* made from clock_net_look.json: clock_net_look_appearance */
+#include "dgx_fonts.h" /* DGX_FONTS_SCALE16: the scale its fonts in pt were made at on this display */
 #include "dgx_ui_run.h"
 
 void app_main(void)
@@ -27,5 +28,6 @@ void app_main(void)
                                .page       = clock_net_add,
                                .pointer    = touched ? board_dgx_di_pointer(&touch) : NULL,
                                .mm_w       = display.mm_w,
-                               .mm_h       = display.mm_h});
+                               .mm_h       = display.mm_h,
+                               .unit16     = DGX_FONTS_SCALE16}); /* grown with its fonts in pt, as DGX made them */
 }

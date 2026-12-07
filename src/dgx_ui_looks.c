@@ -49,7 +49,7 @@ bool dgx_ui_frame_begin(dgx_ui_paint_t *paint, const dgx_ui_t *ui, int i, dgx_ui
     int *was    = frame->clip;
     dgx_screen_clip_get(paint->scr, &was[0], &was[1], &was[2], &was[3]);
     /* the inside within the clip, in pixels of the paint's screen */
-    const int point = ui->unit, left = rect.x + point - paint->ox, top = rect.y + point - paint->oy;
+    const int point = dgx_ui_points(ui, 1), left = rect.x + point - paint->ox, top = rect.y + point - paint->oy;
     const int right = left + rect.w - 2 * point, bottom = top + rect.h - 2 * point;
     const int x0 = left > was[0] ? left : was[0], y0 = top > was[1] ? top : was[1];
     const int x1 = right < was[0] + was[2] ? right : was[0] + was[2], y1 = bottom < was[1] + was[3] ? bottom : was[1] + was[3];
@@ -64,7 +64,7 @@ void dgx_ui_frame_end(dgx_ui_paint_t *paint, const dgx_ui_t *ui, const dgx_ui_fr
     const dgx_ui_rect_t r = frame->rect;
     if (dgx_ui_rect_empty(&r)) return;
     dgx_screen_clip(paint->scr, frame->clip[0], frame->clip[1], frame->clip[2], frame->clip[3]);
-    const int point = ui->unit;
+    const int point = dgx_ui_points(ui, 1);
     if (r.w <= 2 * point || r.h <= 2 * point) { /* no inside: the frame is all of it */
         dgx_ui_lay_paper(paint, color, r.x, r.y, r.w, r.h);
         return;
@@ -156,7 +156,7 @@ bool dgx_ui_draw_frame(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
     const dgx_ui_node_t       *w = dgx_ui_node(ui, i);
     const dgx_ui_frame_look_t *p = look->params;
     const uint32_t             border = dgx_ui_color(paint, p->border);
-    int                        bw     = p->width * ui->unit;
+    int                        bw     = dgx_ui_points(ui, p->width);
     if (2 * bw > w->w) bw = w->w / 2;
     if (2 * bw > w->h) bw = w->h / 2;
     /* the four strips of the border, then the inside */

@@ -827,6 +827,41 @@ const boxOf = (store, widgetPath) => {
               'another word keeps the column');
     }
 
+    /* ---- a scale of points, dgx_fonts_scale() of DGX: read from the CMakeLists and worked out on the screen shown as DGX
+       works it out on the board's display; the panel's point that fraction of pixels, a font in pt made at its pixels,
+       made again when the screen changes ---- */
+    {
+        const font = fs.readFileSync(path.join(fontDirectory, 'DejaVuSansBook32.dgxf')).toString('base64');
+        const asked = [], makeFonts = async (fonts) => (asked.push(fonts), { files: Object.fromEntries(fonts.map((one) => [`dgx_font_${one.name}`, font])) });
+        const page = '{"dgx-ui": 1, "name": "home", "tree": {"kind": "box", "flags": ["column"], "children": [{"kind": "box", "want": [40, 20]}]}}\n';
+        const preset = bytes(JSON.stringify({ configurePresets: [{ name: 'default', binaryDir: '${sourceDir}/build/b', cacheVariables: { BOARD: 'b' } }] }));
+        const board = (width, height) => bytes(`CONFIG_BOARD_HOST_WIDTH=${width}\nCONFIG_BOARD_HOST_HEIGHT=${height}\nCONFIG_BOARD_HOST_COLOR_BITS=16\n`);
+        const project = (rule, width, height) => ({ 'main/CMakeLists.txt': bytes(`idf_component_register()\n${rule}dgx_ui_tree(home.json)\n` +
+                                                                           'dgx_font_need(big SIZE 20pt POSTSCRIPT DejaVuSans LETTERS "0123")\n'),
+                                                     'main/home.json': bytes(page), 'CMakePresets.json': preset, 'sdkconfig.b': board(width, height) });
+        const { store } = await storeOf(project('dgx_fonts_scale(FIT 320 240 FRACTION)\n', 480, 320), 'project', true,
+                                        { makeFonts, faces: async () => [{ postscript: 'DejaVuSans', family: 'DejaVu Sans', style: 'Book' }] });
+        check(JSON.stringify(store.project.scale) === '{"fit":[320,240],"fraction":true}' && store.screen.width === 480 &&
+              store.unitOf(store.project.scale) === 21 / 16, 'FIT FRACTION read; on 480 x 320 a point is 21/16 of a pixel: ' + JSON.stringify(store.project.scale));
+        const big = store.project.fontNeeds.find((need) => need.name === 'big');
+        check(big?.unit === 'pt' && big.made === 'now' && asked.at(-1)?.[0]?.size === 26, 'its font of 20 pt made at once, 26 pixels: ' + JSON.stringify(asked.at(-1)));
+        const box = boxOf(store, [0]);
+        check(box?.w === 53 && box.h === 26, 'a box of 40 x 20 points: 53 x 26 pixels: ' + JSON.stringify(box));
+        check(store.setScreen({ width: 640, height: 480, depth: 16, unit: 1 }) && store.unitOf(store.project.scale) === 2, 'on 640 x 480 a point is 2 pixels');
+        await store.makeFonts();
+        check(asked.at(-1)?.[0]?.size === 40 && boxOf(store, [0])?.w === 80, 'the font made again at 40 pixels, the box 80 wide: ' + JSON.stringify(asked.at(-1)));
+        const unitOn = async (rule, width, height) => {
+            const { store: one } = await storeOf(project(rule, width, height), 'project', true);
+            return one.unitOf(one.project.scale);
+        };
+        check((await unitOn('dgx_fonts_scale(FIT 320 240 FRACTION)\n', 320, 480)) === 1 && (await unitOn('dgx_fonts_scale(FIT 320 240 FRACTION)\n', 1024, 600)) === 2.5 &&
+              (await unitOn('dgx_fonts_scale(FIT 320 240 FRACTION)\n', 240, 240)) === 1 && (await unitOn('dgx_fonts_scale(FIT 320 240 FRACTION)\n', 330, 480)) === 1,
+              'FIT FRACTION: 1 standing, 2.5 on 1024 x 600, 1 at least, its sixteenths down: 16.5 of them on 330 x 480 are 16');
+        check((await unitOn('dgx_fonts_scale(FIT 320 240)\n', 1024, 600)) === 2 && (await unitOn('dgx_fonts_scale(1.5)\n', 320, 240)) === 1.5 &&
+              (await unitOn('', 800, 480)) === 1 && (await unitOn('dgx_fonts_scale(MM 0.3)\n', 800, 480)) === 1,
+              'whole FIT in whole pixels, a number its own; no rule, and one of millimetres, the screen\'s unit');
+    }
+
     /* ---- the screen from the configuration: the display's names of boards first, the build's sdkconfig, else the
        project's sdkconfig.<BOARD>, else the board's entry; boards found by three signs; no agent for a page's own ---- */
     {

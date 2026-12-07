@@ -65,12 +65,13 @@ bool dgx_ui_draw_switch(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     const unsigned bits  = dgx_ui_bits_shown(ui, n);
     const uint32_t knob  = dgx_ui_color(paint, (bits & DGX_UI_DISABLED) ? p->disabled : p->knob);
     const int      k     = n->h < n->w / 2 ? n->h : n->w / 2; /* a square knob */
+    const int      point = dgx_ui_points(ui, 1);
     int            kw    = k;
-    if ((bits & DGX_UI_PRESSED) && kw + ui->unit <= n->w) kw += ui->unit; /* a finger on it: a point wider, toward the middle */
+    if ((bits & DGX_UI_PRESSED) && kw + point <= n->w) kw += point; /* a finger on it: a point wider, toward the middle */
     const int kx = on ? n->x + n->w - kw : n->x;
     fill(paint, n->x, n->y, kx - n->x, n->h, track);                  /* left of the knob */
     const bool hollow = (bits & (DGX_UI_FOCUSED | DGX_UI_DISABLED)) == DGX_UI_FOCUSED && p->focused != DGX_UI_PAPER; /* PAPER: no focus shown */
-    draw_knob(paint, kx, n->y, kw, k, ui->unit, hollow, knob, dgx_ui_color(paint, p->focused), track, false);
+    draw_knob(paint, kx, n->y, kw, k, point, hollow, knob, dgx_ui_color(paint, p->focused), track, false);
     fill(paint, kx, n->y + k, kw, n->h - k, track);                   /* under it, when the box is taller */
     fill(paint, kx + kw, n->y, n->x + n->w - kx - kw, n->h, track);   /* right of it */
     return false;
@@ -92,7 +93,8 @@ bool dgx_ui_draw_slider(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     const uint32_t         track = dgx_ui_color(paint, p->track), filled = dgx_ui_color(paint, p->fill);
     const unsigned         bits  = dgx_ui_bits_shown(ui, n);
     const uint32_t         knob  = dgx_ui_color(paint, (bits & DGX_UI_DISABLED) ? p->disabled : p->knob);
-    int                    kw    = DGX_UI_KNOB * ui->unit, th = p->track_h * ui->unit;
+    const int              point = dgx_ui_points(ui, 1);
+    int                    kw    = dgx_ui_points(ui, DGX_UI_KNOB), th = dgx_ui_points(ui, p->track_h);
     if (kw > n->w) kw = n->w;
     if (th > n->h) th = n->h;
     /* the knob by the value, read within the range: a product of at most 32767 x 65535; at the left with no range */
@@ -101,7 +103,7 @@ bool dgx_ui_draw_slider(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     const int ty = n->y + (n->h - th) / 2;
     if (bits & DGX_UI_PRESSED) {
         /* a finger on it: the knob a point wider on each side, kept within the box */
-        const int left = DGX_MAX(kx - ui->unit, n->x), right = DGX_MIN(kx + kw + ui->unit, n->x + n->w);
+        const int left = DGX_MAX(kx - point, n->x), right = DGX_MIN(kx + kw + point, n->x + n->w);
         kx = left, kw = right - left;
     }
     /* left of the knob: paper, the filled track, paper; the knob whole height; right of it: paper, the track, paper */
@@ -109,7 +111,7 @@ bool dgx_ui_draw_slider(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     fill(paint, n->x, ty, kx - n->x, th, filled);
     dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, ty + th, kx - n->x, n->y + n->h - ty - th);
     const bool hollow = (bits & (DGX_UI_FOCUSED | DGX_UI_DISABLED)) == DGX_UI_FOCUSED && p->focused != DGX_UI_PAPER; /* PAPER: no focus shown */
-    draw_knob(paint, kx, n->y, kw, n->h, ui->unit, hollow, knob, dgx_ui_color(paint, p->focused), 0, true);
+    draw_knob(paint, kx, n->y, kw, n->h, point, hollow, knob, dgx_ui_color(paint, p->focused), 0, true);
     const int rx = kx + kw, rw = n->x + n->w - rx;
     dgx_ui_lay_paper(paint, DGX_UI_PAPER, rx, n->y, rw, ty - n->y);
     fill(paint, rx, ty, rw, th, track);

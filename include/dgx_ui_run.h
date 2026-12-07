@@ -72,6 +72,8 @@ typedef struct dgx_ui_run_t {
     int (*page)(dgx_ui_t *ui, int parent);  ///< made by dgx_ui_tree(), <name>_add: the page, added as the root
     int                        nodes;       ///< the widgets the tree may hold; 0: DGX_UI_RUN_NODES
     int                        unit;        ///< pixels a point; 0: 1
+    int                        unit16;      ///< a point in sixteenths of a pixel, for a page that grows by a fraction with
+                                            ///< its fonts in points (dgx_ui_init16()); 0: unit
     dgx_ui_run_pointer_t      *pointer;     ///< with DGX-DI, the touch read at each tick of the input; NULL: none
     int                        mm_w, mm_h;  ///< the display's size in mm, for the gestures of the touch
     uint32_t (*buttons)(void *ctx);         ///< the buttons held, DGX_UI_GAMEPAD_*, read at each tick; NULL: none
@@ -122,7 +124,8 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
         goto out;
     }
     if (run->appearance) dgx_ui_appearance_pack(run->appearance, dgx_ui_pack_screen, run->scr, packed);
-    dgx_ui_init(&ui, nodes, count, run->unit > 0 ? run->unit : 1);
+    if (run->unit16 > 0) dgx_ui_init16(&ui, nodes, count, run->unit16);
+    else dgx_ui_init(&ui, nodes, count, run->unit > 0 ? run->unit : 1);
     if (run->page(&ui, -1) < 0) {
         ESP_LOGE(TAG, "the page has no room in %d nodes: give .nodes more", count);
         goto freed;

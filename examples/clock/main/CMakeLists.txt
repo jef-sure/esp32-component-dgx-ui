@@ -1,9 +1,10 @@
 idf_component_register(SRCS "main.c")
+dgx_fonts_scale(FIT 320 240 FRACTION)  # the page in points of a frame of 320 x 240, as large as the display lets it
 dgx_ui_appearance(clock_look.json)
 dgx_ui_tree(clock.json APPEARANCE clock_look.json)
 dgx_ui_program(clock.c)
 dgx_ui_texts(clock_big_texts clock_big)
-dgx_font_need(clock_big SIZE 86px BITS 4 POSTSCRIPT DejaVuSans-Bold TEXTS ${clock_big_texts} LETTERS "0123456789:")  # size: 35.83% of the height
+dgx_font_need(clock_big SIZE 86pt BITS 4 POSTSCRIPT DejaVuSans-Bold TEXTS ${clock_big_texts} LETTERS "0123456789:")
 dgx_ui_texts(text_texts text)
-dgx_font_need(text SIZE 16px BITS 4 POSTSCRIPT DejaVuSans TEXTS ${text_texts} LETTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ,.:%°-")  # size: 6.67% of the height
+dgx_font_need(text SIZE 16pt BITS 4 POSTSCRIPT DejaVuSans TEXTS ${text_texts} LETTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ,.:%°-")
 dgx_fonts_files()

@@ -90,7 +90,7 @@ bool dgx_ui_draw_list(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
         return false;
     }
     const char    *text = box->buf ? box->buf : "";
-    const int      scale = dgx_ui_variant_scale(&box->style->fonts[0], ui->unit); /* the pixels a pixel of the font takes */
+    const int      scale = dgx_ui_variant_scale(&box->style->fonts[0], dgx_ui_unit16(ui)); /* the pixels a pixel of the font takes */
     const bool     focused = dgx_ui_bits_shown(ui, n) & DGX_UI_FOCUSED, off = n->state.bits & DGX_UI_DISABLED;
     const uint8_t  bar = focused ? p->focused : p->pick;
     const uint32_t ink = dgx_ui_color(paint, off ? p->ink_disabled : p->ink);
@@ -103,7 +103,7 @@ bool dgx_ui_draw_list(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
     if (moved && !paint->composing && paint->part + 1 >= paint->parts) box->top = (uint16_t)top;
     const int picked = pick >= 0 ? pick - top : -1, was = drawn >= 0 ? drawn - top : -1;
     /* a list that scrolls: the bar on its right edge, the rows narrower by it */
-    const int bw = rows < all && 4 * ui->unit < n->w ? 2 * ui->unit : 0, rw = n->w - bw;
+    const int bw = rows < all && dgx_ui_points(ui, 4) < n->w ? dgx_ui_points(ui, 2) : 0, rw = n->w - bw;
     /* only the pick or the focus changed: the row picked before and the row picked now; disabled, or the window
        moved (CHANGED), all of them */
     const bool whole = paint->whole || moved || (n->marks & (DGX_UI_MARK_CHANGED | DGX_UI_MARK_FIT)) ||

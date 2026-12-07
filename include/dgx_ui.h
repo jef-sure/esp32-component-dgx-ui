@@ -467,7 +467,8 @@ struct dgx_ui_t {
     int16_t           screen_w, screen_h; ///< the screen the tree was laid for
     int16_t           focus;       ///< the focused widget, -1 none
     int16_t           pressed;     ///< the widget the pointer went down on, -1 none
-    uint8_t           unit;        ///< pixels a point of the style
+    uint8_t           unit;        ///< whole pixels a point, at least 1: a picture's and a bitmap font's of points; the whole of
+                                   ///< it, with a fraction, dgx_ui_unit16()
     uint8_t           screen_turn; ///< the screen's orientation as the painter tells it
     uint8_t           level;       ///< how many popups lie under it: 0 for a tree that is no popup
     uint8_t           popup_flags; ///< DGX_UI_POPUP_*
@@ -501,6 +502,7 @@ struct dgx_ui_t {
                                    ///< not show; read by dgx_ui_bits_shown()
     bool              told_constant; ///< the warning of a constant text set given once
     bool              tick_waits;  ///< a tick waits in its chain: the next at tick_at, as dgx_ui_time() last saw them
+    uint8_t           unit_part;   ///< the sixteenths of a pixel a point has past unit, 0 to 15 (dgx_ui_init16())
     uint32_t          tick_at;     ///< read by dgx_ui_wake()
     dgx_ui_tick_t    *ticks;       ///< the ticks of its widgets (dgx_ui_tick()); NULL none
 };
@@ -538,6 +540,26 @@ enum { DGX_UI_POPUP_DEPTH = 8 };
  * @param unit       Pixels a point of the style; 0 is the same as 1.
  */
 void dgx_ui_init(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int unit);
+
+/**
+ * @brief A tree as dgx_ui_init() makes it, its point a fraction of pixels: so many sixteenths of a pixel. A page made
+ * for a frame of points takes the scale its fonts in points were made at on the board's display, and grows with them.
+ * Sizes, places, pads, gaps, frames, bars and the pens and lines of handwriting grow by the fraction, rounded to whole
+ * pixels; a picture and a bitmap font of points by its whole part, as each of their pixels is drawn a whole square.
+ *
+ * @param sixteenths Sixteenths of a pixel a point: 16 a pixel, 24 a pixel and a half; below 16 is the same as 16, at
+ *                   most 4080.
+ */
+void dgx_ui_init16(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int sixteenths);
+
+/** @brief A point of a tree in sixteenths of a pixel: 16 times dgx_ui_init()'s unit, or dgx_ui_init16()'s; ui NULL, 16. */
+static inline int dgx_ui_unit16(const dgx_ui_t *ui)
+{
+    return ui ? ui->unit * 16 + ui->unit_part : 16;
+}
+
+/** @brief The pixels so many points of a tree take, rounded half away from zero; ui NULL, a point of a pixel. */
+int dgx_ui_points(const dgx_ui_t *ui, int points);
 
 /** @brief The blocks given back, every widget removed; the program's array is the program's. A tree with popups open
  * over it, or open as a popup itself, has them closed first: a tree being freed is told DGX_UI_EVENT_COVERED if it was

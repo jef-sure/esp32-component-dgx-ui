@@ -474,7 +474,7 @@ __attribute__((always_inline)) static inline void ring_laid(ring_t *r, int width
     const dgx_ui_node_t *n    = r->n;
     const int            side = n->w < n->h ? n->w : n->h;
     r->cx2 = 2 * n->x + n->w, r->cy2 = 2 * n->y + n->h;
-    r->outer = side, r->inner = side - 2 * width * r->ui->unit;
+    r->outer = side, r->inner = side - dgx_ui_points(r->ui, 2 * width);
     r->disc  = r->inner <= 0;
     r->outer2 = r->outer * r->outer, r->inner2 = r->disc ? 0 : r->inner * r->inner;
     if (sweep < 0) r->mirrored = true, start = -start, sweep = -sweep;
