@@ -69,7 +69,9 @@ Which names file and appearance a page uses is set by its call in the project's 
 <!-- hosted -->
 - Do not run a build, flash a board, or install an MCP server yourself. You may tell the person the command.
 <!-- /hosted -->
-  The same goes for the project's `CMakeLists.txt`: suggest the line, and leave the edit to the person. A new page, a
+  The same goes for the project's `CMakeLists.txt`: suggest the line, and leave the edit to the person. A new source of
+  the program joins by a line `dgx_ui_program(<file>.c)` at the end of its component's `CMakeLists.txt`, not by `SRCS`:
+  the builder writes such lines, and its tab Page lists the files they name. A new page, a
   font and an appearance come by the builder's forms, which write their lines: fill them by `propose_page`,
   `propose_font` and `propose_appearance`, or show an example by `propose_example`, and ask the person to press the
   button. A font's size the person changes by

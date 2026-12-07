@@ -72,14 +72,6 @@ cd my_ui_project
 The example is called `hello`. Give the project your own name at once, before a board is chosen: in `CMakeLists.txt`
 replace the last line, `project(hello)`, with `project(my_ui_project)`.
 
-Make `sdkconfig.defaults` in the root of the project. The loop of the page runs in `app_main`, and the 3.5 KB of stack
-ESP-IDF gives it are too few:
-
-```
-# the loop of the page runs in app_main: more stack than the 3.5 KB of the default
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
-```
-
 ## 2. Add dgx-ui
 
 ```sh
@@ -195,7 +187,8 @@ Then:
 2. Ask the agent: "Give me the link to the pages".
 3. Open the link: a click on it opens the page in the integrated browser of VS Code.
 4. Go to the tab "pages". This is the builder: it reads and writes the files of the project, and draws a page as the
-   board will draw it.
+   board will draw it. A project with no page opens on the gallery: pages from examples and the card "An empty page".
+   For the clock of this guide the agent fills the card "An empty page".
 
 The link lives as long as the agent's server. When the agent restarts or MCP connects again, it changes: if the page does
 not answer, ask for a new link. Save your edits in the builder before that (Ctrl+S).
@@ -314,7 +307,8 @@ idf.py add-dependency "jef-sure/board-setup^0.0.2"
 idf.py reconfigure
 ```
 
-Add to `sdkconfig.defaults`, after the line of step 1:
+Make `sdkconfig.defaults` in the root of the project with these lines (if the file is there already, add them at its
+end):
 
 ```
 # the program with Wi-Fi and Bluetooth is larger than the 1 MB of the default table
@@ -353,6 +347,9 @@ A tap on the sign opens the setup of Wi-Fi, and once the board knows a network, 
 
 dgx-ui brings a font of icons, Material Symbols of Google: a text of it shows icons, as a text of letters shows letters.
 The sign is a button whose text is one icon, and the program changes the icon.
+
+This takes dgx-ui 0.1.18 or later. Look at the line `jef-sure/dgx-ui` in `main/idf_component.yml`: if its version is
+lower, write `^0.1.18`, run `idf.py reconfigure` and restart the agent.
 
 > Add a Wi-Fi sign to the upper left corner: a button of an icon of the icons of dgx-ui, 40 pixels. When Wi-Fi is not set
 > up it shows the icon settings, while it connects wifi_1_bar, wifi_2_bar and wifi in turn, and when it is connected wifi.
@@ -403,9 +400,10 @@ If the board knows no network, the same tap opens the setup of Wi-Fi from a phon
 
 We left the lower third of the display empty. Let us show there the temperature and the humidity of an AHT10 sensor.
 
-You need an AHT10 module (a small board with four holes, VIN, GND, SCL, SDA) and a cable with an HC 1.25 connector of
-4 contacts at one end and 2.54 mm sockets at the other. The holes of the module are for soldering: solder in the header
-that comes with it, or the wires themselves.
+You need an AHT10 module (a small board with four holes, VIN, GND, SCL, SDA) and a cable with an HC 1.25 connector of 4
+contacts (the same connector is sold as JST 1.25 4P too, the name the request to the agent below uses) at one end and
+2.54 mm sockets at the other. The holes of the module are for soldering: solder in the header that comes with it, or the
+wires themselves.
 
 This takes boards 0.2.7 or later. Look at the line `jef-sure/boards` in `main/idf_component.yml`: if its version is
 lower, write `^0.2.7`, run `idf.py reconfigure` and restart the agent.
@@ -455,7 +453,7 @@ After the build the builder knows the display of the new board. Before it, it sh
 
 The agent fills the form of the font `reading`: press "Add the font". Then it makes the style, the look of the icons and
 the two lines of the labels. Then as before: save the page (Ctrl+S), say "copy it", put into `CMakeLists.txt` what the
-agent names (`climate.c` in `SRCS`), and build.
+agent names (the line `dgx_ui_program(climate.c)` at the end), and build.
 
 ### What came out
 
@@ -511,14 +509,19 @@ Started from one, the project builds and runs at once, and the page is yours to 
 
 A main source of your own is not written over: the tab "Page" shows the lines to paste into it.
 
+From here the guide follows the page made by hand. Its steps 7 and 10–13 change the `main/main.c` of step 7, which
+starts the display itself; the `main/main.c` of an example is one call of `board_dgx_ui_run()`. Clock from the network
+already does what steps 10 and 11 add: the time from the network, set up from a phone, and the state of the connection.
+To go on with the guide, make the empty page of step 6.
+
 ## The page by hand (step 6)
 
 The builder names the properties in words; the key of the file and what a property does show when the mouse is over its
 name. While a field is edited, a line about it stands under it.
 
-**The page.** At the left, under "Pages", leave the name `home` and press "Make the page". An empty page shows on the
-panel, with the buttons of its first widget. The foot of the builder says what was written, with "Undo", which takes it
-back.
+**The page.** At the right, in the gallery's card "An empty page", leave the name `home` and press "Make the page". An
+empty page shows on the panel, with the buttons of its first widget. The foot of the builder says what was written, with
+"Undo", which takes it back.
 
 **The font.** Under "Fonts" press "Add a font". Its form takes the place of the pane at the right, and the panel draws the
 page in the face as it is chosen:
@@ -1137,10 +1140,11 @@ bool humidity(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
 
 `temperature()` and `humidity()` are declared by `home.h`, which the build makes of the page.
 
-In `main/CMakeLists.txt` add `climate.c` to `SRCS`:
+At the end of `main/CMakeLists.txt` add the line that joins `climate.c` to the program; the builder's tab "Page" then
+lists it among the program's files:
 
 ```cmake
-idf_component_register(SRCS "main.c" "climate.c")
+dgx_ui_program(climate.c)
 ```
 
 In `main/main.c` include the header:
@@ -1207,10 +1211,11 @@ What should come out is told in step 13.
 | on another board the time is small or does not fit | the font was counted for the previous display: press "Recount" under the font in the builder |
 | the digits are not in the middle, the program is large | the line of the font has `TEXTS home.json`, as older builders wrote it: replace it with `TEXTS ${timer_texts}` and add `dgx_ui_texts()` (step 6) |
 | `app partition is too small` | no lines of step 10 in `sdkconfig.defaults`. On ESP-IDF 5, also delete `sdkconfig.<board>` after adding them |
-| the board restarts again and again, the log says `stack overflow in task main` | no line of the stack in `sdkconfig.defaults` (step 1). On ESP-IDF 5, also delete `sdkconfig.<board>` after adding it |
+| the board restarts again and again, the log says `stack overflow in task main` | boards older than 0.2.6, which does not give `app_main` 8 KB of stack: raise its version as the beginning of step 13 says, and run `board_select.py` of step 3 again |
 | the builder shows a display of 320 x 240 | the new board has not been built yet: `idf.py build`, then reload the page of the builder |
 | dashes on the board, and `the board has no AHT10` in the log | the module does not answer: check the wires by the card of the kit, SDA and SCL not swapped, and the module on P3 |
 | dashes on the computer, and `the board has no AHT10` in the log | no error: the computer has no sensor |
+| `Unknown CMake command "dgx_ui_icons"` | dgx-ui is older than 0.1.18: raise its version as the beginning of step 11 says |
 | `boards_esp_ahtxx.h: No such file or directory` in the build for the computer | boards is older than 0.2.7: raise its version as the beginning of step 13 says |
 | the editor puts the module elsewhere than P3, and its supply wires nowhere | boards is older than 0.2.7: raise its version as the beginning of step 13 says |
 | the flash does not connect to the port | a monitor or an agent holds the port: close the monitor, stop the reading of the log |

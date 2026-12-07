@@ -845,6 +845,11 @@ const boxOf = (store, widgetPath) => {
         ({ store } = await storeOf({ ...base, 'CMakePresets.json': preset('b'),
                                      'components/local-boards/boards/b/board.json': bytes('{"devices": {"lcd": {"config": {"panel": {"width": 240, "height": 135}}}}}\n') }));
         check(store.project.boardScreen?.width === 240 && store.project.boardScreen.from.endsWith('board.json'), 'no configuration: the board\'s entry: ' + screenOf(store));
+        // a project of no page yet: the board's screen is the one the gallery draws on and an example starts for
+        ({ store } = await storeOf({ 'main/CMakeLists.txt': bytes('idf_component_register(SRCS "main.c")\n'), 'CMakePresets.json': preset('b'),
+                                     'sdkconfig.b': bytes('CONFIG_BOARD_HOST_WIDTH=320\nCONFIG_BOARD_HOST_HEIGHT=480\nCONFIG_BOARD_HOST_COLOR_BITS=16\n') }));
+        check(store.project.pages.length === 0 && store.screen.width === 320 && store.screen.height === 480,
+              'no page: the screen the board\'s, standing: ' + JSON.stringify(store.screen));
         // boards found: its copy with its server's tool, its copy alone, a board of the project's own, a BOARD in the preset; none
         const boardsOf = async (files) => (await storeOf({ ...base, ...files })).store.project.boards;
         const tool = bytes('# boards\n');

@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased
+
+- The builder: a project of no page yet draws the gallery and starts an example on the board's screen, not on 320 x 240.
+- The examples' pages are checked standing at 320 x 480 too.
+- docs: the beginner's guide: the empty page is made in the gallery's card; where an example leads; step 1 without
+  `sdkconfig.defaults` (boards 0.2.6 gives `app_main` its stack); step 11 says it takes dgx-ui 0.1.18; step 13 joins
+  `climate.c` by `dgx_ui_program()`.
+
 ## 0.1.18 - 2026-12-06
 
 - Icons: Material Symbols Rounded of Google, filled, in `icons/` (Apache 2.0), and `dgx_ui_icons.h`, each icon by its name,

@@ -1471,8 +1471,14 @@ const dgxUiBuilderStore = (() => {
                 await this.givePictures();
                 this.fontsNow = {}, this.raw.fontKeys = {};
                 if (project.pages.length) this.choose(project.pages[0].path);
-                else if (this.canAddPage) this.say('no page yet: the first starts from an example, or empty');
-                else this.say('no description of a page found: no dgx_ui_tree() in the CMakeLists, no file holding "dgx-ui" and "tree"');
+                else {
+                    // with no page the board's screen is still the one the gallery draws on and an example starts for
+                    const screen = this.screenFor();
+                    this.screen = { width: screen.width, height: screen.height, depth: screen.depth, unit: screen.unit };
+                    this.giveScreen();
+                    if (this.canAddPage) this.say('no page yet: the first starts from an example, or empty');
+                    else this.say('no description of a page found: no dgx_ui_tree() in the CMakeLists, no file holding "dgx-ui" and "tree"');
+                }
                 await this.makeFonts();
                 await this.loadExamples();
                 await this.loadCode();

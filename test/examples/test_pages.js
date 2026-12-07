@@ -1,12 +1,12 @@
 /*
  * node test_pages.js <dgx-ui dir>: the page of every example of examples/ (a folder with an example.json), loaded by
- * the preview's module as the builder's panel loads it, at 320 x 240, 480 x 320 and 800 x 480 of 16 bits: its names
- * file when its call names one, its appearance and every page taken, verdict 0; every widget but a box shown, unless it
- * starts hidden, and of an area; none outside the screen; the picture not of one colour. What a box of "scroll" holds is
- * held across the screen alone, as it lies below the window when it is scrolled out; at 320 x 240 the box has more than
- * it shows, or it would not be there. A clock's time, as the page is loaded and before the program sets any, reads as
- * hours and minutes. Every file of an example that git knows is in the package, a line of "include" of
- * idf_component.yml, but those of an example HELD_OUT. With no example the check holds over nothing.
+ * the preview's module as the builder's panel loads it, at 320 x 240, 320 x 480 standing, 480 x 320 and 800 x 480 of 16
+ * bits: its names file when its call names one, its appearance and every page taken, verdict 0; every widget but a box
+ * shown, unless it starts hidden, and of an area; none outside the screen; the picture not of one colour. What a box of
+ * "scroll" holds is held across the screen alone, as it lies below the window when it is scrolled out; at 320 x 240 the
+ * box has more than it shows, or it would not be there. A clock's time, as the page is loaded and before the program
+ * sets any, reads as hours and minutes. Every file of an example that git knows is in the package, a line of "include"
+ * of idf_component.yml, but those of an example HELD_OUT. With no example the check holds over nothing.
  */
 'use strict';
 const fs = require('fs');
@@ -15,7 +15,7 @@ const path = require('path');
 const root = path.resolve(process.argv[2] ?? path.join(__dirname, '..', '..'));
 const DgxUiPreview = require(path.join(root, 'editor', 'preview', 'dgx_ui_preview.js'));
 const description = require(path.join(root, 'editor', 'description.js'));
-const SCREENS = [[320, 240], [480, 320], [800, 480]];
+const SCREENS = [[320, 240], [320, 480], [480, 320], [800, 480]];
 // examples kept out of the package, and why: their files must not be in it
 const HELD_OUT = { weather: 'it reads the sensors by calls boards has not released yet' };
 let failures = 0, checks = 0;
@@ -104,7 +104,7 @@ function packaged(manifest) {
                 all.forEach(({ path: where, widget }, i) => {
                     const box = preview.widget(i), kind = description.shown(description.valueOf(widget, 'kind'));
                     const hidden = [description.shown(description.valueOf(widget, 'state'))].flat().includes('hidden');
-                    if (flagsOf(widget).includes('scroll') && width === SCREENS[0][0]) {
+                    if (flagsOf(widget).includes('scroll') && width === SCREENS[0][0] && height === SCREENS[0][1]) {
                         const lowest = Math.max(...all.map((one, k) => (inScroll(one.path) && one.path.join().startsWith(where.join() + ',') ? preview.widget(k).y + preview.widget(k).h : 0)));
                         check(lowest > box.y + box.h, `${at}: the box of scroll [${where}] holds more than it shows: ${lowest} under ${box.y + box.h}`);
                     }
