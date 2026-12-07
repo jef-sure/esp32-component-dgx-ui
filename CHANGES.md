@@ -6,6 +6,7 @@
   `dgx_ui_run_t`; a page in points grows with its fonts in pt by the scale DGX makes them at (`DGX_FONTS_SCALE16`).
 - The examples of the gallery are drawn in points of a frame of 320 x 240, `dgx_fonts_scale(FIT 320 240 FRACTION)`,
   and grow with any display, standing or lying; they take DGX 0.12.20 and boards 0.2.9.
+- dgx-ui takes DGX 0.12.20 or later.
 - The builder draws a page, the gallery and an example at the scale of the screen shown, and takes a font's size in
   points of the frame.
 - The builder: a project of no page yet draws the gallery and starts an example on the board's screen, not on 320 x 240.

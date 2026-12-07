@@ -66,7 +66,7 @@ dependencies:
 
 or `idf.py add-dependency "jef-sure/dgx-ui^0.1.17"`, which writes that line.
 
-It needs ESP-IDF 5.2 or later and DGX 0.12.13 or a later 0.12; DGX comes by itself, from the registry. Start with
+It needs ESP-IDF 5.2 or later and DGX 0.12.20 or a later 0.12; DGX comes by itself, from the registry. Start with
 [Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.18/docs/en/getting-started.md): a round CO2 scale fed by an SCD41 sensor from a task of its own,
 on a board or in a window on the computer.
 
