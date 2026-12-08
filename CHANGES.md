@@ -1,11 +1,11 @@
 # Changes
 
-## Unreleased
+## 0.1.19 - 2026-12-08
 
 - A point a fraction of pixels: `dgx_ui_init16()`, `dgx_ui_unit16()`, `dgx_ui_points()` and `.unit16` of
   `dgx_ui_run_t`; a page in points grows with its fonts in pt by the scale DGX makes them at (`DGX_FONTS_SCALE16`).
 - The examples of the gallery are drawn in points of a frame of 320 x 240, `dgx_fonts_scale(FIT 320 240 FRACTION)`,
-  and grow with any display, standing or lying; they take DGX 0.12.20 and boards 0.2.9.
+  and grow with any display, standing or lying; on a board from boards 0.2.9, which tells DGX its display.
 - dgx-ui takes DGX 0.12.20 or later.
 - The builder draws a page, the gallery and an example at the scale of the screen shown, and takes a font's size in
   points of the frame.

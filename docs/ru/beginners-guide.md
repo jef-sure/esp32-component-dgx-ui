@@ -74,7 +74,7 @@ cd my_ui_project
 ## 2. Добавьте dgx-ui
 
 ```sh
-idf.py add-dependency "jef-sure/dgx-ui^0.1.17"
+idf.py add-dependency "jef-sure/dgx-ui^0.1.19"
 idf.py reconfigure
 ```
 
