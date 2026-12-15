@@ -2,10 +2,12 @@
 
 *[По-русски: README-ru.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/README-ru.md)*
 
-dgx-ui is a light layer of widgets on [DGX](https://github.com/jef-sure/esp32-component-dgx), the display library for
-ESP32. Widgets stand in rows and columns, their values come as messages from other tasks, and the display is written
-only where something changed. It needs no memory for pixels: a widget is 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM and 60 bytes<!-- sizeof dgx_ui_widget_t --> of flash, and it
-draws straight on the display.
+dgx-ui is a widget toolkit for ESP32 displays, built on [DGX](https://github.com/jef-sure/esp32-component-dgx). Pages
+of widgets in rows and columns: buttons, switches, sliders, steppers, lists, dropdowns, fields with a keyboard,
+pictures and handwritten text; popups, pages that slide and "back"; a finger, the keys of the board or a knob move the
+focus; appearances in JSON, a night mode by another table of colours. Values come as messages from other tasks, and
+the display is written only where something changed. It needs no memory for pixels: a widget is 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM
+and 60 bytes<!-- sizeof dgx_ui_widget_t --> of flash, and it draws straight on the display.
 
 ![A value in a frame, a clock and a note under it](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/first.png)
 ![A settings screen: a slider, two switches, an icon, two buttons](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/settings.png)
@@ -204,10 +206,10 @@ void app_main(void)
   video, the tree tells the rectangles that changed and draws nothing, and is composed into the program's own strips.
 - **Tests on the computer**: the logic draws nothing and calls no function of DGX, so it is tested without a display.
 
-## What it leaves to others
+## With LVGL
 
-An interface of tables, charts with axes and legends, and long texts to edit is a task for
-[DGX-LVGL](https://github.com/jef-sure/esp32-component-dgx-lvgl).
+Where a page needs tables, charts with axes and legends, or long texts to edit,
+[DGX-LVGL](https://github.com/jef-sure/esp32-component-dgx-lvgl) puts LVGL on the same displays.
 
 ## How light
 
@@ -250,8 +252,8 @@ Measured on an ESP32 with ESP-IDF 5.5.4, the smallest program, hello: a label an
 ## Status
 
 Version 0.1.19. The [ESP Component Registry](https://components.espressif.com/components/jef-sure/dgx-ui) has it as
-`jef-sure/dgx-ui`, at 0.1.19: the registry gets a version when a stretch of work is finished. Its API is fixed since 0.1.0: one that would break a program is 0.2, and 0.1 only mends and adds. What it has is listed under [What is in it](#what-is-in-it), what it leaves to other libraries under
-[What it leaves to others](#what-it-leaves-to-others).
+`jef-sure/dgx-ui`, at 0.1.19: the registry gets a version when a stretch of work is finished. Its API is fixed since 0.1.0: one that would break a program is 0.2, and 0.1 only mends and adds. What it has is listed under [What is in it](#what-is-in-it), where LVGL comes in under
+[With LVGL](#with-lvgl).
 
 ## License
 
