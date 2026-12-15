@@ -24,11 +24,13 @@ void wanted_step(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void 
     degrees(ui, thermostat_wanted_text, wanted);
 }
 
-/* The room's temperature, told every second by its "tick_ms": the number in the ring, and under it what the heating
-   does. Set room here from a sensor, or from a message of a task that reads one. */
+/* The room's temperature, told every second by its "tick_ms", the first tick at the start: the number in the ring, the
+   temperature wanted under it, so a first value of wanted other than the page's text shows at once, and under them what
+   the heating does. Set room here from a sensor, or from a message of a task that reads one. */
 void room_tick(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
 {
     if (what != DGX_UI_EVENT_TICK) return;
     degrees(ui, i, room);
+    degrees(ui, thermostat_wanted_text, wanted);
     dgx_ui_text_set(ui, thermostat_state, !heat ? "Off" : room < wanted ? "Heating" : "Idle");
 }

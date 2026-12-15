@@ -3,8 +3,8 @@
 An example of the pool of dgx-ui's builder: a ring scale of the temperature wanted, the room's temperature inside it,
 and buttons + and - beside it. One page, `main/thermostat.json`, on its appearance `main/thermostat_look.json`; the
 program's part is `main/thermostat.c`: two numbers in tenths of a degree, `wanted` and `room`, the switch's `heat`, and
-two functions, `wanted_step` for + and - and `room_tick`, which writes the room's temperature every second and what the
-heating does. The display and the touch are the board's, by jef-sure/boards.
+two functions, `wanted_step` for + and - and `room_tick`, which writes every second, the first time at the start, the
+room's temperature, the temperature wanted and what the heating does. The display and the touch are the board's, by jef-sure/boards.
 
 ```sh
 compote project create-from-example -p my_thermostat jef-sure/dgx-ui:thermostat
