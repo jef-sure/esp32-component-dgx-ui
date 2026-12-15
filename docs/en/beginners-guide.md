@@ -36,6 +36,12 @@ the second part. Either way can also start from a page of the builder's gallery 
   sudo apt install build-essential libsdl2-dev libbsd-dev libfreetype-dev pkg-config fontconfig fonts-dejavu
   ```
 
+- On Windows, the same in WSL 2, the Linux inside Windows: `wsl --install -d Ubuntu` in PowerShell, then ESP-IDF 6.1
+  and the line above in the terminal of Ubuntu, and every command of this guide there too. Keep the project in the home
+  folder of Ubuntu (`~`), not on the disk of Windows under `/mnt/c`, where a build is much slower. The window on the
+  computer opens on the desktop of Windows by itself: WSL shows the windows of Linux there. VS Code opens a folder of
+  WSL by its extension WSL: `code .` in the terminal of Ubuntu. The USB port of a board is given to WSL from Windows by
+  usbipd-win, as [step 9](#9-run-it-on-the-board) tells.
 - VS Code with the extensions ESP-IDF and CMake Tools.
 - A board. Here it is the Guition JC3248W535: an ESP32-S3, a display of 320 x 480, a touch panel. For another board, put
   its name from [the table of boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.md) in place
@@ -284,6 +290,36 @@ A window opens with the time of the computer. The mouse is the touch panel.
 In VS Code it is the same: F7 builds, Ctrl+Shift+F5 runs.
 
 ## 9. Run it on the board
+
+On Windows the USB port belongs to Windows, and WSL gets it by
+[usbipd-win](https://learn.microsoft.com/windows/wsl/connect-usb). Install it once, in PowerShell:
+
+```powershell
+winget install --interactive --exact dorssel.usbipd-win
+```
+
+Plug the board in and list the USB devices. The board's line is the one that is gone when the board is unplugged. A
+board on the chip's own USB, as this one, is `303a:1001`, "USB JTAG/serial debug unit"; a board with a converter chip
+is `1a86:7523` (CH340) or `10c4:ea60` (CP210x). Its BUSID, such as `2-3`, is in the first column:
+
+```powershell
+usbipd list
+```
+
+Share it once, in PowerShell run as administrator:
+
+```powershell
+usbipd bind --busid 2-3
+```
+
+and give it to Ubuntu after every plugging in, in an ordinary PowerShell:
+
+```powershell
+usbipd attach --wsl --busid 2-3
+```
+
+In Ubuntu, `ls /dev/ttyACM* /dev/ttyUSB*` then shows the port's name: `/dev/ttyACM0` for the chip's own USB,
+`/dev/ttyUSB0` for a converter.
 
 Connect the board by USB:
 

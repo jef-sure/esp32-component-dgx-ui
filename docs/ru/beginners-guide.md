@@ -36,6 +36,12 @@
   sudo apt install build-essential libsdl2-dev libbsd-dev libfreetype-dev pkg-config fontconfig fonts-dejavu
   ```
 
+- В Windows — то же самое в WSL 2, Linux внутри Windows: в PowerShell `wsl --install -d Ubuntu`, затем в терминале
+  Ubuntu ESP-IDF 6.1 и строка выше, и там же все команды этого руководства. Проект держите в домашней папке Ubuntu
+  (`~`), а не на диске Windows в `/mnt/c`: там сборка идёт намного медленнее. Окно на компьютере открывается на рабочем
+  столе Windows само: WSL показывает там окна Linux. VS Code открывает папку WSL своим расширением WSL: `code .` в
+  терминале Ubuntu. USB-порт платы WSL получает от Windows через usbipd-win, как сказано в
+  [шаге 9](#9-запустите-на-плате).
 - VS Code с расширениями ESP-IDF и CMake Tools.
 - Плата. Здесь это Guition JC3248W535: ESP32-S3, экран 320 на 480, тачскрин. Для другой платы вместо `jc3248w535`
   подставьте её имя из [таблицы boards](https://github.com/jef-sure/esp32-component-boards/blob/main/README.ru.md); если
@@ -277,6 +283,36 @@ build/host_jc3248w535/my_ui_project.elf
 Из VS Code то же самое: F7 собирает, Ctrl+Shift+F5 запускает.
 
 ## 9. Запустите на плате
+
+В Windows USB-порт принадлежит Windows, и WSL получает его через
+[usbipd-win](https://learn.microsoft.com/ru-ru/windows/wsl/connect-usb). Установите его один раз, в PowerShell:
+
+```powershell
+winget install --interactive --exact dorssel.usbipd-win
+```
+
+Подключите плату и выведите список USB-устройств. Строка платы — та, что пропадает, когда плату отключают. Плата на
+собственном USB чипа, как эта, — `303a:1001`, «USB JTAG/serial debug unit»; плата с преобразователем USB-UART —
+`1a86:7523` (CH340) или `10c4:ea60` (CP210x). Её BUSID, например `2-3`, — в первом столбце:
+
+```powershell
+usbipd list
+```
+
+Один раз откройте к ней доступ, в PowerShell от имени администратора:
+
+```powershell
+usbipd bind --busid 2-3
+```
+
+и после каждого подключения передавайте её в Ubuntu, в обычном PowerShell:
+
+```powershell
+usbipd attach --wsl --busid 2-3
+```
+
+После этого в Ubuntu имя порта покажет `ls /dev/ttyACM* /dev/ttyUSB*`: `/dev/ttyACM0` для собственного USB чипа,
+`/dev/ttyUSB0` для преобразователя.
 
 Подключите плату по USB:
 
