@@ -25,8 +25,9 @@ class scale widget
 class radiobutton widget
 
 # where a widget stands in its box, and how it is drawn; -in puts it into a box named by its path, as Tk's pack -in,
-# in place of the box whose body runs: a composite of a procedure takes so a widget its caller writes
-options place {-width any} {-height any} {-rest} {-stretch} {-hidden} {-disabled} {-in widget}
+# in place of the box whose body runs: a composite of a procedure takes so a widget its caller writes. -id takes up the
+# widget of that "id" of a page of JSON (page below) in place of making one: the rest of the options are written to it
+options place {-width any} {-height any} {-rest} {-stretch} {-hidden} {-disabled} {-in widget} {-id any}
 options face {-style any} {-look any}
 # a box's children: around them and between them, points or percent; -scroll a column that may be taller than its box
 options holder {-pad any} {-gap any} {-scroll}
@@ -83,3 +84,10 @@ command wm withdraw {w widget}
 
 # a widget and everything in it taken away, their paths too; a toplevel closed and its page with it
 command destroy {w widget}
+
+# a page of JSON, as the builder writes it, loaded by dgx-ui as it loads one: under the box whose body runs, else at the
+# top of the tree; its looks and styles the appearance's, its pictures the program's. Its values, ids and handlers are
+# named, each list a text of names between spaces: a value is a place the widget that takes it up by -id and
+# -variable binds; an id a widget -id takes up; a handler is answered by the -command of that widget.
+# dgx_ui_tcl_page() of CMake writes these calls from the page
+command page {json any} {values any {}} {ids any {}} {handlers any {}}

@@ -58,6 +58,7 @@ files:
     - "tools/dgx_ui_names.h"
     - "tools/dgx_ui_c.py"
     - "tools/dgx_ui_texts.py"  # run by dgx_ui_texts() of project_include.cmake
+    - "tools/dgx_ui_tcl_page.py"  # run by dgx_ui_tcl_page(): a page of JSON as a procedure of Tcl
     # the icons: Material Symbols Rounded, filled, its license and where it comes from, the names of the icons, the script
     # that made them of the source
     - "icons/MaterialSymbolsRounded-Fill.ttf"

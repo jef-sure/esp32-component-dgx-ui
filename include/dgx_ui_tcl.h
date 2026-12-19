@@ -74,7 +74,11 @@ typedef struct dgx_ui_tcl_widget_t {
     bool                        calls_back; ///< its -command is a callback, run with the value as its last word
     bool                        named;    ///< its path is the interpreter's, not let go yet
     bool                        doomed;   ///< under a widget being destroyed
+    bool                        taking;   ///< being taken up from a page of JSON (-id), while its options are written
 } dgx_ui_tcl_widget_t;
+
+/** A page of JSON the command page loaded: its memory, the places of its values and where its ids lie. The set's own. */
+typedef struct dgx_ui_tcl_page_t dgx_ui_tcl_page_t;
 
 /** The commands of a tree: begun by dgx_ui_tcl_begin(), its members the set's own. */
 struct dgx_ui_tcl_t {
@@ -87,6 +91,7 @@ struct dgx_ui_tcl_t {
     dgx_ui_tcl_binding_t      *bindings;
     const dgx_ui_picture_name_t *pictures; ///< what -image names, dgx_ui_tcl_pictures()
     int                        picture_count;
+    dgx_ui_tcl_page_t         *pages;    ///< the pages of JSON loaded, the last first
     dgx_tcl_queue_t            events;   ///< the queue of the scripts' events in the loop of dgx_ui_run(): dgx_ui_tcl_queue()
     void *volatile             loop;     ///< that loop's queue while it runs; NULL: an event is lost
 };

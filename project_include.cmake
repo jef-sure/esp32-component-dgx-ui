@@ -368,6 +368,39 @@ function(dgx_ui_icons variable)
     set(${variable} "${out}" PARENT_SCOPE)
 endfunction()
 
+# A page of JSON as a procedure of Tcl for the commands of dgx-ui (tools/dgx_ui_tcl_page.py): dgx_ui_tcl_page(<page.json>
+# [APPEARANCE <appearance.json>]) makes <build>/dgx_ui_tcl/<name>.tcl, <name> the page's file's, at the configure, and
+# again at one after the page or the appearance changed; its path in the variable <name>_tcl_page. The procedure loads
+# the page as dgx-ui loads one and takes up its widgets of ids: given first to dgx_tcl_need(), so that it is defined
+# when the program's script calls it, the module named by it:
+#
+#     dgx_ui_tcl_page(thermostat.json APPEARANCE thermostat_look.json)
+#     dgx_tcl_need(${thermostat_tcl_page} code.tcl)                  # dgx_asset_thermostat
+function(dgx_ui_tcl_page page)
+    cmake_parse_arguments(PARSE_ARGV 1 T "" "APPEARANCE" "")
+    if(T_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "dgx_ui_tcl_page(${page}): unknown words ${T_UNPARSED_ARGUMENTS}; expected APPEARANCE <file>")
+    endif()
+    _dgx_ui_absolute(source "${page}")
+    get_filename_component(name "${source}" NAME_WE)
+    set(out "${CMAKE_CURRENT_BINARY_DIR}/dgx_ui_tcl/${name}.tcl")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/dgx_ui_tcl")
+    idf_build_get_property(python PYTHON)
+    set(command ${python} "${DGX_UI_COMPONENT_DIR}/tools/dgx_ui_tcl_page.py" "${source}" "${out}")
+    set(depends "${source}")
+    if(T_APPEARANCE)
+        _dgx_ui_absolute(look "${T_APPEARANCE}")
+        list(APPEND command "${look}")
+        list(APPEND depends "${look}")
+    endif()
+    execute_process(COMMAND ${command} RESULT_VARIABLE failed ERROR_VARIABLE said)
+    if(failed)
+        message(FATAL_ERROR "dgx_ui_tcl_page(${page}): ${said}")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${depends} "${DGX_UI_COMPONENT_DIR}/tools/dgx_ui_tcl_page.py")
+    set(${name}_tcl_page "${out}" PARENT_SCOPE)
+endfunction()
+
 # The program's own sources joined to the component, after idf_component_register(): dgx_ui_program(<source>...), each a
 # path from the folder of the CMakeLists. A line the builder appends, where it would never edit SRCS.
 function(dgx_ui_program)

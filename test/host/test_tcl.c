@@ -114,10 +114,10 @@ static void *load_page(both_t *b, const char *file, dgx_ui_t *tree)
 /* the example's files read, its appearance loaded and its JSON on the program's tables, the tables' looks and styles
    the appearance's; the pictures of the tables given to the commands of Tcl as well; its module of Tcl started. False
    when a file is missing */
-static bool begin(both_t *b, const char *name, dgx_ui_load_names_t tables)
+static bool begin_of(both_t *b, const char *name, const char *module, dgx_ui_load_names_t tables)
 {
     char path[512];
-    snprintf(path, sizeof path, "%s/%s.dgxt", modules_dir, name);
+    snprintf(path, sizeof path, "%s/%s.dgxt", modules_dir, module);
     b->module = read_file(path, &b->module_size);
     snprintf(path, sizeof path, "%s/%s/main/%s.json", examples_dir, name, name);
     b->page = read_file(path, &b->page_size);
@@ -155,6 +155,12 @@ static bool begin(both_t *b, const char *name, dgx_ui_load_names_t tables)
     CHECK(dgx_tcl_load(&b->tcl, b->module, b->module_size, &b->unit) == DGX_TCL_OK);
     CHECK(dgx_tcl_start(&b->tcl, &b->unit, 0) == DGX_TCL_OK);
     return true;
+}
+
+/* the example's module, of its name */
+static bool begin(both_t *b, const char *name, dgx_ui_load_names_t tables)
+{
+    return begin_of(b, name, name, tables);
 }
 
 static void end(both_t *b)
@@ -261,6 +267,41 @@ static void thermostat(void)
     CHECK(thermo_wanted == 225 && tcl_wanted == 225 && script_errors == 0);
     CHECK(differ(&b, 200, NULL) == 0);
     /* the switch, the heating off; a second on, both tell it */
+    tap(&b, thermo_heat_switch, 300);
+    CHECK(thermo_heat == 0 && tcl_heat == 0);
+    dgx_ui_time(&b.json_ui, 1000);
+    CHECK(dgx_tcl_step(&b.tcl, 1000, 100000) == 1000);
+    CHECK(strcmp(text_of(&b.json_ui, thermo_state), "Off") == 0 && script_errors == 0);
+    CHECK(differ(&b, 1000, NULL) == 0);
+    end(&b);
+}
+
+/* the thermostat whose page in Tcl is the JSON's itself, loaded by dgx-ui (page) and its widgets taken up (-id): + and
+   the switch on both, a second; the same pixels, the script's procedure wanted_step called with the page's ctx */
+static void thermostat_json(void)
+{
+    static const dgx_ui_value_name_t    values[]   = {{"wanted", &thermo_wanted}, {"heat", &thermo_heat}};
+    static const dgx_ui_on_event_name_t handlers[] = {{"room_tick", room_tick, DGX_UI_CTX_OWN}, {"wanted_step", wanted_step, DGX_UI_CTX_NUMBER}};
+    static const dgx_ui_id_name_t       ids[]      = {
+        {"wanted_text", &thermo_wanted_text}, {"state", &thermo_state}, {"warmer", &thermo_warmer}, {"heat", &thermo_heat_switch}};
+    static both_t b;
+    thermo_wanted = 220, thermo_heat = 1, thermo_room = 215;
+    if (!begin_of(&b, "thermostat", "thermostat_json",
+                  (dgx_ui_load_names_t){.values = values, .value_count = 2, .handlers = handlers, .handler_count = 2, .ids = ids, .id_count = 4})) {
+        ++check_failures;
+        return;
+    }
+    static int32_t tcl_wanted, tcl_heat;
+    CHECK(dgx_tcl_link_int(&b.tcl, "wanted", &tcl_wanted) == DGX_TCL_OK && dgx_tcl_link_int(&b.tcl, "heat", &tcl_heat) == DGX_TCL_OK);
+    CHECK(dgx_tcl_step(&b.tcl, 0, 100000) == 1000 && script_errors == 0);
+    /* the page's widgets of ids taken up: the ring, the labels, + and -, the switch */
+    CHECK(b.tcl_ui.count == b.json_ui.count);
+    int inked;
+    CHECK(differ(&b, 0, &inked) == 0 && inked > 2000);
+    tap(&b, thermo_warmer, 100);
+    CHECK(dgx_tcl_step(&b.tcl, 150, 100000) == 850);
+    CHECK(thermo_wanted == 225 && tcl_wanted == 225 && script_errors == 0);
+    CHECK(differ(&b, 200, NULL) == 0);
     tap(&b, thermo_heat_switch, 300);
     CHECK(thermo_heat == 0 && tcl_heat == 0);
     dgx_ui_time(&b.json_ui, 1000);
@@ -435,6 +476,7 @@ int main(int argc, char **argv)
     }
     modules_dir = argv[1], examples_dir = argv[2];
     thermostat();
+    thermostat_json();
     controls();
     menu();
     CHECK_DONE();
