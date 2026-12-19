@@ -33,7 +33,7 @@ dgx-ui — библиотека виджетов для дисплеев ESP32 �
 | ![Пример «Часы из сети»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-clock_net.png) | [Часы из сети](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/clock_net/README.md): те же часы, время из сети, которую телефон один раз передаёт плате через [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
 | ![Пример «Элементы управления»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-controls_page.png) | [Элементы управления](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/controls_page/README.md): переключатель, ползунок, шаги + и − и выбор одного из трёх; каждый сообщает программе, что сделал палец |
 | ![Пример «Настройки»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-settings.png) | [Настройки](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/settings/README.md): строки, которые прокручиваются пальцем; значения хранятся во флеше и переживают перезапуск |
-| ![Пример «Термостат»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-thermostat.png) | [Термостат](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/thermostat/README.md): кольцо желаемой температуры, внутри — температура в комнате, рядом + и − |
+| ![Пример «Термостат»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-thermostat.png) | [Термостат](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/thermostat/README.md): круговая шкала желаемой температуры, внутри — температура в комнате, в кольце − и + |
 | ![Пример «Панель»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-dashboard.png) | [Панель](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/dashboard/README.md): четыре числа на виду, у первого — график, который рисуется по столбцу |
 | ![Пример «Меню со страницами»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-menu.png) | [Меню со страницами](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/menu/README.md): шесть кнопок с картинками; одна открывает вторую страницу, её < возвращает назад |
 
@@ -68,7 +68,7 @@ dependencies:
 
 или `idf.py add-dependency "jef-sure/dgx-ui^0.1.19"`, который сам пишет эту строку.
 
-Нужны ESP-IDF 5.2 или новее и DGX 0.12.20 или новее из ветки 0.12; DGX подтянется сама, из реестра. Начните со страницы
+Нужны ESP-IDF 5.2 или новее и DGX 0.12.21 или новее из ветки 0.12; DGX подтянется сама, из реестра. Начните со страницы
 [Начало работы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/docs/ru/getting-started.md): там круглая шкала CO2, значения которой присылает датчик SCD41 из своей
 задачи, — на плате или в окне на компьютере.
 

@@ -553,6 +553,16 @@ int main(void)
         CHECK(level == 67); /* the top right corner: 45 degrees, 180 of 270 */
         dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)(n->x + n->w - 1), .y = (int16_t)n->y, .released = true, .ms = 370});
         level = 84;
+        /* the gap of the sweep, under the arc between its buttons: nothing; the ring dragged into it holds the nearer end */
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)cx, .y = (int16_t)(n->y + n->h - 1), .down = true, .pressed = true, .ms = 400});
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)cx, .y = (int16_t)(n->y + n->h - 1), .released = true, .ms = 410});
+        CHECK(level == 84);
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)(n->x + 2), .y = (int16_t)cy, .down = true, .pressed = true, .ms = 420});
+        CHECK(level == 16); /* the left, a pixel under the middle: 44 of 270 degrees */
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)(cx - 3), .y = (int16_t)(n->y + n->h - 1), .down = true, .ms = 430});
+        CHECK(level == 0 && dgx_ui_dragging(&tree));
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)(cx - 3), .y = (int16_t)(n->y + n->h - 1), .released = true, .ms = 440});
+        level = 84;
         /* the keys */
         dgx_ui_focus(&tree, i);
         CHECK(dgx_ui_key(&tree, DGX_UI_KEY_MORE) && level == 85 && dgx_ui_key(&tree, DGX_UI_KEY_LESS) && dgx_ui_key(&tree, DGX_UI_KEY_LESS) && level == 83);

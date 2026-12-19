@@ -527,8 +527,9 @@ extern const dgx_ui_shape_t dgx_ui_shape_ring, dgx_ui_shape_ring_dial, dgx_ui_sh
 /**
  * The look of a dial, `dgx_ui_look_ring_dial`: a ring scale (dgx_ui_ring_look_t, the same draw) that the finger and the
  * keys work, on a widget of DGX_UI_OWN. A finger on the ring, its band, 3 mm inside it and all of the box outside
- * it, sets the value by its angle and moves it as it is dragged; one put down in its middle, where its children are,
- * does so once it comes to the ring; in the gap of the sweep it is the nearest end. Its buttons - and +, with
+ * it, along the sweep and 3 mm past its ends, sets the value by its angle and moves it as it is dragged; one put down
+ * in its middle, where its children are, does so once it comes to the ring; one put down in the gap of the sweep sets
+ * nothing, and a finger dragged into the gap holds the nearer end. Its buttons - and +, with
  * `buttons`, 2 mm around them (dgx_ui_mm()), step the value by the widget's step (1 when 0) when pressed and again while held,
  * as a button of DGX_UI_REPEAT; DGX_UI_KEY_LESS and DGX_UI_KEY_MORE do so while it has the focus. The value is set as the user
  * sets it: the widget's on_event() is told DGX_UI_EVENT_CHANGED. Of the colours 3 the arc and the buttons' signs, 2

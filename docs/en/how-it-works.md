@@ -40,6 +40,7 @@ These pages say some things in words of their own. The usual names:
 | `dgx_ui_post.h` | sending a message through a queue of FreeRTOS, from an interrupt too | no |
 | `dgx_ui_ticker.h` | a message every so many milliseconds | no |
 | `dgx_ui_run.h` | the loop of a program of one tree, ready | no |
+| `dgx_ui_tcl.h` | pages in the Tcl of DGX, as Tk writes its widgets; only with DGX's `DGX_ENABLE_TCL` | no |
 | `dgx_ui_paint.h` | the painter and the looks: all that draws the widgets | yes |
 | `dgx_ui_dropdown.h` | the list of a dropdown, opened as a popup | no |
 | `dgx_ui_transition.h` | pages that change by a slide or a crossfade: two pictures of the screen, composed by the painter and sent | yes |

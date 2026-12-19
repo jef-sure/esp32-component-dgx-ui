@@ -2,9 +2,9 @@
 #include <stdlib.h>
 
 #include "dgx_ui_text.h"
-#include "thermostat.h" /* made from thermostat.json: declares wanted_step(), room_tick(), the values and the ids */
+#include "thermostat.h" /* made from thermostat.json: declares wanted_changed(), room_tick(), the values and the ids */
 
-/* in tenths of a degree: the temperature wanted, which the ring shows ("value" of the dial) and + and - change, and the
+/* in tenths of a degree: the temperature wanted, which the dial shows and the finger and its - and + set, and the
    room's, which is yours to set, from a sensor or from the net; heat is the switch Heat, 0 or 1 */
 int32_t wanted = 220, room = 215, heat = 1;
 
@@ -14,23 +14,28 @@ static void degrees(dgx_ui_t *ui, int i, int32_t tenths)
     dgx_ui_text_printf(ui, i, "%s%d.%d°", tenths < 0 ? "-" : "", (int)(labs(tenths) / 10), (int)(labs(tenths) % 10));
 }
 
-/* The buttons + and -, told DGX_UI_EVENT_ACTIVATED when the finger goes down and again while it holds them ("repeat");
-   their "ctx" is the step, 5 or -5 tenths. The temperature wanted stays within 10 and 30 degrees. */
-void wanted_step(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+/* what the heating does, under the dial */
+static void heating(dgx_ui_t *ui)
 {
-    if (what != DGX_UI_EVENT_ACTIVATED) return;
-    const int32_t stepped = wanted + (int32_t)(intptr_t)ctx;
-    wanted                = stepped < 100 ? 100 : stepped > 300 ? 300 : stepped; /* the ring shows it at the next pass */
-    degrees(ui, thermostat_wanted_text, wanted);
+    dgx_ui_text_set(ui, thermostat_state, !heat ? "Off" : room < wanted ? "Heating" : "Idle");
 }
 
-/* The room's temperature, told every second by its "tick_ms", the first tick at the start: the number in the ring, the
-   temperature wanted under it, so a first value of wanted other than the page's text shows at once, and under them what
-   the heating does. Set room here from a sensor, or from a message of a task that reads one. */
+/* The dial, told DGX_UI_EVENT_CHANGED when the finger or its - and + set wanted, within 10 and 30 degrees in steps of
+   half a degree ("min", "max", "step"): the temperature wanted written under the room's, and what the heating does. */
+void wanted_changed(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    if (what != DGX_UI_EVENT_CHANGED) return;
+    degrees(ui, thermostat_wanted_text, wanted);
+    heating(ui);
+}
+
+/* The room's temperature, told every second by its "tick_ms", the first tick at the start: the number in the dial, the
+   temperature wanted under it, so a first value of wanted other than the page's text shows at once, and what the
+   heating does. Set room here from a sensor, or from a message of a task that reads one. */
 void room_tick(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
 {
     if (what != DGX_UI_EVENT_TICK) return;
     degrees(ui, i, room);
     degrees(ui, thermostat_wanted_text, wanted);
-    dgx_ui_text_set(ui, thermostat_state, !heat ? "Off" : room < wanted ? "Heating" : "Idle");
+    heating(ui);
 }

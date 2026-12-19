@@ -33,7 +33,7 @@ the program draws them on the computer.
 | ![The example Clock from the network](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-clock_net.png) | [Clock from the network](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/clock_net/README.md): the same clock set from the network, which a phone gives the board once by [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
 | ![The example Controls](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-controls_page.png) | [Controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/controls_page/README.md): a switch, a slider, a stepper and one of three; each tells the program what the finger did |
 | ![The example Settings](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-settings.png) | [Settings](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/settings/README.md): rows that scroll under a finger, their values kept in flash over a restart |
-| ![The example Thermostat](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-thermostat.png) | [Thermostat](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/thermostat/README.md): a ring of the temperature wanted, the room's inside it, + and - beside it |
+| ![The example Thermostat](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-thermostat.png) | [Thermostat](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/thermostat/README.md): a dial of the temperature wanted, the room's inside it, its - and + in the ring |
 | ![The example Dashboard](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-dashboard.png) | [Dashboard](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/dashboard/README.md): four numbers at a glance, the first with a graph drawn a column at a time |
 | ![The example Menu with pages](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.19/docs/images/example-menu.png) | [Menu with pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/examples/menu/README.md): six buttons of pictures; one opens a second page, and its < returns |
 
@@ -68,7 +68,7 @@ dependencies:
 
 or `idf.py add-dependency "jef-sure/dgx-ui^0.1.19"`, which writes that line.
 
-It needs ESP-IDF 5.2 or later and DGX 0.12.20 or a later 0.12; DGX comes by itself, from the registry. Start with
+It needs ESP-IDF 5.2 or later and DGX 0.12.21 or a later 0.12; DGX comes by itself, from the registry. Start with
 [Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/docs/en/getting-started.md): a round CO2 scale fed by an SCD41 sensor from a task of its own,
 on a board or in a window on the computer.
 

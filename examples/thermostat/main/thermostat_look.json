@@ -6,13 +6,11 @@
     "text": {"fonts": ["text"], "flags": ["middle"]},
     "centre": {"fonts": ["text"], "align": "center", "flags": ["middle"]},
     "small": {"fonts": ["small"], "align": "center"},
-    "mid": {"fonts": ["thermostat_mid"], "align": "center"},
-    "key": {"fonts": ["thermostat_mid"], "align": "center", "flags": ["middle"]}
+    "mid": {"fonts": ["thermostat_mid"], "align": "center"}
   },
   "looks": {
     "wanted": {"draw": "text", "params": {"ink": "accent", "paper": null}},
-    "ring": {"draw": "ring", "params": {"fill": "accent", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true}},
-    "switch": {"draw": "switch", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border"}},
-    "button": {"draw": "button", "params": {"face": "fill", "pressed": "border", "focused": "ink", "disabled": "paper", "ink": "ink", "ink_disabled": "dim", "shadow": "paper", "depth": 0}}
+    "dial": {"draw": "ring_dial", "params": {"fill": "accent", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
+    "switch": {"draw": "switch", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border"}}
   }
 }

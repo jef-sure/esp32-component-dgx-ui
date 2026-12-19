@@ -14,6 +14,7 @@ things in words of their own; their usual names are in [The words of these pages
 | [`dgx_ui_post.h`](#dgx_ui_posth) | sending a message through a queue of FreeRTOS |
 | [`dgx_ui_ticker.h`](#dgx_ui_tickerh) | a message every so many milliseconds |
 | [`dgx_ui_run.h`](#dgx_ui_runh) | the loop of a program of one tree, ready: its page, its appearance, the touch, its tickers |
+| [`dgx_ui_tcl.h`](#dgx_ui_tclh) | pages in the Tcl of DGX: the commands of dgx-ui as Tk writes its widgets, a page of JSON taken up |
 | [`dgx_ui_paint.h`](#dgx_ui_painth) | the painter, the looks and their parameters |
 | [`dgx_ui_dropdown.h`](#dgx_ui_dropdownh) | the list of a dropdown, opened as a popup |
 | [`dgx_ui_transition.h`](#dgx_ui_transitionh) | pages that change by a slide or a crossfade |
@@ -525,6 +526,7 @@ struct dgx_ui_look_t {
     const void              *params;
     uint8_t                  fill;
     const dgx_ui_behavior_t *behavior;
+    const dgx_ui_shape_t    *shape;
 };
 
 typedef struct dgx_ui_behavior_t {
@@ -534,14 +536,17 @@ typedef struct dgx_ui_behavior_t {
     void (*up)(dgx_ui_t *ui, int i, int x, int y, bool click);
     bool (*key)(dgx_ui_t *ui, int i, int key);
     void (*lay)(dgx_ui_t *ui, int i);
+    bool (*held)(dgx_ui_t *ui, int i);
 } dgx_ui_behavior_t;
 ```
 
 A look is how a widget is drawn. `draw` draws the widget `i` in its state and returns `true` to be called again at
 the next pass; `params` is the look's own type; `fill` is the index of the colour it leaves under the widget's
 children, `DGX_UI_PAPER`: what lay there. `behavior` is the behaviour of a widget of `DGX_UI_OWN` drawn by this look, or of a
-scrolling box; `NULL`: the widget is only drawn. Of the looks of the library only `dgx_ui_look_scroll` names one,
-`dgx_ui_scroll_behavior`. The rules a `draw` keeps are in
+scrolling box; `NULL`: the widget is only drawn. Of the looks of the library `dgx_ui_look_scroll` names one,
+`dgx_ui_scroll_behavior`, and `dgx_ui_look_ring_dial` names `dgx_ui_ring_dial_behavior`. `shape` is where the widget
+holds room for its children ([A look's shape](#a-looks-shape)); `NULL`: all of its inside. The rules a `draw` keeps
+are in
 [A look of your own](cookbook.md#a-look-of-your-own).
 
 A behaviour is how a widget of `DGX_UI_OWN` answers the finger and the keys. With it the core finds the widget
@@ -557,14 +562,62 @@ are in the widget's own pixels, from its top left corner; while the finger is he
 | `up` | the finger let go; `click`: not dragged, not swiped, within `DGX_UI_CLICK_MS`. After a click the core tells `on_event()` `DGX_UI_EVENT_ACTIVATED`, so `on_event()` sees a value `up` has set |
 | `key` | a key while the widget has the focus; it is asked first, for every key; `true`: taken. What it does not take is the core's: next and previous move the focus on, `DGX_UI_KEY_ACTIVATE` tells `DGX_UI_EVENT_ACTIVATED` (with no `up`), back is the program's |
 | `lay` | the look's laying of its children, called for a box of `DGX_UI_SCROLL` in place of the core's: its children laid in its column at its offset, the place kept within the column, a child only carried along marked by nothing. The library's `dgx_ui_scroll_behavior` has it; `NULL` for a widget of the program's own |
+| `held` | while the finger holds the widget, at the times a button of `DGX_UI_REPEAT` is told again (`DGX_UI_REPEAT_FIRST_MS` after the press, then every `DGX_UI_REPEAT_MS`), from `dgx_ui_time()`: its step again, as a dial's button steps. `false`: no more for this press. With it, the core tells no `DGX_UI_EVENT_ACTIVATED` at those times; `down()` was the first step |
 
 | Call | What it does |
 | ---- | ------------ |
 | `void dgx_ui_set_value_as_user(dgx_ui_t *ui, int i, int value)` | The value of a widget set as the user sets it: within `min`..`max`, the widget marked, `on_event()` told `DGX_UI_EVENT_CHANGED` when it changed and nothing when it is the same. For a behaviour's code, and for any widget: a program's test acts as the user by it. |
 | `void dgx_ui_tell(dgx_ui_t *ui, int i, int what)` | An event told to a widget's `on_event()`, the node as it is now. For a behaviour whose data in `own` changed, and for any widget. |
 
-Code points typed go to a `DGX_UI_INPUT` only. The widget is hit in its whole rectangle. The recipe:
+Code points typed go to a `DGX_UI_INPUT` only. The widget is hit in its whole rectangle. What a finger reaches is
+measured in millimetres:
+
+| Call | What it does |
+| ---- | ------------ |
+| `void dgx_ui_screen_mm(int mm_w, int mm_h)` | The size of the program's display in millimetres, in any orientation; `dgx_ui_run()` tells it from its `mm_w` and `mm_h`. One for the program, the last told. A size of none is not told |
+| `int dgx_ui_mm(const dgx_ui_t *ui, int mm)` | So many millimetres in pixels of the tree's screen: the diagonal of its pixels over that of the display's millimetres; 6 pixels a millimetre when they are not told or the tree has not been laid on a screen yet |
+
+The recipe:
 [A widget of your own that the finger and the keys work](cookbook.md#a-widget-of-your-own-that-the-finger-and-the-keys-work).
+
+### A look's shape
+
+```c
+#define DGX_UI_SHAPE_ASK INT16_MIN
+
+typedef struct dgx_ui_shape_t {
+    bool (*box)(const dgx_ui_look_t *look, const dgx_ui_t *ui, int i, int *y0, int *y1, int *x0, int *x1);
+    void (*lay)(dgx_ui_t *ui, int i);
+} dgx_ui_shape_t;
+
+void dgx_ui_shape_lay(dgx_ui_t *ui, int i);
+```
+
+A look may have a shape: where its widget holds room for its children. A column of the look lays its rows within it,
+each as wide as the room at its height, in place of its whole inside. `box` answers where the room is, asked by pairs
+in pixels of the tree's screen, the ends past the room: the pairs given bound it, those of `DGX_UI_SHAPE_ASK` it writes.
+
+| Given | Written | The question |
+| ----- | ------- | ------------ |
+| `y0`, `y1` | `x0`, `x1` | where the room begins and ends across all of the rows `y0`..`y1` |
+| `x0`, `x1` | `y0`, `y1` | the rows where all of `x0`..`x1` lies within the room |
+| all four | none | whether the rectangle lies within the room |
+| none | all four | the rectangle that holds the room |
+
+`false`: no room. A shape of two pieces on a row or a column answers its first from the left or the top. `lay` lays a
+column's children within the shape: `dgx_ui_shape_lay()`, the library's.
+
+`dgx_ui_shape_lay()` lays them first as a column, then moves the rows that are not `DGX_UI_REST` together as high or as
+low as every row fits the room at its height, the width it asks for (its points; a label's, the width of its text in
+the first variant of its style), its `pad` kept from the shape's edge: down as far as they go when the rows of
+`DGX_UI_REST` lie only above them, up as far when only below, else in the middle of where they may lie. Each row is
+then as wide as the room at its height, or as it asks when less, in the middle of the room; a percent of its width is
+a percent of that room. The rows of `DGX_UI_REST` lie empty at their place. Rows that fit nowhere stay as a column
+lays them, told once in the log. A label's width is its text's when laid: a text that changes later keeps the place.
+
+The shapes of the library are `dgx_ui_shape_ring`, `dgx_ui_shape_ring_dial` and `dgx_ui_shape_spinner`: the room
+inside the inner circle, above a dial's buttons. An appearance gives a look of a draw of the library its shape, and so
+does the C that `dgx_ui_appearance()` makes.
 
 ### A popup
 
@@ -886,6 +939,12 @@ typedef struct dgx_ui_run_t {
     void (*gestures)(dgx_ui_t *ui, const dgx_ui_run_gestures_t *g, void *ctx); /* with DGX-DI */
     void                      *ctx;
     int                        queue_length; /* 0: DGX_UI_RUN_QUEUE */
+    struct dgx_ui_tcl_t       *tcl;          /* with DGX's Tcl: the commands of the program's interpreter; NULL: none */
+    const void                *module;       /* with DGX's Tcl and no tcl: a module the loop runs itself; NULL: none */
+    size_t                     module_size;
+    int                        module_kb;    /* its interpreter's KB of the common heap; 0: DGX_UI_RUN_MODULE_KB */
+    const struct dgx_ui_picture_name_t *pictures; /* what -image of its buttons names */
+    int                        picture_count;
 } dgx_ui_run_t;
 ```
 
@@ -894,6 +953,24 @@ paint: the texts set, the program's own tickers started on the loop's queue, the
 to it. `message()` takes a message no widget claimed, a tick of the program's tickers too, in the loop's task, where a
 widget may be changed; `false` ends the loop, what that call changed not drawn. `gestures()` takes the gestures of the
 touch that are the program's: a swipe from an edge, a long press on no widget.
+
+**Scripts of Tcl** ([dgx_ui_tcl.h](#dgx_ui_tclh)), with DGX's `DGX_ENABLE_TCL`, run in the loop's task, a step after
+the messages and before the paint, and the loop sleeps till the nearest of a widget's moment and a script's. With
+`tcl`, the interpreter is the program's: the commands of dgx-ui begun in it by `dgx_ui_tcl_begin()` with no tree and
+no appearance, the loop's, its configuration's `queue` taken from `dgx_ui_tcl_queue()`, so that an event of a pin
+wakes the loop at once. With `module` and no `tcl`, the loop makes the interpreter itself, the standard runtime:
+`module_kb` of the common heap, `dgx_tcl_config_default()`, the commands of dgx-ui on its tree and `appearance`, the
+pictures of `pictures`, the module loaded and started, and all ended and freed when the loop ends: a program in Tcl
+is one call in C. With no `page`, the widgets the scripts make at their first step are the page, the first of them the
+root. A module that cannot be loaded, or makes no page, is told in the log, and nothing runs.
+
+```c
+void app_main(void)
+{
+    board_dgx_ui_run(&(dgx_ui_run_t){.appearance = &thermostat_look_appearance,
+                                     .module = dgx_asset_thermostat, .module_size = dgx_asset_thermostat_size});
+}
+```
 
 | Call or name | What it is |
 | ---- | ---------- |
@@ -905,6 +982,12 @@ touch that are the program's: a swipe from an edge, a long press on no widget.
 | `DGX_UI_RUN_QUEUE` | 8: the messages its queue holds |
 | `DGX_UI_RUN_INPUT_MS` | 15: the input read every so many ms |
 | `DGX_UI_RUN_TICKERS` | 8: the program's tickers at most |
+| `dgx_tcl_queue_t *dgx_ui_tcl_queue(dgx_ui_tcl_t *set)` | With DGX's Tcl: the queue of events of the interpreter whose scripts the loop runs, its configuration's `queue`, set before `dgx_tcl_init()`: the events go to the loop's queue while the loop runs, and are lost before and after it |
+| `bool dgx_ui_run_tcl_put(void *arg, uint32_t event, int32_t value)` | Its put: an event a message of the loop's queue, from an interrupt or a task; not in IRAM, so an interrupt of `ESP_INTR_FLAG_IRAM` does not call it |
+| `DGX_UI_RUN_TCL` | `INT_MIN + 1`, the number of such a message: not one of the program's |
+| `DGX_UI_RUN_TCL_STEPS` | 1000: the steps of the scripts at each turn |
+| `DGX_UI_RUN_TCL_FIRST_STEPS` | 100000: the steps at most at the first turn, which makes the page |
+| `DGX_UI_RUN_MODULE_KB` | 16: the KB of the common heap the interpreter of a module may hold when `module_kb` is 0 |
 
 A page's own ticks need no ticker: `"tick_ms"` of a widget tells its `"on_event"` `DGX_UI_EVENT_TICK`, and the loop
 wakes for it by `dgx_ui_wake()`. A ticker of the loop is for what is no widget's: a reading sent to several, the
@@ -918,6 +1001,62 @@ void app_main(void)
     dgx_ui_run(&(dgx_ui_run_t){.scr = scr, .appearance = &day_appearance, .page = home_add}); /* never returns here */
 }
 ```
+
+## dgx_ui_tcl.h
+
+A page of dgx-ui written in the Tcl of DGX, as Tk writes its widgets. With DGX's `DGX_ENABLE_TCL` the component builds
+the commands of `src/tcl/dgx_ui_cmds.tcmd`, made C by DGX's compiler when the program is built; without it nothing of
+them is built. The firmware keeps only the commands its scripts call. A box's children are made in its body, the last
+word; a widget the script speaks to has a path, the first word, which is then a command of it:
+
+```tcl
+row -pad 12 -gap 8 {
+    label -text Room
+    label .room -text 21.5°
+    button -text + -repeat -command {step 5}
+}
+.room configure -text 22.0°
+```
+
+| Command | What it makes |
+| ------- | ------------- |
+| `row`, `column`, `box` | a box, its children in its body: `-pad`, `-gap`, `-scroll` (a column taller than its box), `-row` and `-column` of `box` |
+| `label` | a text, `-text`; `cget -text` |
+| `button` | a button: `-text`, `-image` (a picture of the program's table), `-repeat`, `-command` a script run at each click; `invoke` |
+| `checkbutton` | a switch: its `-variable` 0 or 1, `-command` a script |
+| `scale` | a slider: its `-variable` from `-from` to `-to` (0 to 100) in steps of `-resolution`, `-command` a callback with the value as its last word; `get`, `set`. With a `-look` whose look works it itself, a dial (`ring_dial`), the widget of that look, and with a body it holds widgets |
+| `radiobutton` | one of a group that shares a `-variable`: its `-value`, `-text`, `-command`; `select` |
+| `progressbar` | a value shown and never moved by the finger: its `-variable` from `-from` to `-to`, drawn by the look `level` unless `-look` names another, a ring as well; with a body it holds widgets |
+| `toplevel` | a page of its own, its body its widgets; `wm deiconify` opens it over the program's tree, `wm withdraw` closes it |
+| `destroy` | a widget and everything in it taken away, their paths too |
+| `page` | a page of JSON, as the builder writes it, loaded by dgx-ui as it loads one, under the box whose body runs, its values, ids and handlers named |
+
+A widget's path is a command of it: `configure` writes the options it was made with. Every command that makes a
+widget takes `-width`, `-height` (points, or a percent, `"58%"`), `-rest`, `-stretch`,
+`-hidden`, `-disabled`, `-in` (a box by its path), `-style` and `-look` (by the names of the appearance), and `-id`,
+which takes up the widget of that `"id"` of a page loaded by `page` in place of making one: a copy of it the tree
+points to from then on, the other options written to it, `-variable` bound to its value, `-command` answering its
+handler. A widget's `-variable` is a global variable of the scripts: the script writes it and the widget shows it at the
+next paint, the finger writes it and its `-command` runs. `dgx_ui_tcl_page()` of CMake writes the calls that take a
+page up ([project_include.cmake](#project_includecmake)).
+
+```c
+typedef struct dgx_ui_tcl_t dgx_ui_tcl_t;                 /* the commands of a tree: its members the set's own */
+typedef struct dgx_ui_tcl_widget_t dgx_ui_tcl_widget_t;   /* a widget a script made or took up */
+typedef struct dgx_ui_tcl_binding_t dgx_ui_tcl_binding_t; /* a variable widgets show */
+typedef struct dgx_ui_tcl_page_t dgx_ui_tcl_page_t;       /* a page of JSON page loaded */
+```
+
+| Call or name | What it does |
+| ------------ | ------------ |
+| `dgx_tcl_status_t dgx_ui_tcl_begin(dgx_ui_tcl_t *set, dgx_tcl_t *tcl, dgx_ui_t *ui, const dgx_ui_appearance_t *appearance)` | The commands added to the interpreter, to make widgets in the tree, styled by the appearance; under `dgx_ui_run()` (its `tcl`), the tree and the appearance may be `NULL`: the loop's. `DGX_TCL_ERROR` when the interpreter would not take them |
+| `void dgx_ui_tcl_pictures(dgx_ui_tcl_t *set, const dgx_ui_picture_name_t *pictures, int count)` | The pictures `-image` names, by their names; the table must live as long as the set |
+| `void dgx_ui_tcl_end(dgx_ui_tcl_t *set)` | The widgets the scripts made taken out of the tree and freed, their paths and variables let go, the pages loaded freed. Before `dgx_tcl_deinit()` |
+| `void dgx_ui_tcl_widget_free(dgx_ui_tcl_widget_t *w)` | The release of the type of widgets: the interpreter let go of a widget's path; the widget stays in its tree |
+| `DGX_UI_TCL_DEPTH` | 16: the boxes whose bodies may run one inside another |
+
+Each widget lives in memory of its own, taken by `malloc()` when the script makes it and freed when it is destroyed or
+the set ends; a page of JSON, till the set ends.
 
 ## dgx_ui_paint.h
 
@@ -960,6 +1099,9 @@ typedef struct dgx_ui_paint_t {
     const dgx_ui_scroller_t *scroller;
     void           *scroll_held;
     uint32_t       *values;
+    const void     *under;
+    bool            under_all;
+    const struct dgx_ui_under_kit_t *under_kit;
 } dgx_ui_paint_t;
 ```
 
@@ -1194,6 +1336,7 @@ Their colours are indices of the table: by default 0 the paper, 1 the ink, 2 a f
 | `dgx_ui_look_choice` | a radio button or a switch drawn as a button with its text, pressed and framed as a button; the one chosen, a switch on, on the face `chosen` with its text in `chosen_ink`. Radios of one place side by side, each with `DGX_UI_REST`, are a row of choices of which one stands out | `dgx_ui_choice_look_t` |
 | `dgx_ui_look_level` | a level bar, on a widget of `DGX_UI_OWN`: the value of its place as the filled part of its box from one edge, its colour by bands of value | `dgx_ui_level_look_t` |
 | `dgx_ui_look_ring` | a ring scale, on a widget of `DGX_UI_OWN`: the value of its place as an arc of a ring, coloured by bands of value, widgets inside it | `dgx_ui_ring_look_t` |
+| `dgx_ui_look_ring_dial` | a dial: the ring scale that the finger and the keys work, its buttons - and + in the gap of its sweep | `dgx_ui_ring_look_t` |
 | `dgx_ui_look_spinner` | a spinner, on a widget of `DGX_UI_OWN`: an arc of a ring that turns by itself while the widget is shown, widgets inside it | `dgx_ui_spinner_look_t` |
 | `dgx_ui_look_picture` | a picture or an icon of 1 bit, in the middle of the box | `dgx_ui_picture_look_t` |
 | `dgx_ui_look_rgb565` | a picture or an icon of RGB565. It needs `CONFIG_DGX_ENABLE_VSCREEN` and a 16-bit screen, or on 18 or 24 bits `dgx_ui_strips_pictures`. `dgx_ui_look_soft_picture` draws such a picture too, by DGX's drawing of pictures, on any screen and with no virtual screen | `dgx_ui_picture_look_t` |
@@ -1229,6 +1372,7 @@ have the signature of `dgx_ui_look_t::draw`, and each takes the parameters of it
 | `dgx_ui_draw_choice` | `dgx_ui_look_choice` | `dgx_ui_choice_look_t` |
 | `dgx_ui_draw_level` | `dgx_ui_look_level` | `dgx_ui_level_look_t` |
 | `dgx_ui_draw_ring` | `dgx_ui_look_ring` | `dgx_ui_ring_look_t` |
+| `dgx_ui_draw_ring_dial` | `dgx_ui_look_ring_dial` | `dgx_ui_ring_look_t` |
 | `dgx_ui_draw_spinner` | `dgx_ui_look_spinner` | `dgx_ui_spinner_look_t` |
 | `dgx_ui_draw_picture` | `dgx_ui_look_picture` | `dgx_ui_picture_look_t` |
 | `dgx_ui_draw_rgb565` | `dgx_ui_look_rgb565` | `dgx_ui_picture_look_t` |
@@ -1339,6 +1483,7 @@ typedef struct dgx_ui_ring_look_t {
     uint8_t              bands_by;   /* DGX_UI_BANDS_BY_VALUE (0) or DGX_UI_BANDS_BY_PLACE */
     const dgx_ui_band_t *bands;      /* the colours of the arc, the lowest band first */
     const struct dgx_ui_ring_soft_t *soft; /* NULL, hard edges; &dgx_ui_ring_soft, soft ones */
+    bool                 buttons;    /* a dial's buttons - and + in the gap of the sweep */
 } dgx_ui_ring_look_t;
 
 typedef struct dgx_ui_spinner_look_t {
@@ -1514,8 +1659,21 @@ boxes. When only the value moved, only the pixels of the arc between the two val
 depends on where it lies in the tree and on the value alone, so a part beside a popup and a strip give the same
 pixels, and a value reached by steps is the same picture as that value drawn whole. A child hidden, shown or moved
 draws the ring whole with its children. A look of the program's by `dgx_ui_draw_ring` whose `paper` is an index
-names the same index as its `fill`, so that its children's paper is the ring's. The recipe:
+names the same index as its `fill`, so that its children's paper is the ring's. A box of no look among its children,
+or within such a box, shows the ring: the ring is drawn under it. The rows of a column of the ring lie within its inner
+circle, each as wide as the circle at its height (`dgx_ui_shape_ring`, [A look's shape](#a-looks-shape)). The recipe:
 [A ring scale with widgets inside](cookbook.md#a-ring-scale-with-widgets-inside).
+
+**A dial**, `dgx_ui_look_ring_dial`, is the ring scale that the finger and the keys work: the same draw and the same
+`dgx_ui_ring_look_t`, with the behaviour `dgx_ui_ring_dial_behavior`. A finger on the ring sets the value by its angle
+and moves it as it is dragged: on the band, 3 mm inside it and all of the box outside it, along the sweep and 3 mm past
+its ends (`dgx_ui_mm()`). One put down in the middle, where the children are, does so once it comes to the ring; one
+put down in the gap of the sweep sets nothing, and a finger dragged into the gap holds the nearer end. The value is on
+the widget's `step` from `min`. With `buttons`, round buttons - and + lie in the gap of the sweep by its start and its
+end, their face `track` and their sign `fill`, the two the other way round while held: each steps the value by
+`step` (1 when 0) when pressed and again while held, as a button of `DGX_UI_REPEAT`; `DGX_UI_KEY_LESS` and
+`DGX_UI_KEY_MORE` do so while the dial has the focus. The value is set as the user sets it: `on_event()` is told
+`DGX_UI_EVENT_CHANGED`. By default 8 points wide, with its buttons. A gap under 40 degrees has no buttons.
 
 **Soft edges**, `.soft = &dgx_ui_ring_soft`, of `extern const dgx_ui_ring_soft_t dgx_ui_ring_soft`. A pixel that the
 outer or the inner circle, an end of the sweep, the value's ray or the edge of a band by place crosses is sampled 4 by 4
@@ -2024,7 +2182,8 @@ may be `null`, the colour under the widget (`DGX_UI_PAPER`); `bands` is a list o
 | `"radio"` | `mark`; `focused`°; `disabled`; `sign`; `inside`°; `pressed`°; `ink`; `ink_disabled`; `paper`° |
 | `"checkbox"` | `mark`; `focused`°; `disabled`; `sign`; `inside`°; `pressed`°; `ink`; `ink_disabled`; `paper`° |
 | `"level"` | `fill`; `track`°; `from`: `"left"`, `"bottom"`, `"right"`, `"top"`; `bands_by`: `"value"`, `"place"`; `bands` |
-| `"ring"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft` |
+| `"ring"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft`; `buttons` |
+| `"ring_dial"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft`; `buttons` |
 | `"spinner"` | `fill`; `track`; `paper`°; `width` 0…255; `arc` 1…359; `steps` 1…360; `turn_ms` 1…65535; `soft` |
 | `"nine"` | `fill`; `ink`; `pieces`: a name of the program's pictures, 9 of them at least |
 | `"scroll"` | `track`; `knob`; `focused`°; `arrows`°; `width` 0…32 |
@@ -2107,8 +2266,9 @@ description, the member's, where it lies and what it holds. The macros write one
 `DGX_UI_WORD_FIELD` with its words, each ended by 0, `DGX_UI_BANDS_FIELD` with the member of the count,
 `DGX_UI_PICTURE_FIELD` with the count of pictures it needs, `DGX_UI_PART_FIELD` with the part of the library true
 names, over
-`DGX_UI_FIELD_OF`; `DGX_UI_PARAMS` writes the whole, and `DGX_UI_PARAMS_WITH_BEHAVIOR` the whole of a draw whose looks
-carry a behaviour. What a field holds: `DGX_UI_FIELD_COLOR`,
+`DGX_UI_FIELD_OF`; `DGX_UI_PARAMS` writes the whole, `DGX_UI_PARAMS_WITH_BEHAVIOR` the whole of a draw whose looks
+carry a behaviour, `DGX_UI_PARAMS_WITH_SHAPE` of one whose looks carry a shape, and `DGX_UI_PARAMS_WITH_BEHAVIOR_SHAPE`
+of one whose looks carry both, `shape` of `dgx_ui_params_t`. What a field holds: `DGX_UI_FIELD_COLOR`,
 `DGX_UI_FIELD_COLOR_OR_UNDER`, `DGX_UI_FIELD_NUMBER`, `DGX_UI_FIELD_BOOL`, `DGX_UI_FIELD_WORD`, `DGX_UI_FIELD_FLAGS`,
 `DGX_UI_FIELD_BIT`, `DGX_UI_FIELD_BANDS`, `DGX_UI_FIELD_PICTURE`, a pointer to the program's pictures,
 `DGX_UI_FIELD_PART`, true or false for a pointer to a part of the library or `NULL` (a ring's soft edges), and for a
@@ -2116,7 +2276,7 @@ style and a variant `DGX_UI_FIELD_FONT`, `DGX_UI_FIELD_HAND` and `DGX_UI_FIELD_V
 `dgx_ui_params_lines`, `dgx_ui_params_hand_lines`, `dgx_ui_params_button`, `dgx_ui_params_picture_button`, `dgx_ui_params_choice`,
 `dgx_ui_params_input`, `dgx_ui_params_switch`, `dgx_ui_params_slider`, `dgx_ui_params_list`,
 `dgx_ui_params_dropdown`, `dgx_ui_params_picture`, `dgx_ui_params_rgb565`, `dgx_ui_params_indexed`, `dgx_ui_params_soft_picture`,
-`dgx_ui_params_radio`, `dgx_ui_params_checkbox`, `dgx_ui_params_level`, `dgx_ui_params_ring`, `dgx_ui_params_spinner`, `dgx_ui_params_nine`, `dgx_ui_params_scroll`, and
+`dgx_ui_params_radio`, `dgx_ui_params_checkbox`, `dgx_ui_params_level`, `dgx_ui_params_ring`, `dgx_ui_params_ring_dial`, `dgx_ui_params_spinner`, `dgx_ui_params_nine`, `dgx_ui_params_scroll`, and
 `dgx_ui_params_text_style` and `dgx_ui_params_font_variant` for a style and a variant of a font.
 
 **What an appearance cannot do.** It may only name what the program listed: its draws, its fonts and its hands are
@@ -2214,10 +2374,11 @@ is of macros alone: a program pays only for the icons its font has.
 
 ## project_include.cmake
 
-Five calls for the `CMakeLists.txt` of a component, the program's `main` among them, after `idf_component_register()`;
+Six calls for the `CMakeLists.txt` of a component, the program's `main` among them, after `idf_component_register()`;
 written before it, a call is `Unknown CMake command` to ESP-IDF. Three make a description, a names file or an appearance
 C when the program is built, by `dgx_ui_c`, the component's tool that runs on the computer; the fourth gives DGX's fonts
-the texts of the pages; the fifth joins sources of the program to the component.
+the texts of the pages; the fifth joins sources of the program to the component; the sixth makes a page a procedure of
+Tcl.
 A recipe: [A description made C when the program is built](cookbook.md#a-description-made-c-when-the-program-is-built);
 the tool's own page: [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/tools/README.md).
 
@@ -2228,11 +2389,13 @@ dgx_ui_appearance(<appearance> [PREFIX <prefix>] [NAMES <names file>] [HEADERS <
 dgx_ui_texts(<variable> <font> [ICONS])
 dgx_ui_icons(<variable> <icon>...)
 dgx_ui_program(<source>...)
+dgx_ui_tcl_page(<page> [APPEARANCE <appearance>])
 ```
 
 | Call | What it makes |
 | ---- | ------------- |
 | `dgx_ui_tree()` | The description's tree as constants, and `int <prefix>_add(dgx_ui_t *ui, int parent)`: the tree added under `parent`, -1 as the tree's root; the index of its top widget, or -1 when the tree had no room for it and what was added is removed. Two files, named by `PREFIX`, else by the description's file: `sound.json` gives `sound.c` and `sound.h`. The prefix of the C is `PREFIX`, else the tree's name, `"name"` of the description. |
+| `dgx_ui_tcl_page()` | A page as a procedure of Tcl for the commands of [dgx_ui_tcl.h](#dgx_ui_tclh), made at the configure by `tools/dgx_ui_tcl_page.py` into `<build>/dgx_ui_tcl/<name>.tcl`, `<name>` the page's file's, its path in the variable `<name>_tcl_page`: `page`, then each widget of an id taken up by its path (`.room` of `"room"`), its value bound to the global variable of that name, its handler run as the procedure of that name, its `"ctx"` before the value. Given first to `dgx_tcl_need()`, so that the procedure is defined when the program's script calls it: `dgx_tcl_need(${thermostat_tcl_page} code.tcl)` makes `dgx_asset_thermostat`. The appearance tells a dial (`ring_dial`, a `scale`) from a ring (a `progressbar`) |
 | `dgx_ui_names()` | The tables of `dgx_ui_load.h` of a names file, `const dgx_ui_load_names_t <prefix>_names`, declared by `<prefix>.h`. The prefix, and the files' name, is `PREFIX`, else the names file's own name: `vocab.txt` gives `vocab_names`. |
 | `dgx_ui_appearance()` | An appearance of `dgx_ui_appearance.h` as constants: `const dgx_ui_appearance_t <prefix>_appearance`, its looks `<prefix>_look[]` and styles `<prefix>_style[]`, all constants in flash, and a constant `<prefix>_color_<name>` for each colour whose name is a name of C. The files are named by `PREFIX`, else by the appearance's file; the C by `PREFIX`, else by its `"name"`. With `NAMES` its draws, fonts and hands are the file's `draw`, `font` and `hand` lines, and the file's looks and styles stand after its own. |
 | `APPEARANCE` | For `dgx_ui_tree()`: the tree made on the appearance, its looks and styles standing before those of the names file, so a widget that names no look takes the appearance's of its kind's word. For `dgx_ui_names()`: the loader's tables with the appearance's looks and styles first, and `const dgx_ui_appearance_names_t <prefix>_appearance_names` when the file has `draw`, `font` or `hand` lines. The appearance is given to `dgx_ui_appearance()` first, in the same component or in one it requires. A file made on an appearance holds its stamp and does not compile against another. |

@@ -15,6 +15,7 @@
 | [`dgx_ui_post.h`](#dgx_ui_posth) | отправка сообщения через очередь FreeRTOS |
 | [`dgx_ui_ticker.h`](#dgx_ui_tickerh) | сообщение раз в столько-то миллисекунд |
 | [`dgx_ui_run.h`](#dgx_ui_runh) | готовый цикл программы одного дерева: её страница, внешний вид, касание, тикеры |
+| [`dgx_ui_tcl.h`](#dgx_ui_tclh) | страницы на Tcl из DGX: команды dgx-ui, как Tk пишет свои виджеты, страница из JSON, взятая скриптом |
 | [`dgx_ui_paint.h`](#dgx_ui_painth) | отрисовка, облики и их параметры |
 | [`dgx_ui_dropdown.h`](#dgx_ui_dropdownh) | раскрытый выпадающий список: его строки во всплывающем окне |
 | [`dgx_ui_transition.h`](#dgx_ui_transitionh) | страницы, которые сменяются сдвигом или плавной сменой |
@@ -534,6 +535,7 @@ struct dgx_ui_look_t {
     const void              *params;
     uint8_t                  fill;
     const dgx_ui_behavior_t *behavior;
+    const dgx_ui_shape_t    *shape;
 };
 
 typedef struct dgx_ui_behavior_t {
@@ -543,6 +545,7 @@ typedef struct dgx_ui_behavior_t {
     void (*up)(dgx_ui_t *ui, int i, int x, int y, bool click);
     bool (*key)(dgx_ui_t *ui, int i, int key);
     void (*lay)(dgx_ui_t *ui, int i);
+    bool (*held)(dgx_ui_t *ui, int i);
 } dgx_ui_behavior_t;
 ```
 
@@ -550,8 +553,9 @@ typedef struct dgx_ui_behavior_t {
 следующем проходе. `params` — параметры своего типа у каждого облика. `fill` — номер цвета, который облик оставляет под
 вложенными виджетами; `DGX_UI_PAPER` — то, что там лежало. `behavior` — поведение виджета вида `DGX_UI_OWN`, который
 рисуется этим обликом, или прокручиваемого контейнера; `NULL` — виджет только рисуется. Из обликов библиотеки поведение
-есть только у `dgx_ui_look_scroll` — `dgx_ui_scroll_behavior`. Правила, которых держится `draw`, описаны в рецепте [Свой
-облик](cookbook.md#свой-облик).
+есть у `dgx_ui_look_scroll` — `dgx_ui_scroll_behavior` — и у `dgx_ui_look_ring_dial` — `dgx_ui_ring_dial_behavior`.
+`shape` — где виджет держит место для вложенных ([Форма облика](#форма-облика)); `NULL` — вся его внутренность.
+Правила, которых держится `draw`, описаны в рецепте [Свой облик](cookbook.md#свой-облик).
 
 Поведение — как виджет вида `DGX_UI_OWN` отвечает пальцу и клавишам. С ним ядро находит виджет под пальцем, нажимает его
 и считает щелчок, как у своих видов; без него виджет только рисуется. Поведение, указанное в облике виджета другого
@@ -566,14 +570,62 @@ typedef struct dgx_ui_behavior_t {
 | `up` | палец отпущен; `click` — щелчок: без перетаскивания, без свайпа, не позже `DGX_UI_CLICK_MS`. После щелчка ядро сообщает `on_event()` событие `DGX_UI_EVENT_ACTIVATED`, так что `on_event()` видит значение, которое поставила `up` |
 | `key` | клавиша, пока виджет в фокусе; его спрашивают первым, о каждой клавише; `true` — взял. Что он не взял, делает ядро: «следующий» и «предыдущий» переводят фокус, `DGX_UI_KEY_ACTIVATE` сообщает `DGX_UI_EVENT_ACTIVATED` (без `up`), «назад» остаётся программе |
 | `lay` | раскладка вложенных виджетов обликом, вместо раскладки ядра у контейнера с `DGX_UI_SCROLL`: они разложены столбцом по его смещению, место удержано в пределах столбца, а виджет, который только перенесён, ничем не помечен. Есть у `dgx_ui_scroll_behavior` библиотеки; `NULL` у своего виджета программы |
+| `held` | пока палец держит виджет, в те же моменты, когда кнопке с `DGX_UI_REPEAT` сообщают снова (через `DGX_UI_REPEAT_FIRST_MS` после нажатия, потом каждые `DGX_UI_REPEAT_MS`), из `dgx_ui_time()`: его шаг ещё раз, как шагает кнопка регулятора. `false` — больше не надо до следующего нажатия. С ним ядро в эти моменты не сообщает `DGX_UI_EVENT_ACTIVATED`; первым шагом был `down()` |
 
 | Вызов | Что делает |
 | ----- | ---------- |
 | `void dgx_ui_set_value_as_user(dgx_ui_t *ui, int i, int value)` | Ставит значение виджета так, как его ставит пользователь: в пределах `min`..`max`, виджет помечен, `on_event()` получает `DGX_UI_EVENT_CHANGED`, если значение изменилось, и ничего, если оно то же. Для кода поведения и для любого виджета: тест программы действует им как пользователь. |
 | `void dgx_ui_tell(dgx_ui_t *ui, int i, int what)` | Сообщает `on_event()` виджета событие, узел — какой он сейчас. Для поведения, у которого изменились свои данные в `own`, и для любого виджета. |
 
-Набранные символы идут только в `DGX_UI_INPUT`. Виджет нажимается по всему своему прямоугольнику. Рецепт:
+Набранные символы идут только в `DGX_UI_INPUT`. Виджет нажимается по всему своему прямоугольнику. Досягаемость пальца
+меряется в миллиметрах:
+
+| Вызов | Что делает |
+| ----- | ---------- |
+| `void dgx_ui_screen_mm(int mm_w, int mm_h)` | Размер экрана программы в миллиметрах, в любой ориентации; `dgx_ui_run()` сообщает его из своих `mm_w` и `mm_h`. Один на программу, последний сообщённый. Нулевой размер не сообщается |
+| `int dgx_ui_mm(const dgx_ui_t *ui, int mm)` | Столько миллиметров в пикселях экрана дерева: диагональ его пикселей, делённая на диагональ миллиметров экрана; 6 пикселей на миллиметр, если размер не сообщён или дерево ещё не разложено на экране |
+
+Рецепт:
 [Свой виджет, которым управляют палец и клавиши](cookbook.md#свой-виджет-которым-управляют-палец-и-клавиши).
+
+### Форма облика
+
+```c
+#define DGX_UI_SHAPE_ASK INT16_MIN
+
+typedef struct dgx_ui_shape_t {
+    bool (*box)(const dgx_ui_look_t *look, const dgx_ui_t *ui, int i, int *y0, int *y1, int *x0, int *x1);
+    void (*lay)(dgx_ui_t *ui, int i);
+} dgx_ui_shape_t;
+
+void dgx_ui_shape_lay(dgx_ui_t *ui, int i);
+```
+
+У облика может быть форма: где его виджет держит место для вложенных. Колонка такого облика раскладывает строки внутри
+неё, каждую шириной в место на её высоте, а не во всю внутренность. `box` отвечает, где место, на вопросы парами, в
+пикселях экрана дерева, концы — за пределами места: заданные пары его ограничивают, пары `DGX_UI_SHAPE_ASK` он вписывает.
+
+| Задано | Вписывает | Вопрос |
+| ------ | --------- | ------ |
+| `y0`, `y1` | `x0`, `x1` | где место начинается и кончается во всех строках `y0`..`y1` |
+| `x0`, `x1` | `y0`, `y1` | строки, где весь отрезок `x0`..`x1` лежит в месте |
+| все четыре | ничего | лежит ли прямоугольник в месте |
+| ничего | все четыре | прямоугольник, в котором лежит место |
+
+`false` — места нет. Форма из двух кусков на одной строке или в одном столбце отвечает первым слева или сверху. `lay`
+раскладывает вложенные колонки внутри формы: `dgx_ui_shape_lay()`, из библиотеки.
+
+`dgx_ui_shape_lay()` сначала раскладывает их колонкой, потом сдвигает строки без `DGX_UI_REST` вместе так высоко или так
+низко, чтобы каждая влезла в место на своей высоте своей шириной (её точки; у надписи — ширина её текста в первом
+варианте стиля), отступив `pad` от края формы: вниз до упора, когда строки `DGX_UI_REST` есть только выше них, вверх до
+упора, когда только ниже, иначе посередине допустимого. Потом каждая строка шириной в место на своей высоте или в то,
+что просит, если меньше, посередине места; проценты ширины — от этого места. Строки `DGX_UI_REST` лежат пустыми на
+своём месте. Строки, которые нигде не влезают, остаются, как их разложила колонка, и это один раз пишется в журнал.
+Ширина надписи — ширина её текста при раскладке: текст, изменённый позже, места не меняет.
+
+Формы библиотеки — `dgx_ui_shape_ring`, `dgx_ui_shape_ring_dial` и `dgx_ui_shape_spinner`: место внутри внутреннего
+круга, над кнопками регулятора. Оформление даёт облику с рисованием библиотеки его форму, и C, который делает
+`dgx_ui_appearance()`, тоже.
 
 ### Всплывающее окно
 
@@ -896,6 +948,12 @@ typedef struct dgx_ui_run_t {
     void (*gestures)(dgx_ui_t *ui, const dgx_ui_run_gestures_t *g, void *ctx); /* with DGX-DI */
     void                      *ctx;
     int                        queue_length; /* 0: DGX_UI_RUN_QUEUE */
+    struct dgx_ui_tcl_t       *tcl;          /* with DGX's Tcl: the commands of the program's interpreter; NULL: none */
+    const void                *module;       /* with DGX's Tcl and no tcl: a module the loop runs itself; NULL: none */
+    size_t                     module_size;
+    int                        module_kb;    /* its interpreter's KB of the common heap; 0: DGX_UI_RUN_MODULE_KB */
+    const struct dgx_ui_picture_name_t *pictures; /* what -image of its buttons names */
+    int                        picture_count;
 } dgx_ui_run_t;
 ```
 
@@ -904,6 +962,23 @@ typedef struct dgx_ui_run_t {
 `message()` получает сообщение, которое не взял ни один виджет, тики тикеров программы тоже, в задаче цикла, где виджет
 можно менять; `false` заканчивает цикл, и то, что изменил этот вызов, уже не рисуется. `gestures()` получает жесты
 касания, которые принадлежат программе: смахивание от края, долгое нажатие мимо виджетов.
+
+**Скрипты Tcl** ([dgx_ui_tcl.h](#dgx_ui_tclh)), с `DGX_ENABLE_TCL` в DGX, выполняются в задаче цикла, шагом после
+сообщений и перед отрисовкой, а цикл спит до ближайшего из моментов виджета и скрипта. С `tcl` интерпретатор — программы:
+команды dgx-ui в нём начаты `dgx_ui_tcl_begin()` без дерева и без оформления — их даёт цикл, а `queue` его настроек
+взята у `dgx_ui_tcl_queue()`, чтобы событие вывода сразу будило цикл. С `module` и без `tcl` цикл делает интерпретатор
+сам — встроенная среда: `module_kb` общей кучи, `dgx_tcl_config_default()`, команды dgx-ui на своём дереве и
+`appearance`, картинки `pictures`, модуль загружен и запущен, а когда цикл кончается, всё закрыто и освобождено:
+программа на Tcl — один вызов на C. Без `page` страница — виджеты, которые скрипты сделали за первый шаг, первый из них —
+корень. Модуль, который не загрузился или не сделал страницу, называется в журнале, и ничего не запускается.
+
+```c
+void app_main(void)
+{
+    board_dgx_ui_run(&(dgx_ui_run_t){.appearance = &thermostat_look_appearance,
+                                     .module = dgx_asset_thermostat, .module_size = dgx_asset_thermostat_size});
+}
+```
 
 | Вызов или имя | Что это |
 | ---- | ---------- |
@@ -915,6 +990,12 @@ typedef struct dgx_ui_run_t {
 | `DGX_UI_RUN_QUEUE` | 8: столько сообщений вмещает его очередь |
 | `DGX_UI_RUN_INPUT_MS` | 15: ввод читается раз в столько мс |
 | `DGX_UI_RUN_TICKERS` | 8: тикеров программы не больше |
+| `dgx_tcl_queue_t *dgx_ui_tcl_queue(dgx_ui_tcl_t *set)` | С Tcl из DGX: очередь событий интерпретатора, чьи скрипты выполняет цикл, — `queue` его настроек, задаётся до `dgx_tcl_init()`: события идут в очередь цикла, пока цикл работает, а до и после него теряются |
+| `bool dgx_ui_run_tcl_put(void *arg, uint32_t event, int32_t value)` | Её запись: событие — сообщение в очередь цикла, из прерывания или задачи; не в IRAM, так что прерывание с `ESP_INTR_FLAG_IRAM` её не вызывает |
+| `DGX_UI_RUN_TCL` | `INT_MIN + 1`, номер такого сообщения: не номер программы |
+| `DGX_UI_RUN_TCL_STEPS` | 1000: шагов скриптов за оборот цикла |
+| `DGX_UI_RUN_TCL_FIRST_STEPS` | 100000: самое большее шагов за первый оборот, который строит страницу |
+| `DGX_UI_RUN_MODULE_KB` | 16: столько КБ общей кучи может держать интерпретатор модуля, когда `module_kb` равно 0 |
 
 Тикам самой страницы тикер не нужен: `"tick_ms"` у виджета сообщает его `"on_event"` событие `DGX_UI_EVENT_TICK`,
 и цикл просыпается к нему по `dgx_ui_wake()`. Тикер цикла — для того, что не принадлежит одному виджету: показание,
@@ -929,6 +1010,62 @@ void app_main(void)
     dgx_ui_run(&(dgx_ui_run_t){.scr = scr, .appearance = &day_appearance, .page = home_add}); /* never returns here */
 }
 ```
+
+## dgx_ui_tcl.h
+
+Страница dgx-ui на Tcl из DGX, как Tk пишет свои виджеты. С `DGX_ENABLE_TCL` в DGX компонент собирает команды из
+`src/tcl/dgx_ui_cmds.tcmd`, которые компилятор DGX превращает в C при сборке программы; без неё из них ничего не
+собирается. В прошивке остаются только команды, которые зовут её скрипты. Вложенные виджеты контейнера делаются в его
+теле, последнем слове; у виджета, с которым говорит скрипт, есть путь, первое слово, и путь становится его командой:
+
+```tcl
+row -pad 12 -gap 8 {
+    label -text Room
+    label .room -text 21.5°
+    button -text + -repeat -command {step 5}
+}
+.room configure -text 22.0°
+```
+
+| Команда | Что делает |
+| ------- | ---------- |
+| `row`, `column`, `box` | контейнер, вложенные — в его теле: `-pad`, `-gap`, `-scroll` (колонка выше своего контейнера), `-row` и `-column` у `box` |
+| `label` | текст, `-text`; `cget -text` |
+| `button` | кнопка: `-text`, `-image` (картинка из таблицы программы), `-repeat`, `-command` — скрипт на каждый щелчок; `invoke` |
+| `checkbutton` | переключатель: его `-variable` 0 или 1, `-command` — скрипт |
+| `scale` | ползунок: его `-variable` от `-from` до `-to` (от 0 до 100) с шагом `-resolution`, `-command` — вызов со значением последним словом; `get`, `set`. С `-look`, облик которого сам управляет виджетом, — регулятор (`ring_dial`), виджет этого облика, а с телом в нём лежат виджеты |
+| `radiobutton` | одна из группы с общей `-variable`: её `-value`, `-text`, `-command`; `select` |
+| `progressbar` | значение, которое только показывается, пальцем не двигается: его `-variable` от `-from` до `-to`, рисуется обликом `level`, если `-look` не назвал другой, кольцом тоже; с телом в нём лежат виджеты |
+| `toplevel` | своя страница, её тело — её виджеты; `wm deiconify` открывает её поверх дерева программы, `wm withdraw` закрывает |
+| `destroy` | виджет и всё, что в нём, убраны, их пути тоже |
+| `page` | страница JSON, какую пишет построитель, загруженная dgx-ui, как он грузит страницу, под контейнером, чьё тело выполняется; её значения, метки и обработчики названы |
+
+Путь виджета — его команда: `configure` пишет те же параметры, с которыми его делали. Все команды, которые делают
+виджет, берут `-width`, `-height` (точки или проценты, `"58%"`), `-rest`, `-stretch`,
+`-hidden`, `-disabled`, `-in` (контейнер по его пути), `-style` и `-look` (по именам оформления) и `-id`: вместо нового
+виджета берётся виджет с этим `"id"` страницы, загруженной `page`, — дерево с этого момента указывает на его копию,
+остальные параметры пишутся в неё, `-variable` связывает его значение, `-command` отвечает на его обработчик.
+`-variable` виджета — глобальная переменная скриптов: скрипт пишет её, и виджет показывает её на следующей отрисовке;
+палец пишет её, и выполняется его `-command`. Вызовы, которые берут страницу, пишет `dgx_ui_tcl_page()` из CMake
+([project_include.cmake](#project_includecmake)).
+
+```c
+typedef struct dgx_ui_tcl_t dgx_ui_tcl_t;                 /* the commands of a tree: its members the set's own */
+typedef struct dgx_ui_tcl_widget_t dgx_ui_tcl_widget_t;   /* a widget a script made or took up */
+typedef struct dgx_ui_tcl_binding_t dgx_ui_tcl_binding_t; /* a variable widgets show */
+typedef struct dgx_ui_tcl_page_t dgx_ui_tcl_page_t;       /* a page of JSON page loaded */
+```
+
+| Вызов или имя | Что делает |
+| ------------- | ---------- |
+| `dgx_tcl_status_t dgx_ui_tcl_begin(dgx_ui_tcl_t *set, dgx_tcl_t *tcl, dgx_ui_t *ui, const dgx_ui_appearance_t *appearance)` | Добавляет команды в интерпретатор: виджеты делаются в дереве, в оформлении; под `dgx_ui_run()` (его `tcl`) дерево и оформление могут быть `NULL` — тогда они цикла. `DGX_TCL_ERROR`, если интерпретатор их не взял |
+| `void dgx_ui_tcl_pictures(dgx_ui_tcl_t *set, const dgx_ui_picture_name_t *pictures, int count)` | Картинки, которые называет `-image`, по их именам; таблица должна жить, пока живёт набор |
+| `void dgx_ui_tcl_end(dgx_ui_tcl_t *set)` | Виджеты скриптов убраны из дерева и освобождены, их пути и переменные отпущены, загруженные страницы освобождены. До `dgx_tcl_deinit()` |
+| `void dgx_ui_tcl_widget_free(dgx_ui_tcl_widget_t *w)` | Освобождение у типа виджетов: интерпретатор отпустил путь виджета; виджет остаётся в своём дереве |
+| `DGX_UI_TCL_DEPTH` | 16: столько тел контейнеров может выполняться одно внутри другого |
+
+Каждый виджет живёт в своей памяти: её берёт `malloc()`, когда скрипт делает виджет, и освобождают, когда его убирают или
+набор кончается; страница JSON — до конца набора.
 
 ## dgx_ui_paint.h
 
@@ -971,6 +1108,9 @@ typedef struct dgx_ui_paint_t {
     const dgx_ui_scroller_t *scroller;
     void           *scroll_held;
     uint32_t       *values;
+    const void     *under;
+    bool            under_all;
+    const struct dgx_ui_under_kit_t *under_kit;
 } dgx_ui_paint_t;
 ```
 
@@ -1209,6 +1349,7 @@ static const dgx_ui_widget_t title_w = DGX_UI_LABEL("Settings", &st_title, .want
 | `dgx_ui_look_choice` | радиокнопка или переключатель в виде кнопки со своим текстом; нажимается и получает рамку, как кнопка. У выбранной радиокнопки и включённого переключателя лицевая сторона цвета `chosen`, а текст цвета `chosen_ink`. Радиокнопки одного места рядом, каждая с `DGX_UI_REST`, — это ряд вариантов, из которых выделен один | `dgx_ui_choice_look_t` |
 | `dgx_ui_look_level` | полоса уровня на виджете вида `DGX_UI_OWN`: значение его места в виде закрашенной части прямоугольника от одного края, цвет по диапазонам значения | `dgx_ui_level_look_t` |
 | `dgx_ui_look_ring` | кольцевая шкала на виджете вида `DGX_UI_OWN`: значение его места в виде дуги кольца, цвет по диапазонам значения, внутри кольца — виджеты | `dgx_ui_ring_look_t` |
+| `dgx_ui_look_ring_dial` | круговой регулятор: кольцевая шкала, которой управляют палец и клавиши, с кнопками − и + в разрыве шкалы | `dgx_ui_ring_look_t` |
 | `dgx_ui_look_spinner` | индикатор ожидания на виджете вида `DGX_UI_OWN`: дуга кольца, которая сама идёт по кругу, пока виджет показан; внутри кольца — виджеты | `dgx_ui_spinner_look_t` |
 | `dgx_ui_look_picture` | картинка или значок в 1 бит, посередине прямоугольника | `dgx_ui_picture_look_t` |
 | `dgx_ui_look_rgb565` | картинка или значок RGB565. Нужны `CONFIG_DGX_ENABLE_VSCREEN` и 16-битный экран, а на 18 или 24 битах — `dgx_ui_strips_pictures`. Такую картинку рисует и `dgx_ui_look_soft_picture` — рисованием картинок DGX, на любом экране и без виртуального экрана | `dgx_ui_picture_look_t` |
@@ -1244,6 +1385,7 @@ static const dgx_ui_widget_t title_w = DGX_UI_LABEL("Settings", &st_title, .want
 | `dgx_ui_draw_choice` | `dgx_ui_look_choice` | `dgx_ui_choice_look_t` |
 | `dgx_ui_draw_level` | `dgx_ui_look_level` | `dgx_ui_level_look_t` |
 | `dgx_ui_draw_ring` | `dgx_ui_look_ring` | `dgx_ui_ring_look_t` |
+| `dgx_ui_draw_ring_dial` | `dgx_ui_look_ring_dial` | `dgx_ui_ring_look_t` |
 | `dgx_ui_draw_spinner` | `dgx_ui_look_spinner` | `dgx_ui_spinner_look_t` |
 | `dgx_ui_draw_picture` | `dgx_ui_look_picture` | `dgx_ui_picture_look_t` |
 | `dgx_ui_draw_rgb565` | `dgx_ui_look_rgb565` | `dgx_ui_picture_look_t` |
@@ -1354,6 +1496,7 @@ typedef struct dgx_ui_ring_look_t {
     uint8_t              bands_by;   /* DGX_UI_BANDS_BY_VALUE (0) or DGX_UI_BANDS_BY_PLACE */
     const dgx_ui_band_t *bands;      /* the colours of the arc, the lowest band first */
     const struct dgx_ui_ring_soft_t *soft; /* NULL, hard edges; &dgx_ui_ring_soft, soft ones */
+    bool                 buttons;    /* a dial's buttons - and + in the gap of the sweep */
 } dgx_ui_ring_look_t;
 
 typedef struct dgx_ui_spinner_look_t {
@@ -1533,8 +1676,21 @@ static const dgx_ui_look_t        look_touch_switch = {.draw = dgx_ui_draw_switc
 зависит только от того, где он лежит в дереве, и от значения, поэтому часть рядом с окном и полоса дают те же пиксели, а
 значение, к которому пришли шагами, выглядит так же, как нарисованное целиком. Если вложенный виджет скрыли, показали
 или передвинули, кольцо рисуется целиком вместе с вложенными. Облик программы с `dgx_ui_draw_ring`, у которого `paper` —
-номер цвета, ставит тот же номер в свой `fill`, чтобы бумага вложенных в него виджетов была бумагой кольца. Рецепт:
-[Шкала по кругу с виджетами внутри](cookbook.md#шкала-по-кругу-с-виджетами-внутри).
+номер цвета, ставит тот же номер в свой `fill`, чтобы бумага вложенных в него виджетов была бумагой кольца. Сквозь
+вложенный ящик без облика, и ящик в таком ящике, видно кольцо: оно рисуется под ним. Строки колонки кольца лежат внутри
+его внутреннего круга, каждая шириной в круг на своей высоте (`dgx_ui_shape_ring`, [Форма облика](#форма-облика)).
+Рецепт: [Шкала по кругу с виджетами внутри](cookbook.md#шкала-по-кругу-с-виджетами-внутри).
+
+**Круговой регулятор**, `dgx_ui_look_ring_dial`, — кольцевая шкала, которой управляют палец и клавиши: то же рисование
+и тот же `dgx_ui_ring_look_t`, с поведением `dgx_ui_ring_dial_behavior`. Палец на кольце ставит значение по углу и ведёт
+его за собой: на полосе, в 3 мм внутрь от неё и во всём прямоугольнике снаружи круга, вдоль шкалы и в 3 мм за её
+концами (`dgx_ui_mm()`). Палец, поставленный в середину, где вложенные виджеты, делает то же, когда доходит до кольца;
+поставленный в разрыв шкалы ничего не ставит, а палец, заведённый в разрыв, держит ближний конец. Значение кратно шагу
+виджета `step` от `min`. С `buttons` в разрыве шкалы, у её начала и у конца, стоят круглые кнопки − и +: лицо цвета
+`track`, знак цвета `fill`, у нажатой наоборот. Каждая сдвигает значение на `step` (на 1 при 0) при нажатии и снова,
+пока её держат, как кнопка с `DGX_UI_REPEAT`; `DGX_UI_KEY_LESS` и `DGX_UI_KEY_MORE` делают то же, пока у регулятора
+фокус. Значение ставится, как его ставит пользователь: `on_event()` получает `DGX_UI_EVENT_CHANGED`. По умолчанию
+толщина 8 точек, с кнопками. При разрыве меньше 40 градусов кнопок нет.
 
 **Мягкие края**, `.soft = &dgx_ui_ring_soft`, из `extern const dgx_ui_ring_soft_t dgx_ui_ring_soft`. Пиксель, через
 который проходит внешний или внутренний круг, конец размаха, луч значения или граница полосы по месту, берётся в 4 на 4
@@ -2048,7 +2204,8 @@ typedef struct dgx_ui_load_error_t { int code; int offset; char name[24]; } dgx_
 | `"radio"` | `mark`; `focused`°; `disabled`; `sign`; `inside`°; `pressed`°; `ink`; `ink_disabled`; `paper`° |
 | `"checkbox"` | `mark`; `focused`°; `disabled`; `sign`; `inside`°; `pressed`°; `ink`; `ink_disabled`; `paper`° |
 | `"level"` | `fill`; `track`°; `from`: `"left"`, `"bottom"`, `"right"`, `"top"`; `bands_by`: `"value"`, `"place"`; `bands` |
-| `"ring"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft` |
+| `"ring"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft`; `buttons` |
+| `"ring_dial"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft`; `buttons` |
 | `"spinner"` | `fill`; `track`; `paper`°; `width` 0…255; `arc` 1…359; `steps` 1…360; `turn_ms` 1…65535; `soft` |
 | `"nine"` | `fill`; `ink`; `pieces`: имя картинок программы, которых в таблице не меньше 9 |
 | `"scroll"` | `track`; `knob`; `focused`°; `arrows`°; `width` 0…32 |
@@ -2132,7 +2289,7 @@ static const dgx_ui_params_t dial_described = DGX_UI_PARAMS(dial_params_t, 1u <<
 `DGX_UI_PICTURE_FIELD` с числом нужных картинок, `DGX_UI_PART_FIELD` с частью библиотеки, на которую указывает
 истина, — все поверх
 `DGX_UI_FIELD_OF`; `DGX_UI_PARAMS` пишет описание целиком, а `DGX_UI_PARAMS_WITH_BEHAVIOR` — описание функции, у обликов
-которой есть поведение. Что бывает в поле: `DGX_UI_FIELD_COLOR`,
+которой есть поведение. `DGX_UI_PARAMS_WITH_SHAPE` пишет целиком рисование, чьи облики несут форму, а `DGX_UI_PARAMS_WITH_BEHAVIOR_SHAPE` — то, чьи облики несут и поведение, и форму: `shape` у `dgx_ui_params_t`. Что бывает в поле: `DGX_UI_FIELD_COLOR`,
 `DGX_UI_FIELD_COLOR_OR_UNDER`, `DGX_UI_FIELD_NUMBER`, `DGX_UI_FIELD_BOOL`, `DGX_UI_FIELD_WORD`, `DGX_UI_FIELD_FLAGS`,
 `DGX_UI_FIELD_BIT`, `DGX_UI_FIELD_BANDS`, `DGX_UI_FIELD_PICTURE` — указатель на картинки программы,
 `DGX_UI_FIELD_PART` — истина или ложь: указатель на часть библиотеки или `NULL` (мягкие края кольца), а у стиля и
@@ -2141,7 +2298,7 @@ static const dgx_ui_params_t dial_described = DGX_UI_PARAMS(dial_params_t, 1u <<
 `dgx_ui_params_picture_button`, `dgx_ui_params_choice`, `dgx_ui_params_input`, `dgx_ui_params_switch`, `dgx_ui_params_slider`,
 `dgx_ui_params_list`, `dgx_ui_params_dropdown`, `dgx_ui_params_picture`, `dgx_ui_params_rgb565`,
 `dgx_ui_params_indexed`, `dgx_ui_params_soft_picture`, `dgx_ui_params_radio`, `dgx_ui_params_checkbox`, `dgx_ui_params_level`,
-`dgx_ui_params_ring`, `dgx_ui_params_spinner`, `dgx_ui_params_nine`, `dgx_ui_params_scroll`, а для стиля и варианта шрифта — `dgx_ui_params_text_style` и `dgx_ui_params_font_variant`.
+`dgx_ui_params_ring`, `dgx_ui_params_ring_dial`, `dgx_ui_params_spinner`, `dgx_ui_params_nine`, `dgx_ui_params_scroll`, а для стиля и варианта шрифта — `dgx_ui_params_text_style` и `dgx_ui_params_font_variant`.
 
 **Чего внешний вид не может.** Он может указать только то, что перечислила программа: функции рисования, шрифты и
 почерки — из её таблиц; параметры функции кладутся по её описанию; каждый цвет — индекс меньше числа цветов,
@@ -2239,10 +2396,11 @@ dgx_ui_text_set(ui, wifi_sign, connected ? DGX_UI_ICON_WIFI : DGX_UI_ICON_WIFI_O
 
 ## project_include.cmake
 
-Пять вызовов для `CMakeLists.txt` компонента, в том числе `main` программы, после `idf_component_register()`; вызов,
+Шесть вызовов для `CMakeLists.txt` компонента, в том числе `main` программы, после `idf_component_register()`; вызов,
 написанный до него, ESP-IDF встречает словами `Unknown CMake command`. Три переводят описание, файл имён или внешний вид
 на C при сборке программы — это делает `dgx_ui_c`, инструмент компонента, который работает на компьютере. Четвёртый даёт
-шрифтам DGX тексты страниц. Пятый добавляет в компонент исходники программы. Рецепт:
+шрифтам DGX тексты страниц. Пятый добавляет в компонент исходники программы. Шестой делает из
+страницы процедуру Tcl. Рецепт:
 [Описание, переведённое на C при сборке](cookbook.md#описание-переведённое-на-c-при-сборке);
 страница самого инструмента:
 [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.19/tools/README.md).
@@ -2254,11 +2412,13 @@ dgx_ui_appearance(<appearance> [PREFIX <prefix>] [NAMES <names file>] [HEADERS <
 dgx_ui_texts(<variable> <font> [ICONS])
 dgx_ui_icons(<variable> <icon>...)
 dgx_ui_program(<source>...)
+dgx_ui_tcl_page(<page> [APPEARANCE <appearance>])
 ```
 
 | Вызов | Что он делает |
 | ----- | ------------- |
 | `dgx_ui_tree()` | Дерево описания константами и `int <prefix>_add(dgx_ui_t *ui, int parent)`: дерево добавлено под `parent`, -1 — корнем дерева; возвращает индекс верхнего виджета или -1, если в дереве не хватило места, и тогда добавленное убрано. Два файла, названные по `PREFIX`, а без него по файлу описания: `sound.json` даёт `sound.c` и `sound.h`. Приставка C — `PREFIX`, а без него имя дерева, `"name"` описания. |
+| `dgx_ui_tcl_page()` | Страница — процедурой Tcl для команд [dgx_ui_tcl.h](#dgx_ui_tclh): её делает при настройке `tools/dgx_ui_tcl_page.py` в `<build>/dgx_ui_tcl/<name>.tcl`, `<name>` — имя файла страницы, путь — в переменной `<name>_tcl_page`: `page`, затем каждый виджет с меткой берётся по своему пути (`.room` из `"room"`), его значение связано с глобальной переменной того же имени, его обработчик — процедура того же имени, `"ctx"` перед значением. Даётся первым в `dgx_tcl_need()`, чтобы процедура была определена, когда её зовёт скрипт программы: `dgx_tcl_need(${thermostat_tcl_page} code.tcl)` делает `dgx_asset_thermostat`. Оформление отличает регулятор (`ring_dial`, `scale`) от кольца (`progressbar`) |
 | `dgx_ui_names()` | Таблицы `dgx_ui_load.h` из файла имён, `const dgx_ui_load_names_t <prefix>_names`, объявлена в `<prefix>.h`. Приставка и имя файлов — `PREFIX`, а без него имя самого файла имён: `vocab.txt` даёт `vocab_names`. |
 | `dgx_ui_appearance()` | Внешний вид из `dgx_ui_appearance.h` константами: `const dgx_ui_appearance_t <prefix>_appearance`, его облики `<prefix>_look[]` и стили `<prefix>_style[]` — всё константы во флеше, и константа `<prefix>_color_<name>` для каждого цвета, чьё имя — имя C. Файлы называются по `PREFIX`, иначе по файлу внешнего вида; C — по `PREFIX`, иначе по его `"name"`. С `NAMES` его функции рисования, шрифты и почерки — строки `draw`, `font` и `hand` файла имён, а облики и стили файла стоят после его собственных. |
 | `APPEARANCE` | У `dgx_ui_tree()`: дерево делается на внешнем виде, его облики и стили стоят раньше обликов и стилей файла имён, так что виджет, у которого облик не указан, берёт облик внешнего вида по слову своего вида. У `dgx_ui_names()`: таблицы загрузчика с обликами и стилями внешнего вида впереди, а если в файле есть строки `draw`, `font` или `hand` — ещё и `const dgx_ui_appearance_names_t <prefix>_appearance_names`. Внешний вид сначала отдают `dgx_ui_appearance()`, в том же компоненте или в том, который этому компоненту нужен. Файл, сделанный на внешнем виде, хранит его штамп и с другим не компилируется. |

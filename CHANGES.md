@@ -1,5 +1,25 @@
 # Changes
 
+## Unreleased
+
+- Pages in Tcl: with DGX's `DGX_ENABLE_TCL`, `dgx_ui_tcl.h` gives the Tcl of DGX commands as Tk's, `row`, `column`,
+  `label`, `button`, `scale` and the rest; `dgx_ui_run()` runs the scripts in its task (`.tcl`).
+- A program in Tcl in one call of C: `.module` of `dgx_ui_run_t` makes, runs and ends the interpreter itself.
+- `page` loads a page of JSON of the builder in Tcl, and `-id` takes its widgets up; `dgx_ui_tcl_page()` of CMake
+  writes these calls from the page.
+- `ring_dial`: a ring scale with − and + in its gap, the finger on the ring setting the value; the thermostat example
+  is built on it.
+- A look may have a shape (`dgx_ui_shape_t`): a column of it lays its rows within it, as a ring's inner circle.
+- A box of no look among the children of a ring shows the ring.
+- A widget of the program's own repeats while held (`dgx_ui_behavior_t.held`); `dgx_ui_screen_mm()` and
+  `dgx_ui_mm()` measure what a finger reaches.
+- The idle shared by trees of several tasks with no race; the modules' hooks atomic.
+- A scrolling column past 32767 pixels ends there.
+- The builder writes no text of a save while an imported PNG is not written; the server puts back the files of a write
+  that fails part way.
+- dgx-ui takes DGX 0.12.21 or later.
+- README: what dgx-ui has at a glance, and LVGL beside it; docs: the beginner's guide on Windows, by WSL 2.
+
 ## 0.1.19 - 2026-12-08
 
 - A point a fraction of pixels: `dgx_ui_init16()`, `dgx_ui_unit16()`, `dgx_ui_points()` and `.unit16` of

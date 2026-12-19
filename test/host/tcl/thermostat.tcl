@@ -2,7 +2,7 @@
 # and the code of thermostat.c beside it. test_tcl.c draws it and the page of the JSON, and holds them pixel to pixel.
 # Each text is made of its variable when the page is made, so a value set above shows at once.
 
-set wanted 220   ;# tenths of a degree: the ring shows it, + and - change it
+set wanted 220   ;# tenths of a degree: the dial shows it, the finger and its - and + set it
 set room 215     ;# the room's, from a sensor or from the net
 set heat 1       ;# the switch Heat
 
@@ -17,33 +17,25 @@ proc heating {} {
     expr {!$heat ? "Off" : $room < $wanted ? "Heating" : "Idle"}
 }
 
-# + and -, at each click and again while held: the temperature wanted within 10 and 30 degrees
-proc step {by} {
-    global wanted
-    set wanted [expr {min(300, max(100, $wanted + $by))}]
-    .wanted configure -text [degrees $wanted]
+# the dial moved: its value the last word
+proc wanted_changed {value} {
+    .wanted configure -text [degrees $value]
+    .state configure -text [heating]
 }
 
-row -pad 12 -gap 8 {
-    column -width 58% {
-        progressbar -look ring -variable wanted -from 100 -to 300 -column -rest -pad 27% {
-            box -rest
-            label -style small -text Room
-            label .room -style mid -text [degrees $room]
-            label -style small -text wanted
-            label .wanted -look wanted -style centre -text [degrees $wanted]
-            box -rest
-        }
-        label .state -style centre -text [heating]
-    }
-    column -rest -gap 8 {
-        button -style key -text + -repeat -height 68 -command {step 5}
-        button -style key -text - -repeat -height 68 -command {step -5}
+column -pad 12 -gap 8 {
+    scale -look dial -variable wanted -from 100 -to 300 -resolution 5 -command wanted_changed -column -rest -pad 6 {
         box -rest
-        row -gap 4 -height 40 {
-            label -text Heat -rest -stretch
-            checkbutton -variable heat -width 72 -height 40
-        }
+        label -style small -text Room
+        label .room -style mid -text [degrees $room]
+        label -style small -text wanted
+        label .wanted -look wanted -style centre -text [degrees $wanted]
+        box -rest
+    }
+    row -gap 4 -height 40 {
+        label .state -style text -text [heating] -rest -stretch
+        label -text Heat -width 44 -stretch
+        checkbutton -variable heat -width 72 -height 40
     }
 }
 

@@ -18,11 +18,10 @@ proc heating {} {
     expr {!$heat ? "Off" : $room < $wanted ? "Heating" : "Idle"}
 }
 
-# + and - of the page: "on_event": "wanted_step" with "ctx" 5 and -5
-proc wanted_step {by} {
-    global wanted
-    set wanted [expr {min(300, max(100, $wanted + $by))}]
-    .wanted_text configure -text [degrees $wanted]
+# the dial of the page moved: "on_event": "wanted_changed", its value the last word
+proc wanted_changed {value} {
+    .wanted_text configure -text [degrees $value]
+    .state configure -text [heating]
 }
 
 thermostat

@@ -744,32 +744,45 @@ static void dial_laid(const dgx_ui_t *ui, int i, ring_t *r)
     buttons_laid(r);
 }
 
+/* the turn of a point of the tree's screen round the dial's middle, in degrees from the start of the sweep the way the
+   sweep goes, 0 to 360; *span: the sweep's degrees */
+static float dial_turned(const dgx_ui_t *ui, int i, int x, int y, float *span)
+{
+    const dgx_ui_node_t      *n     = dgx_ui_node(ui, i);
+    const dgx_ui_ring_look_t *p     = n->widget->look->params;
+    const float               dx    = (float)(2 * (x - n->x) + 1 - n->w), dy = (float)(2 * (y - n->y) + 1 - n->h);
+    const float               angle = atan2f(dx, -dy) * 57.2957795f; /* clockwise from the top */
+    const int                 sweep = p->sweep < -360 ? -360 : p->sweep > 360 ? 360 : p->sweep;
+    *span                           = (float)(sweep < 0 ? -sweep : sweep);
+    float turned                    = fmodf(sweep < 0 ? (float)p->start - angle : angle - (float)p->start, 360.0f);
+    return turned < 0 ? turned + 360.0f : turned;
+}
+
 /* where a point of the tree's screen lies on the dial, a finger's slop around in millimetres: 0 its -, 1 its + (2 mm
-   around), 2 its ring (all of the box outside it, and 3 mm inside it); -1 its middle */
+   around), 2 its ring (3 mm inside it and all of the box outside it, along the sweep and 3 mm past its ends); -1 its
+   middle, or the gap of the sweep, where nothing is set */
 static int dial_zone(const dgx_ui_t *ui, int i, int x, int y)
 {
     ring_t r;
     dial_laid(ui, i, &r);
     const int button = button_at(&r, x, y, 2 * dgx_ui_mm(ui, 2));
     if (button >= 0) return button;
-    const int32_t dx = 2 * x + 1 - r.cx2, dy = 2 * y + 1 - r.cy2, near = r.disc ? 0 : r.inner - 2 * dgx_ui_mm(ui, 3);
-    return near <= 0 || dx * dx + dy * dy >= near * near ? 2 : -1;
+    const int32_t slop = 2 * dgx_ui_mm(ui, 3), dx = 2 * x + 1 - r.cx2, dy = 2 * y + 1 - r.cy2, near = r.disc ? 0 : r.inner - slop;
+    if (near > 0 && dx * dx + dy * dy < near * near) return -1;
+    float       span;
+    const float turned = dial_turned(ui, i, x, y, &span);
+    const float past   = (float)slop * 57.2957795f / (float)(r.outer + r.inner > 0 ? (r.outer + r.inner) / 2 : 1); /* 3 mm on the ring's middle */
+    return turned <= span + past || turned >= 360.0f - past ? 2 : -1;
 }
 
 /* the value at the angle of a point of the tree's screen: within the sweep by the angle, in the gap the nearer end;
    on the widget's step from min */
 static int dial_value(const dgx_ui_t *ui, int i, int x, int y)
 {
-    const dgx_ui_node_t      *n     = dgx_ui_node(ui, i);
-    const dgx_ui_widget_t    *w     = n->widget;
-    const dgx_ui_ring_look_t *p     = w->look->params;
-    const float               dx    = (float)(2 * (x - n->x) + 1 - n->w), dy = (float)(2 * (y - n->y) + 1 - n->h);
-    const float               angle = atan2f(dx, -dy) * 57.2957795f; /* clockwise from the top */
-    const int                 sweep = p->sweep < -360 ? -360 : p->sweep > 360 ? 360 : p->sweep;
-    const float               span  = (float)(sweep < 0 ? -sweep : sweep);
+    const dgx_ui_widget_t *w = dgx_ui_node(ui, i)->widget;
+    float                  span;
+    float                  turned = dial_turned(ui, i, x, y, &span);
     if (span <= 0 || w->max <= w->min) return w->min;
-    float turned = fmodf(sweep < 0 ? (float)p->start - angle : angle - (float)p->start, 360.0f);
-    if (turned < 0) turned += 360.0f;
     if (turned > span) turned = turned - span < 360.0f - turned ? span : 0.0f;
     int value = w->min + (int)lroundf(turned / span * (float)(w->max - w->min));
     if (w->step > 1) value = w->min + (value - w->min + w->step / 2) / w->step * w->step;
