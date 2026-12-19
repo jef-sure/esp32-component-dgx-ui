@@ -427,7 +427,7 @@ static bool looks(appearance_load_t *A)
         A->read.json.pos = end;
         if (look) {
             *look        = (dgx_ui_look_t){.draw = A->names->draws[draw].draw, .params = params, .fill = (uint8_t)fill,
-                                          .behavior = described ? described->behavior : NULL};
+                                          .behavior = described ? described->behavior : NULL, .shape = described ? described->shape : NULL};
             table[count] = (dgx_ui_look_name_t){name, look};
         }
     }

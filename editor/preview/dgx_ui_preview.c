@@ -207,9 +207,13 @@ static const dgx_ui_look_name_t library_look_objects[] = {
 static const dgx_ui_draw_name_t library_draw_functions[] = {
 #define DRAW(word, type) DGX_UI_DRAW_NAME(word),
 #define COUNT(type, member, count)
+#define SHAPED(word)
+#define BEHAVED(word)
 #include "library_draws.h"
 #undef DRAW
 #undef COUNT
+#undef SHAPED
+#undef BEHAVED
 };
 
 /* the library's look a C names, "&dgx_ui_look_<word>"; NULL else */

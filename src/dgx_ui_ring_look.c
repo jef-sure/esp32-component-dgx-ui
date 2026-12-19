@@ -18,6 +18,8 @@
  *      Author: Anton Petrusevich
  */
 
+#include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "dgx_draw.h"
@@ -109,6 +111,9 @@ typedef struct ring_t {
     int                        bands;          /* bands by place read */
     lit_t                      band[BANDS_READ];
     bool                       ring_only;      /* the pixels of the ring alone, the paper left as it is: a spinner turned */
+    int                        buttons;        /* 2 with its buttons - and + in the gap of the sweep, else 0 */
+    int32_t                    bx2[2], by2[2], br2; /* their middles and their radius, in halves of a pixel */
+    int16_t                    bbox[2][4];     /* their squares, x0, y0 and x1, y1 past them, in pixels */
 } ring_t;
 
 /* the value's lighting: within min..max, none at min, all at max */
@@ -177,7 +182,7 @@ typedef struct run_t {
     int start, end, cls;
 } run_t;
 
-static void emit(const ring_t *r, int y, int x0, int x1, int cls, int child);
+static void emit(const ring_t *r, int y, int x0, int x1, int cls);
 
 /* pixels from a to b of one class added to the run, which is laid when the next ones differ; at the row's end a class
    of -1 lays the last */
@@ -187,7 +192,7 @@ static void add_run(const ring_t *r, int y, run_t *run, int a, int b, int cls)
         run->end = b;
         return;
     }
-    if (run->cls >= 0 && run->end > run->start) emit(r, y, run->start, run->end, run->cls, r->n->child);
+    if (run->cls >= 0 && run->end > run->start) emit(r, y, run->start, run->end, run->cls);
     *run = (run_t){a, b, cls};
 }
 
@@ -215,15 +220,45 @@ static void lay(const ring_t *r, int y, int x0, int x1, int cls)
     dgx_ui_lay_paper(r->paint, cls == AROUND ? r->p->paper : (uint8_t)cls, x0, y, x1 - x0, 1);
 }
 
-/* a run of a row less the children on that row, from `child` on: what lies under a child is the child's */
-static void emit(const ring_t *r, int y, int x0, int x1, int cls, int child)
+/* a box of no look: the ring lies under it, and only its children draw themselves */
+static bool plain_box(const dgx_ui_node_t *k)
 {
-    for (; x0 < x1 && child >= 0; child = dgx_ui_at(r->ui, child)->next) {
+    return k->widget->kind == DGX_UI_BOX && !k->widget->look;
+}
+
+enum { COVERS = 12 }; /* the children on one row a run is cut by: past them, the ring draws under them too */
+
+/* the spans on row y, between x0 and x1, of the children from `child` on that draw themselves, a plain box's children in
+   its place; count: those found before */
+static int covers_of(const ring_t *r, int y, int x0, int x1, int child, int cover[][2], int count)
+{
+    for (; child >= 0 && count < COVERS; child = dgx_ui_at(r->ui, child)->next) {
         const dgx_ui_node_t *k = dgx_ui_at(r->ui, child);
         if ((k->state.bits & DGX_UI_HIDDEN) || !dgx_ui_look_of(k->widget)) continue; /* covers nothing */
         if (y < k->y || y >= k->y + k->h || k->x >= x1 || k->x + k->w <= x0) continue;
-        if (k->x > x0) emit(r, y, x0, k->x, cls, k->next); /* left of it, past the children before it already */
-        x0 = k->x + k->w;
+        if (plain_box(k)) count = covers_of(r, y, x0, x1, k->child, cover, count);
+        else cover[count][0] = k->x, cover[count][1] = k->x + k->w, ++count;
+    }
+    return count;
+}
+
+/* a run of a row less the children on that row that draw themselves: what lies under such a child is the child's;
+   under a box of no look it is the ring's. All of it when the ring is drawn again as its children's paper */
+static void emit(const ring_t *r, int y, int x0, int x1, int cls)
+{
+    int cover[COVERS + 2][2];
+    int count = r->paint->under_all ? 0 : covers_of(r, y, x0, x1, r->n->child, cover, 0);
+    for (int k = 0; k < r->buttons; ++k) /* the buttons draw their own squares */
+        if (y >= r->bbox[k][1] && y < r->bbox[k][3] && r->bbox[k][0] < x1 && r->bbox[k][2] > x0)
+            cover[count][0] = r->bbox[k][0], cover[count][1] = r->bbox[k][2], ++count;
+    for (int a = 1; a < count; ++a) /* from the left */
+        for (int b = a; b > 0 && cover[b][0] < cover[b - 1][0]; --b) {
+            const int x = cover[b][0], e = cover[b][1];
+            cover[b][0] = cover[b - 1][0], cover[b][1] = cover[b - 1][1], cover[b - 1][0] = x, cover[b - 1][1] = e;
+        }
+    for (int k = 0; k < count && x0 < x1; ++k) {
+        if (cover[k][0] > x0) lay(r, y, x0, cover[k][0] < x1 ? cover[k][0] : x1, cls);
+        if (cover[k][1] > x0) x0 = cover[k][1];
     }
     if (x0 < x1) lay(r, y, x0, x1, cls);
 }
@@ -271,12 +306,11 @@ static void row(const ring_t *r, int y, int x0, int x1, const lit_t *now, const 
         cut[++parts] = ox1 + 1, kind[parts - 1] = 1;
     }
     cut[++parts] = x1, kind[parts - 1] = 0;
-    const int child = r->n->child;
     for (int k = 0; k < parts; ++k) {
         const int a = cut[k] < x0 ? x0 : cut[k] > x1 ? x1 : cut[k], b = cut[k + 1] < x0 ? x0 : cut[k + 1] > x1 ? x1 : cut[k + 1];
         if (b <= a) continue;
         if (!kind[k]) {
-            if (!drawn && !r->ring_only) emit(r, y, a, b, AROUND, child); /* the paper never changes with the value */
+            if (!drawn && !r->ring_only) emit(r, y, a, b, AROUND); /* the paper never changes with the value */
             continue;
         }
         /* the part cut where the middle column is: left of it, on it, right of it */
@@ -334,6 +368,7 @@ static void arc_box(const ring_t *r, int32_t a0, int32_t a1, int *x0, int *y0, i
 enum { SUB = 4 };
 struct dgx_ui_ring_soft_t {
     void (*row)(const ring_t *r, int y, int x0, int x1, const lit_t *now, const lit_t *drawn);
+    void (*mixed)(const ring_t *r, int x, int y, const int16_t *classes); /* a pixel of an edge, a button's too */
 };
 
 static int class_at(const ring_t *r, int32_t dx, int32_t dy, int32_t outer2, int32_t inner2, const lit_t *lit)
@@ -352,15 +387,25 @@ static void samples_of(const ring_t *r, int32_t cx, int32_t cy, const lit_t *lit
             classes[k] = (int16_t)class_at(r, cx * SUB + 2 * i + 1 - SUB, cy * SUB + 2 * j + 1 - SUB, outer * outer, inner * inner, lit);
 }
 
-/* whether a pixel of the tree's screen lies under a child of the ring, which draws it */
-static bool under_child(const ring_t *r, int x, int y)
+/* whether a pixel of the tree's screen lies under a child from `child` on that draws itself, a plain box's children in
+   its place */
+static bool covered(const ring_t *r, int child, int x, int y)
 {
-    for (int child = r->n->child; child >= 0; child = dgx_ui_at(r->ui, child)->next) {
+    for (; child >= 0; child = dgx_ui_at(r->ui, child)->next) {
         const dgx_ui_node_t *k = dgx_ui_at(r->ui, child);
-        if (!(k->state.bits & DGX_UI_HIDDEN) && dgx_ui_look_of(k->widget) && x >= k->x && x < k->x + k->w && y >= k->y && y < k->y + k->h)
-            return true;
+        if ((k->state.bits & DGX_UI_HIDDEN) || !dgx_ui_look_of(k->widget) || x < k->x || x >= k->x + k->w || y < k->y || y >= k->y + k->h) continue;
+        if (!plain_box(k) || covered(r, k->child, x, y)) return true;
     }
     return false;
+}
+
+/* whether a pixel of the tree's screen lies under a child of the ring, which draws it; none when the ring is drawn
+   again as its children's paper */
+static bool under_child(const ring_t *r, int x, int y)
+{
+    for (int k = 0; k < r->buttons; ++k) /* a button's square is the button's */
+        if (x >= r->bbox[k][0] && x < r->bbox[k][2] && y >= r->bbox[k][1] && y < r->bbox[k][3]) return true;
+    return !r->paint->under_all && covered(r, r->n->child, x, y);
 }
 
 /* a colour's channels in the screen's format; false when its pixel is not of channels */
@@ -372,10 +417,9 @@ static bool channels_of(uint8_t bits, uint32_t c, uint32_t ch[3])
     return true;
 }
 
-/* a pixel of an edge: the mean of its samples' colours */
-static void put_mixed(const ring_t *r, int x, int y, const int16_t *classes)
+/* a pixel of an edge: the mean of its samples' colours, wherever it lies */
+static void mixed_at(const ring_t *r, int x, int y, const int16_t *classes)
 {
-    if (under_child(r, x, y)) return;
     dgx_ui_paint_t *paint = r->paint;
     dgx_screen_t   *scr   = paint->scr;
     const uint8_t   bits  = scr->color_bits, paper = r->p->paper;
@@ -427,6 +471,12 @@ static void put_mixed(const ring_t *r, int x, int y, const int16_t *classes)
     dgx_set_pixel(scr, x - paint->ox, y - paint->oy, color);
 }
 
+/* a pixel of an edge of the ring: the mean of its samples' colours, but under a child or a button */
+static void put_mixed(const ring_t *r, int x, int y, const int16_t *classes)
+{
+    if (!under_child(r, x, y)) mixed_at(r, x, y, classes);
+}
+
 /* a row of the box from x0 to x1, soft: the paper well outside the outer circle and well inside the inner laid in
    runs, each pixel between by its corners and centre */
 static void soft_row(const ring_t *r, int y, int x0, int x1, const lit_t *now, const lit_t *drawn)
@@ -464,7 +514,7 @@ static void soft_row(const ring_t *r, int y, int x0, int x1, const lit_t *now, c
     add_run(r, y, &run, x1, x1, -1);
 }
 
-const dgx_ui_ring_soft_t dgx_ui_ring_soft = {.row = soft_row};
+const dgx_ui_ring_soft_t dgx_ui_ring_soft = {.row = soft_row, .mixed = mixed_at};
 
 /* the ring of the box laid: in its middle, as large as its lesser side, `width` points wide, its sweep from `start`
    over `sweep` degrees clockwise, a counter-clockwise one mirrored; in halves of a pixel. This and rows_of() are put
@@ -481,6 +531,89 @@ __attribute__((always_inline)) static inline void ring_laid(ring_t *r, int width
     if (sweep > 360) sweep = 360;
     r->start = start * DEGREE, r->sweep = sweep * DEGREE, r->full = sweep == 360;
     r->from = ray_at(r->start), r->to = ray_at(r->start + r->sweep), r->wraps = before(&r->to, &r->from);
+}
+
+/* a length in halves of a pixel to pixels: the first pixel whose edge is at or after it, the first wholly past it */
+static int pixel_from(int32_t halves)
+{
+    return halves >= 0 ? halves / 2 : -((1 - halves) / 2);
+}
+static int pixel_past(int32_t halves)
+{
+    return halves >= 0 ? (halves + 1) / 2 : -((-halves) / 2);
+}
+
+/* its buttons - and + in the gap of the sweep, by the start and by the end: round, within the outer circle, as large
+   as the gap lets them be and at most a fifth of the circle's width; none for a gap under 40 degrees */
+static void buttons_laid(ring_t *r)
+{
+    const dgx_ui_ring_look_t *p     = r->p;
+    const int32_t             sweep = p->sweep < -360 ? -360 : p->sweep > 360 ? 360 : p->sweep;
+    const int32_t             gap   = 360 - (sweep < 0 ? -sweep : sweep), turn = sweep < 0 ? -1 : 1;
+    if (!p->buttons || gap < 40) return;
+    int32_t radius = r->outer / 5, middle = r->outer - radius - 2; /* their radius, the circle of their middles */
+    const int32_t fits = (int32_t)((int64_t)middle * sine_of((gap / 4 - 3) * DEGREE) / 32767); /* clear of the ends */
+    if (radius > fits) radius = fits, middle = r->outer - radius - 2;
+    if (radius < 6) return;
+    const int32_t angles[2] = {p->start - turn * gap / 4, p->start + sweep + turn * gap / 4};
+    for (int k = 0; k < 2; ++k) {
+        const int32_t a = angles[k] * DEGREE;
+        r->bx2[k] = r->cx2 + (int32_t)((int64_t)middle * sine_of(a) / 32767);
+        r->by2[k] = r->cy2 - (int32_t)((int64_t)middle * sine_of(a + QUARTER) / 32767);
+        r->bbox[k][0] = (int16_t)pixel_from(r->bx2[k] - radius - 1), r->bbox[k][1] = (int16_t)pixel_from(r->by2[k] - radius - 1);
+        r->bbox[k][2] = (int16_t)pixel_past(r->bx2[k] + radius + 1), r->bbox[k][3] = (int16_t)pixel_past(r->by2[k] + radius + 1);
+    }
+    r->br2 = radius, r->buttons = 2;
+}
+
+/* the class of a point of button k, x and y from its middle in halves of a pixel times SUB: its sign, its face, or
+   the paper around it */
+static int button_class(const ring_t *r, int k, int32_t x, int32_t y, int face, int sign)
+{
+    const int32_t radius = r->br2 * SUB, length = radius * 11 / 20, thick = radius / 9 > SUB ? radius / 9 : SUB;
+    if (x * x + y * y > radius * radius) return AROUND;
+    const int32_t ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
+    return (ay <= thick && ax <= length) || (k == 1 && ax <= thick && ay <= length) ? sign : face;
+}
+
+/* the buttons, each its square within the clip and the box, every pixel once: the face `track` and the sign `fill`,
+   the other way round on the one the finger holds */
+static void buttons_drawn(const ring_t *r, int pressed)
+{
+    dgx_ui_paint_t      *paint = r->paint;
+    const dgx_ui_node_t *n     = r->n;
+    int                  cx, cy, cw, ch;
+    dgx_screen_clip_get(paint->scr, &cx, &cy, &cw, &ch);
+    cx += paint->ox, cy += paint->oy;
+    for (int k = 0; k < r->buttons; ++k) {
+        const int face = k == pressed ? r->p->fill : r->p->track, sign = k == pressed ? r->p->track : r->p->fill;
+        const int x0 = DGX_MAX(DGX_MAX(r->bbox[k][0], cx), n->x), x1 = DGX_MIN(DGX_MIN(r->bbox[k][2], cx + cw), n->x + n->w);
+        const int y0 = DGX_MAX(DGX_MAX(r->bbox[k][1], cy), n->y), y1 = DGX_MIN(DGX_MIN(r->bbox[k][3], cy + ch), n->y + n->h);
+        for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x) {
+                const int32_t dx = (2 * x + 1 - r->bx2[k]) * SUB, dy = (2 * y + 1 - r->by2[k]) * SUB;
+                int16_t       classes[SUB * SUB];
+                bool          one = true;
+                for (int j = 0, s = 0; j < SUB; ++j)
+                    for (int i = 0; i < SUB; ++i, ++s) {
+                        classes[s] = r->p->soft ? (int16_t)button_class(r, k, dx + 2 * i + 1 - SUB, dy + 2 * j + 1 - SUB, face, sign)
+                                                : (int16_t)button_class(r, k, dx, dy, face, sign);
+                        one = one && classes[s] == classes[0];
+                    }
+                if (!one) r->p->soft->mixed(r, x, y, classes);
+                else dgx_ui_lay_paper(paint, classes[0] == AROUND ? r->p->paper : (uint8_t)classes[0], x, y, 1, 1);
+            }
+    }
+}
+
+/* the button a point of the tree's screen lies on, the finger's slop around it; -1 none */
+static int button_at(const ring_t *r, int x, int y, int32_t slop)
+{
+    for (int k = 0; k < r->buttons; ++k) {
+        const int32_t dx = 2 * x + 1 - r->bx2[k], dy = 2 * y + 1 - r->by2[k], reach = r->br2 + slop;
+        if (dx * dx + dy * dy <= reach * reach) return k;
+    }
+    return -1;
 }
 
 /* the rows from y0 to y1 of the columns x0 to x1, each within the clip and the box: soft or hard */
@@ -506,6 +639,7 @@ bool dgx_ui_draw_ring(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
     static atomic_bool        told; /* once for the program, every tree and task */
     dgx_ui_tell_no_place(i, n->widget, "a ring scale", &told);
     if (n->w <= 0 || n->h <= 0) return false;
+    paint->under_kit = &dgx_ui_under_kit; /* its children: a box of no look shows the ring */
     ring_t r = {.paint = paint, .ui = ui, .n = n, .p = p};
     ring_laid(&r, p->width, p->start, p->sweep);
     if (p->bands_by == DGX_UI_BANDS_BY_PLACE)
@@ -520,12 +654,180 @@ bool dgx_ui_draw_ring(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
         if (drawn.color == now.color)
             arc_box(&r, drawn.how == NONE ? 0 : drawn.angle, now.how == NONE ? 0 : now.angle, &x0, &y0, &x1, &y1);
     }
+    buttons_laid(&r);
     rows_of(&r, x0, y0, x1, y1, &now, moved ? &drawn : NULL);
+    if (r.buttons && !moved) /* the one the finger went down on drawn held */
+        buttons_drawn(&r, dgx_ui_bits_shown(ui, n) & DGX_UI_PRESSED ? button_at(&r, ui->press_x, ui->press_y, 0) : -1);
     return false;
 }
 
 static const dgx_ui_ring_look_t ring_default = {.fill = 3, .track = 2, .paper = DGX_UI_PAPER, .width = 3, .start = -135, .sweep = 270, .bands_by = DGX_UI_BANDS_BY_PLACE};
-const dgx_ui_look_t             dgx_ui_look_ring = {.draw = dgx_ui_draw_ring, .params = &ring_default, .fill = DGX_UI_PAPER};
+/* ---- the shape of a ring: the room inside its inner circle, the whole disc of a disc ---- */
+
+/* the half of the circle's chord across the farthest of two lines from its middle, a and b in halves of a pixel from
+   it; -1 when that line does not cross it */
+static int32_t half_chord(int32_t radius, int32_t a, int32_t b)
+{
+    const int32_t far = (a < 0 ? -a : a) > (b < 0 ? -b : b) ? (a < 0 ? -a : a) : (b < 0 ? -b : b);
+    return far >= radius ? -1 : root_of(radius * radius - far * far);
+}
+
+/* a pixel's edge in halves to a pixel: the first within the span from lo, the first past it from hi */
+static int first_within(int32_t lo2)
+{
+    return lo2 >= 0 ? (lo2 + 1) / 2 : -((-lo2) / 2);
+}
+static int first_past(int32_t hi2)
+{
+    return hi2 >= 0 ? hi2 / 2 : -((1 - hi2) / 2);
+}
+
+/* the room of a ring `width` points wide in the box of node i, as dgx_ui_shape_t::box answers, above the row `floor` */
+static bool circle_room(const dgx_ui_t *ui, int i, int width, int floor, int *y0, int *y1, int *x0, int *x1)
+{
+    const dgx_ui_node_t *n    = dgx_ui_node(ui, i);
+    const int32_t        side = n->w < n->h ? n->w : n->h, inner = side - dgx_ui_points(ui, 2 * width);
+    const int32_t        radius = inner > 0 ? inner : side, cx2 = 2 * n->x + n->w, cy2 = 2 * n->y + n->h; /* in halves */
+    if (radius <= 0) return false;
+    const bool ask_y = *y0 == DGX_UI_SHAPE_ASK, ask_x = *x0 == DGX_UI_SHAPE_ASK;
+    if (ask_y && ask_x) {
+        *x0 = first_within(cx2 - radius), *x1 = first_past(cx2 + radius), *y0 = first_within(cy2 - radius), *y1 = first_past(cy2 + radius);
+        if (*y1 > floor) *y1 = floor;
+        return *y1 > *y0;
+    }
+    if (!ask_y) { /* across the rows: where the room begins and ends, or whether the columns given lie within it */
+        if (*y1 > floor) return false;
+        const int32_t half = half_chord(radius, 2 * *y0 - cy2, 2 * *y1 - cy2);
+        if (half < 0) return false;
+        const int from = first_within(cx2 - half), to = first_past(cx2 + half);
+        if (!ask_x) return *x0 >= from && *x1 <= to;
+        *x0 = from, *x1 = to;
+        return to > from;
+    }
+    const int32_t half = half_chord(radius, 2 * *x0 - cx2, 2 * *x1 - cx2); /* down the columns: the rows they lie within */
+    if (half < 0) return false;
+    *y0 = first_within(cy2 - half), *y1 = first_past(cy2 + half);
+    if (*y1 > floor) *y1 = floor;
+    return *y1 > *y0;
+}
+
+static bool ring_room(const dgx_ui_look_t *look, const dgx_ui_t *ui, int i, int *y0, int *y1, int *x0, int *x1)
+{
+    const dgx_ui_ring_look_t *p = look->params;
+    ring_t                    r = {.ui = (dgx_ui_t *)ui, .n = dgx_ui_node(ui, i), .p = p};
+    int                       floor = INT16_MAX; /* above its buttons */
+    if (p->buttons) {
+        ring_laid(&r, p->width, p->start, p->sweep);
+        buttons_laid(&r);
+        for (int k = 0; k < r.buttons; ++k)
+            if (r.bbox[k][1] < floor) floor = r.bbox[k][1];
+    }
+    return circle_room(ui, i, p->width, floor, y0, y1, x0, x1);
+}
+
+const dgx_ui_shape_t dgx_ui_shape_ring = {.box = ring_room, .lay = dgx_ui_shape_lay};
+const dgx_ui_shape_t dgx_ui_shape_ring_dial = {.box = ring_room, .lay = dgx_ui_shape_lay};
+
+/* ---- a dial: a ring scale the finger and the keys work ---- */
+
+bool dgx_ui_draw_ring_dial(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
+{
+    return dgx_ui_draw_ring(look, paint, ui, i, now_ms);
+}
+
+/* the dial laid as it is drawn, its buttons too */
+static void dial_laid(const dgx_ui_t *ui, int i, ring_t *r)
+{
+    const dgx_ui_node_t *n = dgx_ui_node(ui, i);
+    *r                     = (ring_t){.ui = (dgx_ui_t *)ui, .n = n, .p = n->widget->look->params};
+    ring_laid(r, r->p->width, r->p->start, r->p->sweep);
+    buttons_laid(r);
+}
+
+/* where a point of the tree's screen lies on the dial, a finger's slop around in millimetres: 0 its -, 1 its + (2 mm
+   around), 2 its ring (all of the box outside it, and 3 mm inside it); -1 its middle */
+static int dial_zone(const dgx_ui_t *ui, int i, int x, int y)
+{
+    ring_t r;
+    dial_laid(ui, i, &r);
+    const int button = button_at(&r, x, y, 2 * dgx_ui_mm(ui, 2));
+    if (button >= 0) return button;
+    const int32_t dx = 2 * x + 1 - r.cx2, dy = 2 * y + 1 - r.cy2, near = r.disc ? 0 : r.inner - 2 * dgx_ui_mm(ui, 3);
+    return near <= 0 || dx * dx + dy * dy >= near * near ? 2 : -1;
+}
+
+/* the value at the angle of a point of the tree's screen: within the sweep by the angle, in the gap the nearer end;
+   on the widget's step from min */
+static int dial_value(const dgx_ui_t *ui, int i, int x, int y)
+{
+    const dgx_ui_node_t      *n     = dgx_ui_node(ui, i);
+    const dgx_ui_widget_t    *w     = n->widget;
+    const dgx_ui_ring_look_t *p     = w->look->params;
+    const float               dx    = (float)(2 * (x - n->x) + 1 - n->w), dy = (float)(2 * (y - n->y) + 1 - n->h);
+    const float               angle = atan2f(dx, -dy) * 57.2957795f; /* clockwise from the top */
+    const int                 sweep = p->sweep < -360 ? -360 : p->sweep > 360 ? 360 : p->sweep;
+    const float               span  = (float)(sweep < 0 ? -sweep : sweep);
+    if (span <= 0 || w->max <= w->min) return w->min;
+    float turned = fmodf(sweep < 0 ? (float)p->start - angle : angle - (float)p->start, 360.0f);
+    if (turned < 0) turned += 360.0f;
+    if (turned > span) turned = turned - span < 360.0f - turned ? span : 0.0f;
+    int value = w->min + (int)lroundf(turned / span * (float)(w->max - w->min));
+    if (w->step > 1) value = w->min + (value - w->min + w->step / 2) / w->step * w->step;
+    return value;
+}
+
+/* a step of the value: by the widget's step, 1 when it has none */
+static void dial_step(dgx_ui_t *ui, int i, int way)
+{
+    const dgx_ui_node_t *n = dgx_ui_node(ui, i);
+    dgx_ui_set_value_as_user(ui, i, dgx_ui_value_of(n) + way * (n->widget->step > 0 ? n->widget->step : 1));
+}
+
+static void dial_down(dgx_ui_t *ui, int i, int x, int y)
+{
+    const dgx_ui_node_t *n    = dgx_ui_node(ui, i);
+    const int            zone = dial_zone(ui, i, n->x + x, n->y + y);
+    if (zone == 2) dgx_ui_set_value_as_user(ui, i, dial_value(ui, i, n->x + x, n->y + y));
+    else if (zone >= 0) dial_step(ui, i, zone ? 1 : -1);
+}
+
+/* a finger that went down on the ring drags the value, and so does one that went down in the middle once it comes to
+   the ring; one on a button keeps its click */
+static bool dial_move(dgx_ui_t *ui, int i, int x, int y)
+{
+    const dgx_ui_node_t *n     = dgx_ui_node(ui, i);
+    const int            began = dial_zone(ui, i, ui->press_x, ui->press_y);
+    if (began == 0 || began == 1) return false;
+    if (began < 0 && !dgx_ui_dragging(ui) && dial_zone(ui, i, n->x + x, n->y + y) != 2) return false;
+    dgx_ui_set_value_as_user(ui, i, dial_value(ui, i, n->x + x, n->y + y));
+    return true;
+}
+
+/* held: a button steps again; the ring, or the middle, does not */
+static bool dial_held(dgx_ui_t *ui, int i)
+{
+    const int zone = dial_zone(ui, i, ui->press_x, ui->press_y);
+    if (zone != 0 && zone != 1) return false;
+    dial_step(ui, i, zone ? 1 : -1);
+    return true;
+}
+
+static bool dial_key(dgx_ui_t *ui, int i, int key)
+{
+    if (key != DGX_UI_KEY_MORE && key != DGX_UI_KEY_LESS) return false;
+    dial_step(ui, i, key == DGX_UI_KEY_MORE ? 1 : -1);
+    return true;
+}
+
+const dgx_ui_behavior_t dgx_ui_ring_dial_behavior = {.flags = DGX_UI_BEHAVIOR_FOCUS, .down = dial_down, .move = dial_move, .key = dial_key, .held = dial_held};
+
+static const dgx_ui_ring_look_t dial_default = {.fill = 3, .track = 2, .paper = DGX_UI_PAPER, .width = 8, .start = -135, .sweep = 270,
+                                                .bands_by = DGX_UI_BANDS_BY_PLACE, .buttons = true};
+const dgx_ui_look_t             dgx_ui_look_ring_dial = {.draw = dgx_ui_draw_ring_dial, .params = &dial_default, .fill = DGX_UI_PAPER,
+                                                    .behavior = &dgx_ui_ring_dial_behavior, .shape = &dgx_ui_shape_ring_dial};
+
+
+const dgx_ui_look_t             dgx_ui_look_ring = {.draw = dgx_ui_draw_ring, .params = &ring_default, .fill = DGX_UI_PAPER, .shape = &dgx_ui_shape_ring};
 
 /* ---- a spinner: an arc of the ring that turns by itself ---- */
 
@@ -534,6 +836,7 @@ bool dgx_ui_draw_spinner(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_u
     const dgx_ui_node_t         *n = dgx_ui_node(ui, i);
     const dgx_ui_spinner_look_t *p = look->params;
     if (n->w <= 0 || n->h <= 0) return false;
+    paint->under_kit = &dgx_ui_under_kit;
     /* the place of the arc: a step of the turn by the time, the same in every part and every tree drawn at that time */
     const uint32_t steps   = p->steps ? p->steps : 1;
     const uint32_t step_ms = p->turn_ms / steps ? p->turn_ms / steps : 1;
@@ -555,4 +858,11 @@ bool dgx_ui_draw_spinner(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_u
 }
 
 static const dgx_ui_spinner_look_t spinner_default = {.fill = 3, .track = 2, .paper = DGX_UI_PAPER, .width = 3, .arc = 90, .steps = 24, .turn_ms = 1200};
-const dgx_ui_look_t                 dgx_ui_look_spinner = {.draw = dgx_ui_draw_spinner, .params = &spinner_default, .fill = DGX_UI_PAPER};
+static bool spinner_room(const dgx_ui_look_t *look, const dgx_ui_t *ui, int i, int *y0, int *y1, int *x0, int *x1)
+{
+    return circle_room(ui, i, ((const dgx_ui_spinner_look_t *)look->params)->width, INT16_MAX, y0, y1, x0, x1);
+}
+
+const dgx_ui_shape_t dgx_ui_shape_spinner = {.box = spinner_room, .lay = dgx_ui_shape_lay};
+
+const dgx_ui_look_t                 dgx_ui_look_spinner = {.draw = dgx_ui_draw_spinner, .params = &spinner_default, .fill = DGX_UI_PAPER, .shape = &dgx_ui_shape_spinner};

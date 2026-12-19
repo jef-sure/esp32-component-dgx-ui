@@ -95,6 +95,12 @@ extern void (*_Atomic dgx_ui_tick_prune)(dgx_ui_t *ui);
    the top of the column: for a scrolling box's behaviour, which then moves them to its offset */
 void dgx_ui_lay_children(dgx_ui_t *ui, int i, int narrower);
 
+/* for the layout of a shape (dgx_ui_shape.c): a column's gap in pixels, a percent of a length, a node placed as the
+   layout places one, marked where it moved */
+int  dgx_ui_column_gap(const dgx_ui_t *ui, const dgx_ui_node_t *n);
+int  dgx_ui_percent_of(int length, int32_t percent);
+void dgx_ui_place(dgx_ui_t *ui, int i, int x, int y, int w, int h);
+
 /* a box's pad in pixels; whether widget i takes the focus now: for the scrolling boxes */
 int  dgx_ui_pad(const dgx_ui_t *ui, const dgx_ui_node_t *n);
 bool dgx_ui_focusable(const dgx_ui_t *ui, int i);

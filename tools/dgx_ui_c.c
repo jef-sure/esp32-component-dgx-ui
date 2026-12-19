@@ -110,14 +110,45 @@ enum { FORMAT = 1 };
 /* the member each list of bands keeps its count in: made at the tool's build from src/dgx_ui_params.c */
 #define DRAW(word, type)
 #define COUNT(type, member, count) {#type, #member, #count},
+#define SHAPED(word)
+#define BEHAVED(word)
 static const struct {
     const char *type, *member, *count;
 } library_counts[] = {
 #include "library_draws.h"
 };
+#undef COUNT
+#undef SHAPED
+#undef BEHAVED
+enum { LIBRARY_COUNT_COUNT = sizeof library_counts / sizeof *library_counts };
+
+/* the draws whose looks carry a shape, dgx_ui_shape_<word>, and a behaviour, dgx_ui_<word>_behavior: made at the
+   tool's build from src/dgx_ui_params.c */
+#define COUNT(type, member, count)
+#define SHAPED(word) #word,
+#define BEHAVED(word)
+static const char *const library_shaped[] = {
+#include "library_draws.h"
+    NULL};
+#undef SHAPED
+#undef BEHAVED
+#define SHAPED(word)
+#define BEHAVED(word) #word,
+static const char *const library_behaved[] = {
+#include "library_draws.h"
+    NULL};
 #undef DRAW
 #undef COUNT
-enum { LIBRARY_COUNT_COUNT = sizeof library_counts / sizeof *library_counts };
+#undef SHAPED
+#undef BEHAVED
+
+/* whether a word is of a list of the library's */
+static bool listed(const char *const *list, const char *word)
+{
+    for (int k = 0; list[k]; ++k)
+        if (strcmp(list[k], word) == 0) return true;
+    return false;
+}
 
 /* DGX's colours by their names, in the order of its dgx_colors.h: the names read at the tool's build, the values DGX's macros */
 #define COLOR(name) {#name, DGX_##name(DGX_RGB_24)},
@@ -1279,10 +1310,13 @@ static void write_appearance(const char *directory, const char *const *headers, 
             const entry_t       *draw  = &appearance_tables[A_DRAW].entries[(uintptr_t)look->draw - (uintptr_t)draw_stand];
             char                *fill  = look->fill == DGX_UI_PAPER ? copy_of("DGX_UI_PAPER") : color_c(look->fill);
             char                *param = look->params ? printed("&%s_params_%d", p, k) : copy_of("NULL");
-            /* a scrolling box's draw: its looks carry the library's behaviour */
-            out(&c_file, "    {.draw = %s, .params = %s, .fill = %s%s},  /* ", draw->c, param, fill, look->behavior ? ", .behavior = &dgx_ui_scroll_behavior" : ""),
+            /* a draw whose looks carry the library's behaviour (a scrolling box, a dial), or its shape (a ring) */
+            const char *word     = draw->library >= 0 ? library_draws[draw->library].word : NULL;
+            char       *behavior = word && listed(library_behaved, word) ? printed(", .behavior = &dgx_ui_%s_behavior", word) : copy_of("");
+            char       *shape    = word && listed(library_shaped, word) ? printed(", .shape = &dgx_ui_shape_%s", word) : copy_of("");
+            out(&c_file, "    {.draw = %s, .params = %s, .fill = %s%s%s},  /* ", draw->c, param, fill, behavior, shape),
                 out_string(&c_file, appearance.looks[k].name), out(&c_file, " */\n");
-            free(fill), free(param);
+            free(fill), free(param), free(behavior), free(shape);
         }
         out(&c_file, "};\n");
     }

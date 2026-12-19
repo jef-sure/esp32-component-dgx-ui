@@ -64,7 +64,8 @@ static const dgx_ui_field_t ring_fields[]    = {COLOR(dgx_ui_ring_look_t, fill),
                                                 DGX_UI_NUMBER_FIELD(dgx_ui_ring_look_t, sweep, -360, 360),
                                                 DGX_UI_WORD_FIELD(dgx_ui_ring_look_t, bands_by, bands_by),
                                                 DGX_UI_BANDS_FIELD(dgx_ui_ring_look_t, bands, band_count),
-                                                DGX_UI_PART_FIELD(dgx_ui_ring_look_t, soft, PART(dgx_ui_ring_soft))};
+                                                DGX_UI_PART_FIELD(dgx_ui_ring_look_t, soft, PART(dgx_ui_ring_soft)),
+                                                DGX_UI_BOOL_FIELD(dgx_ui_ring_look_t, buttons)};
 
 static const dgx_ui_field_t spinner_fields[] = {COLOR(dgx_ui_spinner_look_t, fill),
                                                 COLOR(dgx_ui_spinner_look_t, track),
@@ -98,8 +99,13 @@ const dgx_ui_params_t dgx_ui_params_soft_picture   = DGX_UI_PARAMS(dgx_ui_pictur
 const dgx_ui_params_t dgx_ui_params_radio          = DGX_UI_PARAMS(dgx_ui_check_look_t, 1u << DGX_UI_RADIO, check_fields);
 const dgx_ui_params_t dgx_ui_params_checkbox       = DGX_UI_PARAMS(dgx_ui_check_look_t, 1u << DGX_UI_SWITCH, check_fields);
 const dgx_ui_params_t dgx_ui_params_level          = DGX_UI_PARAMS(dgx_ui_level_look_t, 1u << DGX_UI_OWN, level_fields);
-const dgx_ui_params_t dgx_ui_params_ring           = DGX_UI_PARAMS(dgx_ui_ring_look_t, 1u << DGX_UI_OWN, ring_fields);
-const dgx_ui_params_t dgx_ui_params_spinner        = DGX_UI_PARAMS(dgx_ui_spinner_look_t, 1u << DGX_UI_OWN, spinner_fields);
+/* the shapes of the ring and the spinner, with their draws: weak, so that what reads the descriptions alone (the
+   builder's tools) carries no draw, and a program that draws a ring has its shape */
+extern const dgx_ui_shape_t dgx_ui_shape_ring __attribute__((weak)), dgx_ui_shape_ring_dial __attribute__((weak)), dgx_ui_shape_spinner __attribute__((weak));
+extern const dgx_ui_behavior_t dgx_ui_ring_dial_behavior __attribute__((weak));
+const dgx_ui_params_t dgx_ui_params_ring           = DGX_UI_PARAMS_WITH_SHAPE(dgx_ui_ring_look_t, 1u << DGX_UI_OWN, ring_fields, &dgx_ui_shape_ring);
+const dgx_ui_params_t dgx_ui_params_ring_dial           = DGX_UI_PARAMS_WITH_BEHAVIOR_SHAPE(dgx_ui_ring_look_t, 1u << DGX_UI_OWN, ring_fields, &dgx_ui_ring_dial_behavior, &dgx_ui_shape_ring_dial);
+const dgx_ui_params_t dgx_ui_params_spinner        = DGX_UI_PARAMS_WITH_SHAPE(dgx_ui_spinner_look_t, 1u << DGX_UI_OWN, spinner_fields, &dgx_ui_shape_spinner);
 const dgx_ui_params_t dgx_ui_params_nine           = DGX_UI_PARAMS(dgx_ui_nine_look_t, 1u << DGX_UI_BOX | 1u << DGX_UI_FRAME, nine_fields);
 
 /* a style and a variant of a font: "fonts" the style's variants, "soft" the pen's DGX_PEN_SOFT, named by the format */

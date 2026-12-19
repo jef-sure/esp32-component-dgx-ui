@@ -1,0 +1,441 @@
+/*
+ * test_tcl.c <modules> <examples>: pages of dgx-ui written in the Tcl of DGX against the same pages of JSON.
+ *
+ * Each example of examples/ named here: its JSON loaded by dgx_ui_load() with the handlers of its C, and tcl/<name>.tcl,
+ * compiled into <modules>/<name>.dgxt, made by the commands of dgx_ui_tcl.h, both on the appearance of its
+ * <name>_look.json (fonts stood in), each tree drawn on a screen of 320 x 240 of its own for the whole run, as on a
+ * display, and the two held pixel to pixel after every step: as made, and after each touch the example's own scenario
+ * makes on both, the same place of the screen; and the script's variables, linked to C, held to the JSON's places.
+ *
+ * The thermostat: + pressed, whose -command writes the ring's -variable and a label by its path; the switch tapped,
+ * whose -variable the finger writes, and a second on, at which both pages tell the heating off. The controls: the
+ * switch, whose -command writes the status; the slider touched where its step rounds the value, whose -command takes
+ * the value as its last word; the
+ * timer's +; the radio On, the group of three sharing one -variable as the JSON's share one place. The menu: its tiles
+ * of pictures, -image by the program's table, stood in; the tile Light, which opens the JSON's page by the action page
+ * and the Tcl's toplevel by wm deiconify; on the page its switch and the radio Night; its <, which closes the one by
+ * the action back and the other by wm withdraw.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "check.h"
+#include "dgx_draw.h"
+#include "dgx_tcl.h"
+#include "dgx_ui_appearance.h"
+#include "dgx_ui_load.h"
+#include "dgx_ui_tcl.h"
+#include "dgx_ui_text.h"
+#include "dgx_vscreen.h"
+#include "fonts/DejaVuSansBook32.h"
+#include "fonts/TerminusTTFMedium12.h"
+
+enum { WIDE = 320, HIGH = 240, NODES = 48 };
+
+static const char *modules_dir, *examples_dir;
+
+/* ---- the appearance, its fonts stood in ---- */
+
+#define DRAW(word) DGX_UI_DRAW_NAME(word)
+static const dgx_ui_draw_name_t draws[] = {DRAW(box),    DRAW(frame), DRAW(text),   DRAW(button), DRAW(picture_button), DRAW(switch),
+                                           DRAW(slider), DRAW(radio), DRAW(choice), DRAW(ring),   DRAW(level)};
+static const dgx_ui_font_name_t fonts[] = {{"text", &TerminusTTFMedium12}, {"small", &TerminusTTFMedium12}, {"thermostat_mid", &DejaVuSansBook32}};
+static const dgx_ui_appearance_names_t appearance_names = {.draws = draws, .draw_count = sizeof draws / sizeof *draws, .fonts = fonts, .font_count = 3};
+
+/* ---- the interpreter ---- */
+
+static int script_errors;
+
+static void output(void *arg, const char *text, size_t len)
+{
+    fwrite(text, 1, len, stdout);
+}
+
+static void failed(void *arg, const char *message, const char *file, int line, const char *info)
+{
+    fprintf(stderr, "tcl: %s, line %d:\n%s\n", file ? file : "?", line, info ? info : message);
+    ++script_errors;
+}
+
+static void *read_file(const char *name, size_t *size)
+{
+    FILE *f = fopen(name, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    const long n = ftell(f);
+    rewind(f);
+    char *bytes = n >= 0 ? malloc((size_t)n + 1) : NULL;
+    if (bytes && fread(bytes, 1, (size_t)n, f) != (size_t)n) free(bytes), bytes = NULL;
+    fclose(f);
+    if (bytes) bytes[n] = 0, *size = (size_t)n;
+    return bytes;
+}
+
+/* ---- an example on both sides ---- */
+
+typedef struct {
+    char                    *module, *page, *look;
+    size_t                   module_size, page_size, look_size;
+    void                    *look_memory, *page_memory;
+    dgx_ui_appearance_t      appearance;
+    uint32_t                 colors[16];
+    dgx_ui_node_t            json_nodes[NODES], tcl_nodes[NODES];
+    dgx_ui_t                 json_ui, tcl_ui;
+    dgx_tcl_memory_t         memory;
+    dgx_tcl_t                tcl;
+    dgx_tcl_unit_t           unit;
+    dgx_ui_tcl_t             set;
+    dgx_screen_t            *json_screen, *tcl_screen;
+    dgx_ui_load_names_t      tables;
+} both_t;
+
+/* a second page of JSON of the example, loaded into a tree of its own on the same tables; its memory returned */
+static void *load_page(both_t *b, const char *file, dgx_ui_t *tree)
+{
+    char path[512];
+    size_t size;
+    snprintf(path, sizeof path, "%s/%s", examples_dir, file);
+    char *text = read_file(path, &size);
+    if (!text) {
+        fprintf(stderr, "test_tcl: %s cannot be read\n", path);
+        ++check_failures;
+        return NULL;
+    }
+    dgx_ui_load_need_t  need;
+    dgx_ui_load_error_t err;
+    void               *memory = NULL;
+    CHECK(dgx_ui_load_need(text, size, &b->tables, &need, &err) && (memory = malloc(need.bytes)) != NULL);
+    if (memory) CHECK(dgx_ui_load(tree, -1, text, size, &b->tables, memory, need.bytes, &err) == 0);
+    free(text);
+    return memory;
+}
+
+/* the example's files read, its appearance loaded and its JSON on the program's tables, the tables' looks and styles
+   the appearance's; the pictures of the tables given to the commands of Tcl as well; its module of Tcl started. False
+   when a file is missing */
+static bool begin(both_t *b, const char *name, dgx_ui_load_names_t tables)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s.dgxt", modules_dir, name);
+    b->module = read_file(path, &b->module_size);
+    snprintf(path, sizeof path, "%s/%s/main/%s.json", examples_dir, name, name);
+    b->page = read_file(path, &b->page_size);
+    snprintf(path, sizeof path, "%s/%s/main/%s_look.json", examples_dir, name, name);
+    b->look = read_file(path, &b->look_size);
+    if (!b->module || !b->page || !b->look) {
+        fprintf(stderr, "test_tcl: the files of %s cannot be read\n", name);
+        return false;
+    }
+    dgx_ui_appearance_need_t look_need;
+    dgx_ui_load_error_t      err;
+    CHECK(dgx_ui_appearance_need(b->look, b->look_size, &appearance_names, &look_need, &err));
+    b->look_memory = malloc(look_need.bytes);
+    CHECK(dgx_ui_appearance_load(b->look, b->look_size, &appearance_names, b->look_memory, look_need.bytes, &b->appearance, &err));
+    CHECK(b->appearance.color_count <= 16);
+    dgx_screen_t *probe = dgx_vscreen_init(8, 8, 16, DgxScreenRGB);
+    dgx_ui_appearance_pack(&b->appearance, dgx_ui_pack_screen, probe, b->colors);
+    dgx_screen_destroy(&probe);
+
+    tables.looks = b->appearance.looks, tables.look_count = b->appearance.look_count;
+    tables.styles = b->appearance.styles, tables.style_count = b->appearance.style_count;
+    b->tables = tables;
+    dgx_ui_init(&b->json_ui, b->json_nodes, NODES, 1);
+    dgx_ui_init(&b->tcl_ui, b->tcl_nodes, NODES, 1);
+    dgx_ui_load_need_t page_need;
+    CHECK(dgx_ui_load_need(b->page, b->page_size, &tables, &page_need, &err));
+    b->page_memory = malloc(page_need.bytes);
+    CHECK(dgx_ui_load(&b->json_ui, -1, b->page, b->page_size, &tables, b->page_memory, page_need.bytes, &err) == 0);
+
+    b->memory                     = (dgx_tcl_memory_t)DGX_TCL_MEMORY_HEAP(256 * 1024);
+    const dgx_tcl_config_t config = {.memory = &b->memory, .output = output, .error = failed};
+    CHECK(dgx_tcl_init(&b->tcl, &config) == DGX_TCL_OK);
+    CHECK(dgx_ui_tcl_begin(&b->set, &b->tcl, &b->tcl_ui, &b->appearance) == DGX_TCL_OK);
+    dgx_ui_tcl_pictures(&b->set, tables.pictures, tables.picture_count);
+    CHECK(dgx_tcl_load(&b->tcl, b->module, b->module_size, &b->unit) == DGX_TCL_OK);
+    CHECK(dgx_tcl_start(&b->tcl, &b->unit, 0) == DGX_TCL_OK);
+    return true;
+}
+
+static void end(both_t *b)
+{
+    dgx_screen_destroy(&b->json_screen), dgx_screen_destroy(&b->tcl_screen);
+    dgx_ui_tcl_end(&b->set);
+    dgx_tcl_deinit(&b->tcl);
+    dgx_ui_free(&b->json_ui), dgx_ui_free(&b->tcl_ui);
+    free(b->page_memory), free(b->look_memory), free(b->module), free(b->page), free(b->look);
+}
+
+static void drawn(dgx_ui_t *ui, dgx_screen_t *scr, const uint32_t *colors, int count, uint32_t now_ms)
+{
+    dgx_ui_paint_t paint = {.scr = scr, .colors = colors, .color_count = (uint16_t)count};
+    dgx_ui_paint(ui, &paint, now_ms);
+    dgx_ui_paint_free(&paint);
+}
+
+/* a pass of each tree on its screen, which keeps what the passes before drew: the pixels where the two differ, and in
+   *inked those of the JSON's not of its corner's colour */
+static int differ(both_t *b, uint32_t now_ms, int *inked)
+{
+    if (!b->json_screen) b->json_screen = dgx_vscreen_init(WIDE, HIGH, 16, DgxScreenRGB), b->tcl_screen = dgx_vscreen_init(WIDE, HIGH, 16, DgxScreenRGB);
+    drawn(&b->json_ui, b->json_screen, b->colors, b->appearance.color_count, now_ms);
+    drawn(&b->tcl_ui, b->tcl_screen, b->colors, b->appearance.color_count, now_ms);
+    int off = 0, ink = 0;
+    for (int y = 0; y < HIGH; ++y)
+        for (int x = 0; x < WIDE; ++x)
+            off += dgx_get_pixel(b->json_screen, x, y) != dgx_get_pixel(b->tcl_screen, x, y), ink += dgx_get_pixel(b->json_screen, x, y) != dgx_get_pixel(b->json_screen, 0, 0);
+    if (inked) *inked = ink;
+    if (off) fprintf(stderr, "  %d pixels differ at %u ms\n", off, (unsigned)now_ms);
+    return off;
+}
+
+/* a tap on both trees at a point of the screen: down, then up */
+static void tap_at(both_t *b, int x, int y, uint32_t ms)
+{
+    dgx_ui_t *both[2] = {&b->json_ui, &b->tcl_ui};
+    for (int k = 0; k < 2; ++k) {
+        dgx_ui_pointer(both[k], &(dgx_ui_pointer_t){.x = (int16_t)x, .y = (int16_t)y, .down = true, .pressed = true, .ms = ms});
+        dgx_ui_pointer(both[k], &(dgx_ui_pointer_t){.x = (int16_t)x, .y = (int16_t)y, .released = true, .ms = ms + 50});
+    }
+}
+
+/* the same in the middle of a widget of the JSON's tree */
+static void tap(both_t *b, int json_node, uint32_t ms)
+{
+    const dgx_ui_node_t *n = dgx_ui_node(&b->json_ui, json_node);
+    tap_at(b, n->x + n->w / 2, n->y + n->h / 2, ms);
+}
+
+static const char *text_of(dgx_ui_t *ui, int node)
+{
+    return dgx_ui_widget(ui, node)->text->buf;
+}
+
+/* ---- the thermostat, and the handlers of its thermostat.c ---- */
+
+static int32_t thermo_wanted = 220, thermo_room = 215, thermo_heat = 1;
+static int     thermo_wanted_text, thermo_state, thermo_warmer, thermo_heat_switch;
+
+static void degrees(dgx_ui_t *ui, int i, int32_t tenths)
+{
+    dgx_ui_text_printf(ui, i, "%s%d.%d°", tenths < 0 ? "-" : "", (int)(labs(tenths) / 10), (int)(labs(tenths) % 10));
+}
+
+static void wanted_step(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    if (what != DGX_UI_EVENT_ACTIVATED) return;
+    const int32_t stepped = thermo_wanted + (int32_t)(intptr_t)ctx;
+    thermo_wanted         = stepped < 100 ? 100 : stepped > 300 ? 300 : stepped;
+    degrees(ui, thermo_wanted_text, thermo_wanted);
+}
+
+static void room_tick(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    if (what != DGX_UI_EVENT_TICK) return;
+    degrees(ui, i, thermo_room);
+    degrees(ui, thermo_wanted_text, thermo_wanted);
+    dgx_ui_text_set(ui, thermo_state, !thermo_heat ? "Off" : thermo_room < thermo_wanted ? "Heating" : "Idle");
+}
+
+static void thermostat(void)
+{
+    static const dgx_ui_value_name_t    values[]   = {{"wanted", &thermo_wanted}, {"heat", &thermo_heat}};
+    static const dgx_ui_on_event_name_t handlers[] = {{"room_tick", room_tick, DGX_UI_CTX_OWN}, {"wanted_step", wanted_step, DGX_UI_CTX_NUMBER}};
+    static const dgx_ui_id_name_t       ids[]      = {
+        {"wanted_text", &thermo_wanted_text}, {"state", &thermo_state}, {"warmer", &thermo_warmer}, {"heat", &thermo_heat_switch}};
+    static both_t b;
+    if (!begin(&b, "thermostat", (dgx_ui_load_names_t){.values = values, .value_count = 2, .handlers = handlers, .handler_count = 2, .ids = ids, .id_count = 4})) {
+        ++check_failures;
+        return;
+    }
+    /* the script's variables in C, linked before it gives them values, to be held to the JSON's */
+    static int32_t tcl_wanted, tcl_heat;
+    CHECK(dgx_tcl_link_int(&b.tcl, "wanted", &tcl_wanted) == DGX_TCL_OK && dgx_tcl_link_int(&b.tcl, "heat", &tcl_heat) == DGX_TCL_OK);
+    /* run till the loop waits for the next second */
+    CHECK(dgx_tcl_step(&b.tcl, 0, 100000) == 1000);
+    int inked;
+    CHECK(differ(&b, 0, &inked) == 0 && inked > 2000 && script_errors == 0);
+    /* + on both: the JSON's handler at once, the Tcl's -command at the next step */
+    tap(&b, thermo_warmer, 100);
+    CHECK(dgx_tcl_step(&b.tcl, 150, 100000) == 850);
+    CHECK(thermo_wanted == 225 && tcl_wanted == 225 && script_errors == 0);
+    CHECK(differ(&b, 200, NULL) == 0);
+    /* the switch, the heating off; a second on, both tell it */
+    tap(&b, thermo_heat_switch, 300);
+    CHECK(thermo_heat == 0 && tcl_heat == 0);
+    dgx_ui_time(&b.json_ui, 1000);
+    CHECK(dgx_tcl_step(&b.tcl, 1000, 100000) == 1000);
+    CHECK(strcmp(text_of(&b.json_ui, thermo_state), "Off") == 0 && script_errors == 0);
+    CHECK(differ(&b, 1000, NULL) == 0);
+    end(&b);
+}
+
+/* ---- the controls, and the handlers of controls_page.c ---- */
+
+static int32_t ctl_light = 1, ctl_brightness = 70, ctl_mode = 1;
+static int     ctl_minutes = 15;
+static int     ctl_status, ctl_brightness_text, ctl_timer_text, ctl_light_switch, ctl_slider, ctl_more, ctl_on;
+
+static void light_changed(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    if (what != DGX_UI_EVENT_CHANGED) return;
+    dgx_ui_text_printf(ui, ctl_status, "the light is %s", ctl_light ? "on" : "off");
+}
+
+static void brightness_changed(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    if (what != DGX_UI_EVENT_CHANGED) return;
+    dgx_ui_text_printf(ui, ctl_brightness_text, "%d %%", (int)ctl_brightness);
+    dgx_ui_text_printf(ui, ctl_status, "brightness %d %%", (int)ctl_brightness);
+}
+
+static void timer_step(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    if (what != DGX_UI_EVENT_ACTIVATED) return;
+    const int stepped = ctl_minutes + (int)(intptr_t)ctx;
+    ctl_minutes       = stepped < 1 ? 1 : stepped > 120 ? 120 : stepped;
+    dgx_ui_text_printf(ui, ctl_timer_text, "%d min", ctl_minutes);
+    dgx_ui_text_printf(ui, ctl_status, "the timer: %d min", ctl_minutes);
+}
+
+static void mode_chosen(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    static const char *const modes[] = {"Off", "Auto", "On"};
+    if (what != DGX_UI_EVENT_CHANGED || ctl_mode < 0 || ctl_mode > 2) return;
+    dgx_ui_text_printf(ui, ctl_status, "the mode: %s", modes[ctl_mode]);
+}
+
+static void controls(void)
+{
+    static const dgx_ui_value_name_t    values[]   = {{"light", &ctl_light}, {"brightness", &ctl_brightness}, {"mode", &ctl_mode}};
+    static const dgx_ui_on_event_name_t handlers[] = {{"light_changed", light_changed, DGX_UI_CTX_OWN},
+                                                      {"brightness_changed", brightness_changed, DGX_UI_CTX_OWN},
+                                                      {"timer_step", timer_step, DGX_UI_CTX_NUMBER},
+                                                      {"mode_chosen", mode_chosen, DGX_UI_CTX_OWN}};
+    static const dgx_ui_id_name_t       ids[]      = {{"status", &ctl_status},     {"brightness_text", &ctl_brightness_text}, {"timer_text", &ctl_timer_text},
+                                                      {"light", &ctl_light_switch}, {"brightness", &ctl_slider},               {"more", &ctl_more},
+                                                      {"on", &ctl_on}};
+    static both_t b;
+    if (!begin(&b, "controls_page", (dgx_ui_load_names_t){.values = values, .value_count = 3, .handlers = handlers, .handler_count = 4, .ids = ids, .id_count = 7})) {
+        ++check_failures;
+        return;
+    }
+    static int32_t tcl_light, tcl_brightness, tcl_mode, tcl_minutes;
+    CHECK(dgx_tcl_link_int(&b.tcl, "light", &tcl_light) == DGX_TCL_OK && dgx_tcl_link_int(&b.tcl, "brightness", &tcl_brightness) == DGX_TCL_OK &&
+          dgx_tcl_link_int(&b.tcl, "mode", &tcl_mode) == DGX_TCL_OK && dgx_tcl_link_int(&b.tcl, "minutes", &tcl_minutes) == DGX_TCL_OK);
+    CHECK(dgx_tcl_step(&b.tcl, 0, 100000) == -1);
+    int inked;
+    CHECK(differ(&b, 0, &inked) == 0 && inked > 2000 && script_errors == 0);
+    /* the switch: the status tells the light off */
+    tap(&b, ctl_light_switch, 100);
+    dgx_tcl_step(&b.tcl, 150, 100000);
+    CHECK(ctl_light == 0 && tcl_light == 0 && strcmp(text_of(&b.json_ui, ctl_status), "the light is off") == 0 && script_errors == 0);
+    CHECK(differ(&b, 200, NULL) == 0);
+    /* the slider touched at 37 % of its length, a value its step of 5 rounds: its value the -command's last word */
+    const dgx_ui_node_t *slider = dgx_ui_node(&b.json_ui, ctl_slider);
+    tap_at(&b, slider->x + slider->w * 37 / 100, slider->y + slider->h / 2, 300);
+    dgx_tcl_step(&b.tcl, 350, 100000);
+    CHECK(ctl_brightness != 70 && ctl_brightness % 5 == 0 && tcl_brightness == ctl_brightness && script_errors == 0);
+    CHECK(differ(&b, 400, NULL) == 0);
+    /* the timer's + */
+    tap(&b, ctl_more, 500);
+    dgx_tcl_step(&b.tcl, 550, 100000);
+    CHECK(ctl_minutes == 16 && tcl_minutes == 16 && strcmp(text_of(&b.json_ui, ctl_status), "the timer: 16 min") == 0 && script_errors == 0);
+    CHECK(differ(&b, 600, NULL) == 0);
+    /* the radio On: the group of three, Auto drawn unchosen beside it */
+    tap(&b, ctl_on, 700);
+    dgx_tcl_step(&b.tcl, 750, 100000);
+    CHECK(ctl_mode == 2 && tcl_mode == 2 && strcmp(text_of(&b.json_ui, ctl_status), "the mode: On") == 0 && script_errors == 0);
+    CHECK(differ(&b, 800, NULL) == 0);
+    end(&b);
+}
+
+/* ---- the menu, its tiles of pictures and the page Light ---- */
+
+/* the tiles' pictures stood in: 1 bit, 8 x 8, a pattern of each */
+static const uint8_t     tile_bits[6][8] = {{0x3c, 0x42, 0x99, 0xa1, 0xa1, 0x99, 0x42, 0x3c}, {0x18, 0x3c, 0x7e, 0x7e, 0x3c, 0x18, 0x18, 0x3c},
+                                            {0x10, 0x28, 0x28, 0x28, 0x38, 0x7c, 0x7c, 0x38}, {0x0f, 0x09, 0x09, 0x09, 0x79, 0xf9, 0xf7, 0x60},
+                                            {0x7e, 0x42, 0x24, 0x18, 0x18, 0x24, 0x42, 0x7e}, {0x18, 0x5a, 0x3c, 0xe7, 0xe7, 0x3c, 0x5a, 0x18}};
+static const dgx_image_t tile_images[6] = {{.width = 8, .height = 8, .format = DGX_IMAGE_1BPP, .data = tile_bits[0]},
+                                           {.width = 8, .height = 8, .format = DGX_IMAGE_1BPP, .data = tile_bits[1]},
+                                           {.width = 8, .height = 8, .format = DGX_IMAGE_1BPP, .data = tile_bits[2]},
+                                           {.width = 8, .height = 8, .format = DGX_IMAGE_1BPP, .data = tile_bits[3]},
+                                           {.width = 8, .height = 8, .format = DGX_IMAGE_1BPP, .data = tile_bits[4]},
+                                           {.width = 8, .height = 8, .format = DGX_IMAGE_1BPP, .data = tile_bits[5]}};
+static const dgx_ui_picture_t tile_pictures[6] = {{.image = &tile_images[0]}, {.image = &tile_images[1]}, {.image = &tile_images[2]},
+                                                  {.image = &tile_images[3]}, {.image = &tile_images[4]}, {.image = &tile_images[5]}};
+
+static int32_t menu_ceiling = 1, menu_ceiling_level = 70, menu_scene = 1;
+static int     menu_tile_light, menu_back, menu_ceiling_switch, menu_night;
+static dgx_ui_t json_light;
+
+static void menu(void)
+{
+    static const dgx_ui_picture_name_t  pictures[] = {{"clock", &tile_pictures[0], 0}, {"light", &tile_pictures[1], 0}, {"climate", &tile_pictures[2], 0},
+                                                      {"music", &tile_pictures[3], 0}, {"timer", &tile_pictures[4], 0}, {"settings", &tile_pictures[5], 0}};
+    static const dgx_ui_on_event_name_t handlers[] = {DGX_UI_ACTION_NAME(page), DGX_UI_ACTION_NAME(back)};
+    static const dgx_ui_context_name_t  contexts[] = {{"light", &json_light, true}};
+    static const dgx_ui_value_name_t    values[]   = {{"ceiling", &menu_ceiling}, {"ceiling_level", &menu_ceiling_level}, {"scene", &menu_scene}};
+    static both_t b;
+    if (!begin(&b, "menu", (dgx_ui_load_names_t){.pictures = pictures, .picture_count = 6, .handlers = handlers, .handler_count = 2, .contexts = contexts,
+                                                .context_count = 1, .values = values, .value_count = 3})) {
+        ++check_failures;
+        return;
+    }
+    dgx_ui_init(&json_light, NULL, 0, 1);
+    void *light_memory = load_page(&b, "menu/main/light.json", &json_light);
+    static int32_t tcl_ceiling, tcl_scene;
+    CHECK(dgx_tcl_link_int(&b.tcl, "ceiling", &tcl_ceiling) == DGX_TCL_OK && dgx_tcl_link_int(&b.tcl, "scene", &tcl_scene) == DGX_TCL_OK);
+    CHECK(dgx_tcl_step(&b.tcl, 0, 100000) == -1 && script_errors == 0);
+    int inked;
+    CHECK(differ(&b, 0, &inked) == 0 && inked > 2000);
+    /* the tile Light: the JSON's action opens its page, the Tcl's -command its toplevel */
+    for (int k = 0; k < NODES; ++k) {
+        const dgx_ui_widget_t *w = dgx_ui_node(&b.json_ui, k) ? dgx_ui_node(&b.json_ui, k)->widget : NULL;
+        if (w && w->picture == &tile_pictures[1]) menu_tile_light = k;
+    }
+    tap(&b, menu_tile_light, 100);
+    dgx_tcl_step(&b.tcl, 150, 100000);
+    CHECK(json_light.under == &b.json_ui && script_errors == 0);
+    CHECK(differ(&b, 200, NULL) == 0);
+    /* on the page: the switch Ceiling, then the radio Night */
+    for (int k = 0; k < NODES; ++k) {
+        const dgx_ui_node_t *n = dgx_ui_node(&json_light, k);
+        if (!n || !n->widget) continue;
+        if (n->widget->kind == DGX_UI_SWITCH) menu_ceiling_switch = k;
+        if (n->widget->kind == DGX_UI_RADIO && n->widget->step == 2) menu_night = k;
+        if (n->widget->kind == DGX_UI_BUTTON) menu_back = k;
+    }
+    const dgx_ui_node_t *n = dgx_ui_node(&json_light, menu_ceiling_switch);
+    tap_at(&b, n->x + n->w / 2, n->y + n->h / 2, 300);
+    dgx_tcl_step(&b.tcl, 350, 100000);
+    CHECK(menu_ceiling == 0 && tcl_ceiling == 0 && script_errors == 0);
+    CHECK(differ(&b, 400, NULL) == 0);
+    n = dgx_ui_node(&json_light, menu_night);
+    tap_at(&b, n->x + n->w / 2, n->y + n->h / 2, 500);
+    dgx_tcl_step(&b.tcl, 550, 100000);
+    CHECK(menu_scene == 2 && tcl_scene == 2 && script_errors == 0);
+    CHECK(differ(&b, 600, NULL) == 0);
+    /* <: both pages closed, the tiles again */
+    n = dgx_ui_node(&json_light, menu_back);
+    tap_at(&b, n->x + n->w / 2, n->y + n->h / 2, 700);
+    dgx_tcl_step(&b.tcl, 750, 100000);
+    CHECK(json_light.under == NULL && script_errors == 0);
+    CHECK(differ(&b, 800, NULL) == 0);
+    end(&b);
+    dgx_ui_free(&json_light);
+    free(light_memory);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 3) {
+        fprintf(stderr, "usage: test_tcl <directory of the modules> <examples>\n");
+        return 2;
+    }
+    modules_dir = argv[1], examples_dir = argv[2];
+    thermostat();
+    controls();
+    menu();
+    CHECK_DONE();
+}

@@ -263,6 +263,10 @@ typedef struct dgx_ui_behavior_t {
         scrolling box lays them in its column at its offset, the place kept within it, a child only carried by the offset
         marked by nothing. The library's (dgx_ui_look_scroll); NULL for a widget of the program's own */
     void (*lay)(dgx_ui_t *ui, int i);
+    /** while the finger holds it, at the times a button of DGX_UI_REPEAT is told again (DGX_UI_REPEAT_FIRST_MS after the
+        press, then every DGX_UI_REPEAT_MS) and from dgx_ui_time() as for it: its step again, a dial's button. false:
+        no more for this press, as a dial held on its ring. NULL: none */
+    bool (*held)(dgx_ui_t *ui, int i);
 } dgx_ui_behavior_t;
 
 /** Flags of a dgx_ui_behavior_t. */
@@ -278,12 +282,44 @@ enum {
 /** The paper of a look that is not its own: the color under the widget; a look's fill that leaves what lies under it. */
 enum { DGX_UI_PAPER = 0xff };
 
+/** In a question to a shape (dgx_ui_shape_t::box): the value the shape writes, never a coordinate of a node. */
+#define DGX_UI_SHAPE_ASK INT16_MIN
+
+/**
+ * @brief The shape of a look: where its widget holds room for its children, which a column of it lays within the
+ * shape, each row as wide as the room at its height (dgx_ui_shape_lay()). Coordinates in pixels of the tree's screen,
+ * the ends past the room (x1 the first pixel after it).
+ */
+typedef struct dgx_ui_shape_t {
+    /** The room within the shape of widget i, asked by pairs: the pairs given bound it, those of DGX_UI_SHAPE_ASK it
+        writes. y0, y1 given: x0, x1, where the room begins and ends across all of the rows y0..y1; x0, x1 given: y0,
+        y1, the rows where all of x0..x1 lies within; all four given: whether the rectangle lies within; none: the
+        rectangle that holds the room. false: no room. A shape of two pieces on a row or a column answers its first
+        from the left or the top. */
+    bool (*box)(const dgx_ui_look_t *look, const dgx_ui_t *ui, int i, int *y0, int *y1, int *x0, int *x1);
+    /** the children of a column of the look laid within the shape: dgx_ui_shape_lay(), the library's */
+    void (*lay)(dgx_ui_t *ui, int i);
+} dgx_ui_shape_t;
+
 struct dgx_ui_look_t {
     bool (*draw)(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms); ///< true: more time
     const void              *params;   ///< the look's own type
     uint8_t                  fill;     ///< the index of the color it leaves under its children; DGX_UI_PAPER: what lies under it
     const dgx_ui_behavior_t *behavior; ///< a widget of DGX_UI_OWN drawn by it: how it behaves; NULL, it is not worked (every look of the library)
+    const dgx_ui_shape_t    *shape;    ///< where its widget holds room for its children; NULL: all of its inside
 };
+
+/**
+ * @brief The children of column i laid within the shape of its look (dgx_ui_shape_t): first as a column lays them,
+ * then the rows other than DGX_UI_REST moved together as high or as low as every row fits the room the shape has at
+ * its height, the width it asks for, a label's the width of its text in the first variant of its style, its pad
+ * kept from the shape's edge: the block of them down as far as it goes when the rows of DGX_UI_REST lie only above
+ * it, up as far when only below, else in the middle of where it may lie. Each row then as wide as the room at its
+ * height, or as it asks when less, in the middle of the room; a percent of its width a percent of that room. The
+ * rows of DGX_UI_REST lie empty at their place in the block. A block that fits nowhere stays as a column lays it, told
+ * once. A label's width is its text's when laid: a text that changes later keeps the place.
+ */
+void dgx_ui_shape_lay(dgx_ui_t *ui, int i);
 
 /**
  * @brief A picture of a widget: a picture of DGX of 1, 4 or 8 bits, a mask, one of 16 bits with its opacity, or one of
@@ -644,6 +680,20 @@ void dgx_ui_relayout(dgx_ui_t *ui);
  * @param turn The orientation of the screen in any form that is equal for equal orientations.
  */
 void dgx_ui_screen(dgx_ui_t *ui, int width, int height, int turn);
+
+/**
+ * @brief The size of the program's display in millimetres, for what a finger reaches (dgx_ui_mm()); dgx_ui_run() tells
+ * it from its mm_w and mm_h. One for the program, the last told: a program of two displays of other sizes measures by
+ * the last. In any orientation: dgx_ui_mm() goes by the diagonals. A size of none is not told.
+ */
+void dgx_ui_screen_mm(int mm_w, int mm_h);
+
+/**
+ * @brief So many millimetres in pixels of the tree's screen: the diagonal of its pixels over that of the display's
+ * millimetres (dgx_ui_screen_mm()); 6 pixels a millimetre when they are not told or the tree has not been laid on a
+ * screen yet. What a finger reaches, which a behaviour measures so (a dial's).
+ */
+int dgx_ui_mm(const dgx_ui_t *ui, int mm);
 
 /** @brief The tree laid now if it has to be. The painter and the pointer call it; true when it was laid. */
 bool dgx_ui_layout(dgx_ui_t *ui);

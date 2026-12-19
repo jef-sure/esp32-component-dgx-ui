@@ -1,0 +1,731 @@
+/*
+ * dgx_ui_tcl.c
+ *
+ *  The commands of src/tcl/dgx_ui_cmds.tcmd: widgets made by a script in the Tcl of DGX, their paths, -variable and
+ *  -command. See dgx_ui_tcl.h.
+ *
+ *  Copyright (c) 2026 Anton Petrusevich
+ *      Author: Anton Petrusevich
+ */
+#include "dgx_ui_tcl.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#include "dgx_ui_cmds_tcl.h"
+#include "dgx_ui_load.h"
+
+/* the options of the commands, each command's in the order its description gives them; its bits of given are read
+   in that order into these */
+enum {
+    O_WIDTH,
+    O_HEIGHT,
+    O_REST,
+    O_STRETCH,
+    O_HIDDEN,
+    O_DISABLED,
+    O_STYLE,
+    O_LOOK,
+    O_PAD,
+    O_GAP,
+    O_SCROLL,
+    O_TEXT,
+    O_REPEAT,
+    O_COMMAND,
+    O_VARIABLE,
+    O_FROM,
+    O_TO,
+    O_ROW,
+    O_COLUMN,
+    O_RESOLUTION,
+    O_VALUE,
+    O_IMAGE,
+    O_IN,
+};
+#define PLACE  O_WIDTH, O_HEIGHT, O_REST, O_STRETCH, O_HIDDEN, O_DISABLED, O_IN
+#define FACE   O_STYLE, O_LOOK
+#define HOLDER O_PAD, O_GAP, O_SCROLL
+
+static const uint8_t box_options[]              = {PLACE, FACE, HOLDER, O_ROW, O_COLUMN};
+static const uint8_t label_options[]            = {PLACE, FACE, O_TEXT};
+static const uint8_t button_options[]           = {PLACE, FACE, O_TEXT, O_REPEAT, O_IMAGE, O_COMMAND};
+static const uint8_t checkbutton_options[]      = {PLACE, FACE, O_VARIABLE, O_COMMAND};
+static const uint8_t progressbar_options[]      = {PLACE, FACE, HOLDER, O_VARIABLE, O_FROM, O_TO, O_ROW, O_COLUMN};
+static const uint8_t scale_options[]            = {PLACE, FACE, HOLDER, O_VARIABLE, O_FROM, O_TO, O_RESOLUTION, O_COMMAND, O_ROW, O_COLUMN};
+static const uint8_t radiobutton_options[]      = {PLACE, FACE, O_TEXT, O_VARIABLE, O_VALUE, O_COMMAND};
+#define COUNT(table) ((int)(sizeof(table) / sizeof *(table)))
+
+/* what a call said, its options by name; given has a bit 1 << O_* for each it gave */
+typedef struct {
+    uint32_t         given;
+    dgx_tcl_str_t    width, height, style, look, pad, gap, text, image;
+    bool             rest, stretch, hidden, disabled, scroll, repeat, row, column;
+    int32_t          from, to, resolution, number;
+    dgx_tcl_var_t    variable;
+    dgx_tcl_value_t  command;    ///< a script's, or a callback's when calls_back
+    dgx_ui_tcl_widget_t *in;     ///< -in: the box to make it in
+    bool             calls_back;
+} said_t;
+
+/* a command's bits of given, in the order of its options, made bits of O_* */
+static uint32_t spread(uint32_t given, const uint8_t *options, int count)
+{
+    uint32_t out = 0;
+    for (int k = 0; k < count; ++k)
+        if (given & 1u << k) out |= 1u << options[k];
+    return out;
+}
+
+static bool said(const said_t *s, int option)
+{
+    return (s->given & 1u << option) != 0;
+}
+
+/* ---- the words ---- */
+
+static int16_t clip16(int32_t n)
+{
+    return (int16_t)(n < INT16_MIN ? INT16_MIN : n > INT16_MAX ? INT16_MAX : n);
+}
+
+/* points, a whole number from low to 32767, or a percent of one or two decimals, "58%", "12.5%": -128 % (0 % when low is
+   0) to 127.99 %, its flag set in *flags, as the loader reads "want" and "pad" */
+static dgx_tcl_status_t measure(dgx_tcl_call_t *call, const char *option, dgx_tcl_str_t text, int32_t low, int16_t *out, uint32_t flag,
+                                uint32_t *flags)
+{
+    const char *c = text.text, *end = text.text + text.len;
+    const bool  negative = c < end && *c == '-';
+    c += negative;
+    const char *digits = c;
+    int32_t     whole = 0, hundredths = 0, decimals = 0;
+    for (; c < end && *c >= '0' && *c <= '9'; ++c) whole = whole >= 100000 ? 100000 : whole * 10 + (*c - '0');
+    bool form = c > digits;
+    if (form && c < end && *c == '.') {
+        const char *point = c++;
+        for (; c < end && *c >= '0' && *c <= '9'; ++c, ++decimals)
+            if (decimals < 2) hundredths = hundredths * 10 + (*c - '0');
+        form = c > point + 1 && decimals <= 2;
+        if (decimals == 1) hundredths *= 10;
+    }
+    const bool percent = form && c + 1 == end && *c == '%';
+    if (!form || (!percent && (c != end || decimals))) return dgx_tcl_errorf(call, "bad %s \"%s\": must be points or a percent", option, text.text);
+    if (percent) {
+        const int32_t all = negative ? -(whole * 100 + hundredths) : whole * 100 + hundredths;
+        if (all < (low < 0 ? -12800 : 0) || all > 12799) return dgx_tcl_errorf(call, "bad %s \"%s\": a percent from %d to 127.99", option, text.text, low < 0 ? -128 : 0);
+        *out = (int16_t)(all >= 0 ? (all * 256 + 50) / 100 : -((-all * 256 + 50) / 100));
+        *flags |= flag;
+        return DGX_TCL_OK;
+    }
+    const int32_t points = negative ? -whole : whole;
+    if (points < low || points > 32767) return dgx_tcl_errorf(call, "bad %s \"%s\": points from %d to 32767", option, text.text, (int)low);
+    *out = (int16_t)points;
+    *flags &= ~flag;
+    return DGX_TCL_OK;
+}
+
+/* a look of the appearance by its name; NULL none */
+static const dgx_ui_look_t *look_named(const dgx_ui_appearance_t *a, const char *name, size_t len)
+{
+    for (int k = 0; a && k < a->look_count; ++k)
+        if (strlen(a->looks[k].name) == len && memcmp(a->looks[k].name, name, len) == 0) return a->looks[k].look;
+    return NULL;
+}
+
+static const dgx_ui_text_style_t *style_named(const dgx_ui_appearance_t *a, const char *name, size_t len)
+{
+    for (int k = 0; a && k < a->style_count; ++k)
+        if (strlen(a->styles[k].name) == len && memcmp(a->styles[k].name, name, len) == 0) return a->styles[k].style;
+    return NULL;
+}
+
+/* ---- widgets ---- */
+
+/* the word of a kind, as a page's description names it: the look a widget takes when it names none */
+static const char *kind_word(int kind)
+{
+    switch (kind) {
+    case DGX_UI_BUTTON: return "button";
+    case DGX_UI_SWITCH: return "switch";
+    case DGX_UI_SLIDER: return "slider";
+    case DGX_UI_RADIO: return "radio";
+    case DGX_UI_OWN: return "level"; /* a progressbar's: a bar, as Tk's */
+    default: return NULL;
+    }
+}
+
+/* the finger, or a key, did something to a widget of a script: a value it wrote goes to the -variable, then the
+   -command runs, a button's at a click, a callback's with the value as its last word */
+static void told(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    dgx_ui_tcl_widget_t  *w   = ctx;
+    dgx_tcl_t            *tcl = w->set->tcl;
+    dgx_ui_tcl_binding_t *b   = w->binding;
+    if (what == DGX_UI_EVENT_CHANGED && b) dgx_tcl_var_set_int(tcl, b->var, b->value);
+    const int  kind = w->widget.kind;
+    const bool runs = (what == DGX_UI_EVENT_ACTIVATED && kind == DGX_UI_BUTTON) || (what == DGX_UI_EVENT_CHANGED && kind != DGX_UI_BUTTON);
+    if (!runs || !w->commanded) return;
+    if (w->calls_back) dgx_tcl_callback_start(tcl, (dgx_tcl_callback_t){w->command}, b ? b->value : 0);
+    else dgx_tcl_script_start(tcl, (dgx_tcl_script_t){w->command});
+}
+
+/* a script wrote a variable widgets show: they show it at the next paint, which looks at their place */
+static void written(dgx_tcl_t *tcl, dgx_tcl_var_t var, void *ctx)
+{
+    dgx_ui_tcl_binding_t *b = ctx;
+    int32_t               value;
+    if (dgx_tcl_var_int(tcl, var, &value) == DGX_TCL_OK) b->value = value;
+}
+
+/* a widget's -variable let go: the binding goes with its last widget */
+static void unbind(dgx_ui_tcl_widget_t *w)
+{
+    dgx_ui_tcl_binding_t *b = w->binding;
+    w->binding              = NULL;
+    w->widget.value         = NULL;
+    if (!b || --b->users > 0) return;
+    for (dgx_ui_tcl_binding_t **at = &b->set->bindings; *at; at = &(*at)->next)
+        if (*at == b) {
+            *at = b->next;
+            break;
+        }
+    dgx_tcl_var_release(b->set->tcl, &b->var);
+    free(b);
+}
+
+/* a widget's -variable: the binding of that variable, made with the first widget that shows it; the place of its value
+   the widget's. A variable with no value takes initial, the widget's least, as Tk's checkbutton makes its own */
+static dgx_tcl_status_t bind(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w, dgx_tcl_var_t var, int32_t initial)
+{
+    dgx_ui_tcl_t *set = w->set;
+    dgx_tcl_str_t name;
+    if (dgx_tcl_value_str(call, var.name, &name) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (name.len >= 2 && name.text[0] == ':' && name.text[1] == ':') name.text += 2, name.len -= 2;
+    dgx_ui_tcl_binding_t *b = set->bindings;
+    while (b && !(strlen(b->name) == name.len && memcmp(b->name, name.text, name.len) == 0)) b = b->next;
+    if (!b) {
+        b = calloc(1, sizeof *b + name.len + 1);
+        if (!b) return dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+        memcpy(b->name, name.text, name.len);
+        b->set = set;
+        b->var = var;
+        if (dgx_tcl_var_keep(call, &b->var) != DGX_TCL_OK) return free(b), DGX_TCL_ERROR;
+        if (dgx_tcl_var_int(set->tcl, b->var, &b->value) != DGX_TCL_OK) {
+            b->value = initial;
+            dgx_tcl_var_set_int(set->tcl, b->var, initial);
+        }
+        dgx_tcl_watch(set->tcl, b->var, written, b);
+        b->next       = set->bindings;
+        set->bindings = b;
+    }
+    if (w->binding == b) return DGX_TCL_OK;
+    b->users++;
+    unbind(w);
+    w->binding      = b;
+    w->widget.value = &b->value;
+    return DGX_TCL_OK;
+}
+
+/* a widget's text box, empty, in the appearance's first style till -style names one */
+static bool textbox(dgx_ui_tcl_widget_t *w)
+{
+    if (w->widget.text) return true;
+    if (!(w->text = calloc(1, 1))) return false;
+    const dgx_ui_appearance_t *a = w->set->appearance;
+    dgx_ui_textbox_init(&w->box, w->text, 1, 1, a && a->style_count ? a->styles[0].style : NULL);
+    w->widget.text = &w->box;
+    return true;
+}
+
+/* the text of a widget, its memory grown to hold it; a button of a picture takes its text box with its first text */
+static dgx_tcl_status_t set_text(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w, dgx_tcl_str_t text)
+{
+    const bool fresh = !w->widget.text;
+    if (!textbox(w)) return dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+    if (fresh && w->node >= 0) dgx_ui_relayout(w->ui), dgx_ui_redraw(w->ui, w->node); /* its text takes room now */
+    if (text.len + 1 > 65535) return dgx_tcl_errorf(call, "a text of %u bytes: at most 65534", (unsigned)text.len);
+    if (text.len + 1 > w->box.size) {
+        char *grown = realloc(w->text, text.len + 1);
+        if (!grown) return dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+        w->text     = grown;
+        w->box.buf  = grown;
+        w->box.size = (uint16_t)(text.len + 1);
+    }
+    if (w->node >= 0) dgx_ui_text_set(w->ui, w->node, text.text);
+    else memcpy(w->text, text.text, text.len + 1);
+    return DGX_TCL_OK;
+}
+
+/* what a call said written into a widget, made or living: the first error stops it, what came before it stays */
+static dgx_tcl_status_t apply(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w, const said_t *s)
+{
+    dgx_ui_tcl_t    *set   = w->set;
+    dgx_ui_widget_t *v     = &w->widget;
+    const bool       lives = w->node >= 0;
+    if (lives && said(s, O_IN)) return dgx_tcl_error(call, DGX_TCL_LIT("-in is said when a widget is made: it does not move to another box"));
+    if (said(s, O_WIDTH) && measure(call, "-width", s->width, INT16_MIN, &v->want_w, DGX_UI_PERCENT_W, &v->flags) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (said(s, O_HEIGHT) && measure(call, "-height", s->height, INT16_MIN, &v->want_h, DGX_UI_PERCENT_H, &v->flags) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (said(s, O_PAD) && measure(call, "-pad", s->pad, 0, &v->pad, DGX_UI_PERCENT_PAD, &v->flags) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (said(s, O_GAP) && measure(call, "-gap", s->gap, 0, &v->gap, DGX_UI_PERCENT_GAP, &v->flags) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (said(s, O_REST)) v->flags |= DGX_UI_REST;
+    if (said(s, O_STRETCH)) v->flags |= DGX_UI_STRETCH;
+    if (said(s, O_REPEAT)) v->flags |= DGX_UI_REPEAT;
+    if (said(s, O_ROW)) v->flags = (v->flags & ~DGX_UI_COLUMN) | DGX_UI_ROW;
+    if (said(s, O_COLUMN)) v->flags = (v->flags & ~DGX_UI_ROW) | DGX_UI_COLUMN;
+    if (said(s, O_SCROLL)) {
+        if (v->kind != DGX_UI_BOX || !(v->flags & DGX_UI_COLUMN)) return dgx_tcl_error(call, DGX_TCL_LIT("-scroll is a column's"));
+        v->flags |= DGX_UI_SCROLL;
+        if (!v->value) v->value = &w->offset;
+    }
+    if (said(s, O_LOOK)) {
+        const dgx_ui_look_t *look = look_named(set->appearance, s->look.text, s->look.len);
+        if (!look) return dgx_tcl_errorf(call, "unknown look \"%s\"", s->look.text);
+        /* a scale of a look that works it itself, a dial: that look's widget, made so */
+        if (v->kind == DGX_UI_SLIDER && look->behavior) {
+            if (w->node >= 0) return dgx_tcl_errorf(call, "the look \"%s\" works its scale itself: given when the scale is made", s->look.text);
+            v->kind = DGX_UI_OWN;
+        }
+        v->look = look;
+    }
+    if (said(s, O_STYLE)) {
+        const dgx_ui_text_style_t *style = style_named(set->appearance, s->style.text, s->style.len);
+        if (!style) return dgx_tcl_errorf(call, "unknown style \"%s\"", s->style.text);
+        if (!v->text && v->kind != DGX_UI_BUTTON) return dgx_tcl_error(call, DGX_TCL_LIT("-style is for a widget with a text"));
+        if (!textbox(w)) return dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+        w->box.style = style;
+    }
+    if (said(s, O_TEXT) && set_text(call, w, s->text) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (said(s, O_IMAGE)) {
+        int k = 0;
+        while (k < set->picture_count && !(strlen(set->pictures[k].name) == s->image.len && memcmp(set->pictures[k].name, s->image.text, s->image.len) == 0)) ++k;
+        if (k == set->picture_count) return dgx_tcl_errorf(call, "image \"%s\" doesn't exist", s->image.text);
+        v->picture = set->pictures[k].picture;
+    }
+    if (said(s, O_FROM)) v->min = clip16(s->from);
+    if (said(s, O_TO)) v->max = clip16(s->to);
+    /* a slider's step, a radio's number: the one field */
+    if (said(s, O_RESOLUTION)) v->step = clip16(s->resolution);
+    if (said(s, O_VALUE)) v->step = clip16(s->number);
+    if (said(s, O_COMMAND)) {
+        if (w->commanded) dgx_tcl_value_release(set->tcl, &w->command);
+        w->command    = dgx_tcl_value_keep(set->tcl, s->command);
+        w->commanded  = true;
+        w->calls_back = s->calls_back;
+    }
+    if (said(s, O_VARIABLE) && bind(call, w, s->variable, v->min) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (lives) {
+        if (said(s, O_HIDDEN)) dgx_ui_show(w->ui, w->node, !s->hidden);
+        if (said(s, O_DISABLED)) dgx_ui_set_state(w->ui, w->node, DGX_UI_DISABLED, s->disabled);
+        if (s->given & ~(1u << O_TEXT | 1u << O_HIDDEN | 1u << O_DISABLED | 1u << O_COMMAND | 1u << O_VARIABLE)) {
+            dgx_ui_relayout(w->ui);
+            dgx_ui_redraw(w->ui, w->node);
+        }
+    } else {
+        if (said(s, O_HIDDEN) && s->hidden) v->state.bits |= DGX_UI_HIDDEN;
+        if (said(s, O_DISABLED) && s->disabled) v->state.bits |= DGX_UI_DISABLED;
+    }
+    return DGX_TCL_OK;
+}
+
+/* a widget's memory and what it holds let go: out of the tree already */
+static void drop(dgx_ui_tcl_widget_t *w)
+{
+    dgx_ui_tcl_t *set = w->set;
+    for (int k = 0; k < set->depth; ++k)
+        if (set->open[k] == w) set->open[k] = NULL;
+    for (dgx_ui_tcl_widget_t **at = &set->all; *at; at = &(*at)->next)
+        if (*at == w) {
+            *at = w->next;
+            break;
+        }
+    unbind(w);
+    if (w->commanded) dgx_tcl_value_release(set->tcl, &w->command);
+    if (w->page) dgx_ui_free(w->page), free(w->page);
+    free(w->text);
+    free(w->path);
+    free(w);
+}
+
+/*
+ * A widget made, the first entry of a command that makes one: its record, what the call said, its place in the tree
+ * under the box whose body runs, and its path. A box's body runs next, the widget the parent of what it makes; on the
+ * entry after it the box is closed. The result is the path, empty for a widget of none.
+ */
+static dgx_tcl_status_t make(dgx_tcl_call_t *call, int kind, uint32_t flags, dgx_tcl_str_t path, const said_t *s, const dgx_tcl_body_t *body)
+{
+    dgx_ui_tcl_t *set = call->ctx;
+    if (call->entry) {
+        /* the body ran, or the script ended while it ran */
+        set->depth--;
+        if (call->entry == DGX_TCL_ENTRY_CANCEL || call->code != DGX_TCL_OK) return call->code;
+        return dgx_tcl_return_str(call, path.text, path.len);
+    }
+    if (body && set->depth == DGX_UI_TCL_DEPTH) return dgx_tcl_errorf(call, "boxes too deep: at most %d", DGX_UI_TCL_DEPTH);
+    /* the tree and the parent: the box -in names, else the box whose body runs; a toplevel's page, its top; else the
+       top of the program's tree */
+    dgx_ui_t *tree   = set->ui;
+    int       parent = -1;
+    if (said(s, O_IN) || set->depth) {
+        const dgx_ui_tcl_widget_t *box = said(s, O_IN) ? s->in : set->open[set->depth - 1];
+        if (!box) return dgx_tcl_error(call, DGX_TCL_LIT("its box was destroyed"));
+        const int kind = box->widget.kind;
+        if (!box->page && kind != DGX_UI_BOX && kind != DGX_UI_OWN) return dgx_tcl_errorf(call, "\"%s\" holds no widgets", box->path ? box->path : "");
+        if (box->page) tree = box->page;
+        else tree = box->ui, parent = box->node;
+    }
+
+    dgx_ui_tcl_widget_t *w = calloc(1, sizeof *w);
+    if (!w) return dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+    w->set             = set;
+    w->ui              = tree;
+    w->node            = -1;
+    w->widget.kind     = (uint8_t)kind;
+    w->widget.flags    = flags;
+    w->widget.on_event = told;
+    w->widget.ctx      = w;
+    w->next            = set->all;
+    set->all           = w;
+    /* a text box for the kinds of a text; a button of a picture has none till it is given a text */
+    const bool texted = kind == DGX_UI_LABEL || kind == DGX_UI_RADIO || (kind == DGX_UI_BUTTON && !said(s, O_IMAGE));
+    if (texted && !textbox(w)) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+    if (apply(call, w, s) != DGX_TCL_OK) return drop(w), DGX_TCL_ERROR;
+    /* the look of its kind when it names none, as a page's description takes it */
+    if (!w->widget.look && (w->widget.flags & DGX_UI_SCROLL || kind_word(kind))) {
+        const char *word = w->widget.flags & DGX_UI_SCROLL ? "scroll" : kind_word(kind);
+        w->widget.look = look_named(set->appearance, word, strlen(word));
+        if (!w->widget.look) return drop(w), dgx_tcl_errorf(call, "no look \"%s\" in the appearance", word);
+    }
+    if (path.len && !(w->path = malloc(path.len + 1))) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+    if (path.len) memcpy(w->path, path.text, path.len + 1);
+    const int node = dgx_ui_add(tree, parent, &w->widget);
+    if (node < 0 && parent < 0) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("a page has one widget at the top: make the others in its body"));
+    if (node < 0) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("no memory for a widget"));
+    w->node = (int16_t)node;
+    if (dgx_tcl_return_instance(call, w) != DGX_TCL_OK) {
+        dgx_ui_remove(tree, node);
+        return drop(w), DGX_TCL_ERROR;
+    }
+    w->named = path.len > 0;
+    if (!body) return DGX_TCL_OK;
+    set->open[set->depth++] = w;
+    return dgx_tcl_run(call, *body);
+}
+
+/* ---- the commands ---- */
+
+#define SAID_PLACE(s)                                                                                                       \
+    (s).width = width, (s).height = height, (s).rest = rest, (s).stretch = stretch, (s).hidden = hidden, (s).disabled = disabled, \
+    (s).style = style, (s).look = look, (s).in = in
+#define SAID_HOLDER(s) (s).pad = pad, (s).gap = gap, (s).scroll = scroll
+
+dgx_tcl_status_t dgx_ui_tcl_row(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch, bool hidden,
+                                bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad, dgx_tcl_str_t gap, bool scroll, uint32_t given,
+                                dgx_tcl_body_t body)
+{
+    said_t s = {.given = spread(given, box_options, COUNT(box_options) - 2)};
+    SAID_PLACE(s), SAID_HOLDER(s);
+    return make(call, DGX_UI_BOX, DGX_UI_ROW, path, &s, &body);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_column(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch, bool hidden,
+                                   bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad, dgx_tcl_str_t gap, bool scroll, uint32_t given,
+                                   dgx_tcl_body_t body)
+{
+    said_t s = {.given = spread(given, box_options, COUNT(box_options) - 2)};
+    SAID_PLACE(s), SAID_HOLDER(s);
+    return make(call, DGX_UI_BOX, DGX_UI_COLUMN, path, &s, &body);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_box(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch, bool hidden,
+                                bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad, dgx_tcl_str_t gap, bool scroll, bool row, bool column,
+                                uint32_t given, dgx_tcl_body_t body)
+{
+    said_t s = {.given = spread(given, box_options, COUNT(box_options)), .row = row, .column = column};
+    SAID_PLACE(s), SAID_HOLDER(s);
+    return make(call, DGX_UI_BOX, 0, path, &s, &body);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_label(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch, bool hidden,
+                                  bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t text, uint32_t given)
+{
+    said_t s = {.given = spread(given, label_options, COUNT(label_options)), .text = text};
+    SAID_PLACE(s);
+    return make(call, DGX_UI_LABEL, 0, path, &s, NULL);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_button(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch, bool hidden,
+                                   bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t text, bool repeat, dgx_tcl_str_t image,
+                                   dgx_tcl_script_t command, uint32_t given)
+{
+    said_t s = {.given = spread(given, button_options, COUNT(button_options)), .text = text, .repeat = repeat, .image = image, .command = command.value};
+    SAID_PLACE(s);
+    return make(call, DGX_UI_BUTTON, 0, path, &s, NULL);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_checkbutton(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch,
+                                        bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_var_t variable, dgx_tcl_script_t command,
+                                        uint32_t given)
+{
+    said_t s = {.given = spread(given, checkbutton_options, COUNT(checkbutton_options)), .variable = variable, .command = command.value};
+    SAID_PLACE(s);
+    /* a switch's value is 0 or 1 */
+    s.given |= 1u << O_TO, s.to = 1;
+    return make(call, DGX_UI_SWITCH, 0, path, &s, NULL);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_progressbar(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch,
+                                        bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad, dgx_tcl_str_t gap, bool scroll,
+                                        dgx_tcl_var_t variable, int32_t from, int32_t to, bool row, bool column, uint32_t given, dgx_tcl_body_t body)
+{
+    said_t s = {.given = spread(given, progressbar_options, COUNT(progressbar_options)), .variable = variable, .from = from, .to = to, .row = row, .column = column};
+    SAID_PLACE(s), SAID_HOLDER(s);
+    /* from 0 to 100 unless it says, as Tk's progressbar */
+    s.given |= 1u << O_FROM | 1u << O_TO;
+    return make(call, DGX_UI_OWN, 0, path, &s, &body);
+}
+
+/* whether node lies under top, or is it */
+static bool under(const dgx_ui_t *ui, int node, int top)
+{
+    for (int at = node; at >= 0; at = dgx_ui_node(ui, at)->parent)
+        if (at == top) return true;
+    return false;
+}
+
+/* a toplevel's page closed, and those over it: the top page goes back till it is no more open */
+static void withdrawn(dgx_ui_tcl_widget_t *w)
+{
+    while (w->page->under && dgx_ui_page_back(w->set->ui)) {
+    }
+}
+
+dgx_tcl_status_t dgx_ui_tcl_destroy(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w)
+{
+    dgx_ui_tcl_t *set = w->set;
+    /* the widgets under it, or of its page, marked while their tree still holds them; their paths let go; then they are
+       taken out, and a toplevel's page freed with it */
+    if (w->page) withdrawn(w);
+    for (dgx_ui_tcl_widget_t *x = set->all; x; x = x->next)
+        x->doomed = x == w || (w->page ? x->ui == w->page : x->ui == w->ui && x->node >= 0 && under(w->ui, x->node, w->node));
+    for (dgx_ui_tcl_widget_t *x = set->all; x; x = x->next)
+        if (x->doomed && x->named) dgx_tcl_ref_remove(set->tcl, x->path);
+    if (!w->page) dgx_ui_remove(w->ui, w->node);
+    for (dgx_ui_tcl_widget_t *x = set->all, *next; x; x = next) {
+        next = x->next;
+        if (x->doomed && x != w) drop(x);
+    }
+    drop(w);
+    return DGX_TCL_OK;
+}
+
+/* a page of its own: its tree, the widgets its body makes in it, the first of them its top */
+dgx_tcl_status_t dgx_ui_tcl_toplevel(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_body_t body)
+{
+    dgx_ui_tcl_t *set = call->ctx;
+    if (call->entry) {
+        set->depth--;
+        if (call->entry == DGX_TCL_ENTRY_CANCEL || call->code != DGX_TCL_OK) return call->code;
+        return dgx_tcl_return_str(call, path.text, path.len);
+    }
+    if (set->depth == DGX_UI_TCL_DEPTH) return dgx_tcl_errorf(call, "boxes too deep: at most %d", DGX_UI_TCL_DEPTH);
+    dgx_ui_tcl_widget_t *w = calloc(1, sizeof *w);
+    if (!w) return dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+    w->set   = set;
+    w->node  = -1;
+    w->next  = set->all;
+    set->all = w;
+    w->page  = calloc(1, sizeof *w->page);
+    w->path  = malloc(path.len + 1);
+    if (!w->page || !w->path) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+    memcpy(w->path, path.text, path.len + 1);
+    /* its nodes in blocks, at the unit of the program's tree */
+    dgx_ui_init16(w->page, NULL, 0, dgx_ui_unit16(set->ui));
+    if (dgx_tcl_return_instance(call, w) != DGX_TCL_OK) return drop(w), DGX_TCL_ERROR;
+    w->named                = true;
+    set->open[set->depth++] = w;
+    return dgx_tcl_run(call, body);
+}
+
+/* a toplevel's page opened over the program's tree, as Tk's wm deiconify shows a window */
+dgx_tcl_status_t dgx_ui_tcl_deiconify(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w)
+{
+    if (!w->page) return dgx_tcl_errorf(call, "\"%s\" is no toplevel", w->path ? w->path : "");
+    if (!w->page->under && !dgx_ui_page_open(w->set->ui, w->page)) return dgx_tcl_errorf(call, "\"%s\" cannot be opened", w->path);
+    return DGX_TCL_OK;
+}
+
+/* a toplevel's page closed, as Tk's wm withdraw hides a window */
+dgx_tcl_status_t dgx_ui_tcl_withdraw(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w)
+{
+    if (!w->page) return dgx_tcl_errorf(call, "\"%s\" is no toplevel", w->path ? w->path : "");
+    withdrawn(w);
+    return DGX_TCL_OK;
+}
+
+dgx_tcl_status_t dgx_ui_tcl_box_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch,
+                                          bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad, dgx_tcl_str_t gap, bool scroll,
+                                          uint32_t given)
+{
+    said_t s = {.given = spread(given, box_options, COUNT(box_options) - 2)};
+    SAID_PLACE(s), SAID_HOLDER(s);
+    return apply(call, self, &s);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_label_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest,
+                                            bool stretch, bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t text, uint32_t given)
+{
+    said_t s = {.given = spread(given, label_options, COUNT(label_options)), .text = text};
+    SAID_PLACE(s);
+    return apply(call, self, &s);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_label_cget(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_ui_tcl_option_t option)
+{
+    /* the one option of the enum: -text */
+    return dgx_tcl_return_str(call, self->box.buf, strlen(self->box.buf));
+}
+
+dgx_tcl_status_t dgx_ui_tcl_button_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest,
+                                             bool stretch, bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t text, bool repeat,
+                                             dgx_tcl_str_t image, dgx_tcl_script_t command, uint32_t given)
+{
+    said_t s = {.given = spread(given, button_options, COUNT(button_options)), .text = text, .repeat = repeat, .image = image, .command = command.value};
+    SAID_PLACE(s);
+    return apply(call, self, &s);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_button_invoke(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self)
+{
+    return self->commanded ? dgx_tcl_script_start(call->tcl, (dgx_tcl_script_t){self->command}) : DGX_TCL_OK;
+}
+
+dgx_tcl_status_t dgx_ui_tcl_scale(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch, bool hidden,
+                                  bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad, dgx_tcl_str_t gap, bool scroll,
+                                  dgx_tcl_var_t variable, int32_t from, int32_t to, int32_t resolution, dgx_tcl_callback_t command, bool row, bool column,
+                                  uint32_t given, dgx_tcl_body_t body)
+{
+    said_t s = {.given      = spread(given, scale_options, COUNT(scale_options)),
+                .variable   = variable,
+                .from       = from,
+                .to         = to,
+                .resolution = resolution,
+                .command    = command.value,
+                .calls_back = true,
+                .row        = row,
+                .column     = column};
+    SAID_PLACE(s), SAID_HOLDER(s);
+    /* from 0 to 100 unless it says, as Tk's scale */
+    s.given |= 1u << O_FROM | 1u << O_TO;
+    return make(call, DGX_UI_SLIDER, 0, path, &s, &body);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_scale_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest,
+                                            bool stretch, bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad,
+                                            dgx_tcl_str_t gap, bool scroll, dgx_tcl_var_t variable, int32_t from, int32_t to, int32_t resolution, dgx_tcl_callback_t command,
+                                            uint32_t given)
+{
+    said_t s = {.given      = spread(given, scale_options, COUNT(scale_options) - 2),
+                .variable   = variable,
+                .from       = from,
+                .to         = to,
+                .resolution = resolution,
+                .command    = command.value,
+                .calls_back = true};
+    SAID_PLACE(s), SAID_HOLDER(s);
+    return apply(call, self, &s);
+}
+
+/* a slider's value, as Tk's scale get; 0 for one of no -variable */
+dgx_tcl_status_t dgx_ui_tcl_scale_get(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self)
+{
+    return dgx_tcl_return_int(call, self->binding ? self->binding->value : 0);
+}
+
+/* the value set, within -from and -to, into the -variable, as Tk's scale set */
+dgx_tcl_status_t dgx_ui_tcl_scale_set(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, int32_t value)
+{
+    if (!self->binding) return dgx_tcl_error(call, DGX_TCL_LIT("the scale has no -variable"));
+    const dgx_ui_widget_t *v = &self->widget;
+    const int32_t          held = value < v->min ? v->min : value > v->max ? v->max : value;
+    return dgx_tcl_var_set_int(call->tcl, self->binding->var, held);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_radiobutton(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch,
+                                        bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t text, dgx_tcl_var_t variable, int32_t value,
+                                        dgx_tcl_script_t command, uint32_t given)
+{
+    said_t s = {.given = spread(given, radiobutton_options, COUNT(radiobutton_options)), .text = text, .variable = variable, .number = value, .command = command.value};
+    SAID_PLACE(s);
+    return make(call, DGX_UI_RADIO, 0, path, &s, NULL);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_radiobutton_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest,
+                                                  bool stretch, bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t text,
+                                                  dgx_tcl_var_t variable, int32_t value, dgx_tcl_script_t command, uint32_t given)
+{
+    said_t s = {.given = spread(given, radiobutton_options, COUNT(radiobutton_options)), .text = text, .variable = variable, .number = value, .command = command.value};
+    SAID_PLACE(s);
+    return apply(call, self, &s);
+}
+
+/* its -value written into its -variable, as Tk's radiobutton select: the group shows it chosen */
+dgx_tcl_status_t dgx_ui_tcl_radiobutton_select(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self)
+{
+    if (!self->binding) return dgx_tcl_error(call, DGX_TCL_LIT("the radiobutton has no -variable"));
+    return dgx_tcl_var_set_int(call->tcl, self->binding->var, self->widget.step);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_checkbutton_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest,
+                                                  bool stretch, bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_var_t variable,
+                                                  dgx_tcl_script_t command, uint32_t given)
+{
+    said_t s = {.given = spread(given, checkbutton_options, COUNT(checkbutton_options)), .variable = variable, .command = command.value};
+    SAID_PLACE(s);
+    return apply(call, self, &s);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_progressbar_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest,
+                                                  bool stretch, bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad,
+                                                  dgx_tcl_str_t gap, bool scroll, dgx_tcl_var_t variable, int32_t from, int32_t to, uint32_t given)
+{
+    said_t s = {.given = spread(given, progressbar_options, COUNT(progressbar_options) - 2), .variable = variable, .from = from, .to = to};
+    SAID_PLACE(s), SAID_HOLDER(s);
+    return apply(call, self, &s);
+}
+
+/* ---- the set ---- */
+
+void dgx_ui_tcl_widget_free(dgx_ui_tcl_widget_t *w)
+{
+    /* the path let go: the widget stays in its tree, the set's till it is destroyed or the page ends */
+    w->named = false;
+}
+
+dgx_tcl_status_t dgx_ui_tcl_begin(dgx_ui_tcl_t *set, dgx_tcl_t *tcl, dgx_ui_t *ui, const dgx_ui_appearance_t *appearance)
+{
+    const dgx_tcl_queue_t events = set->events; /* made before the interpreter, by dgx_ui_tcl_queue() */
+    memset(set, 0, sizeof *set);
+    set->events     = events;
+    set->tcl        = tcl;
+    set->ui         = ui;
+    set->appearance = appearance;
+    return dgx_tcl_add_commands(tcl, &dgx_ui_tcl_commands, set);
+}
+
+void dgx_ui_tcl_pictures(dgx_ui_tcl_t *set, const dgx_ui_picture_name_t *pictures, int count)
+{
+    set->pictures      = pictures;
+    set->picture_count = count;
+}
+
+void dgx_ui_tcl_end(dgx_ui_tcl_t *set)
+{
+    for (dgx_ui_tcl_widget_t *x = set->all; x; x = x->next)
+        if (x->page) withdrawn(x);
+    for (dgx_ui_tcl_widget_t *x = set->all; x; x = x->next)
+        if (x->named) dgx_tcl_ref_remove(set->tcl, x->path);
+    /* the top one of the program's tree taken out takes the rest with it; a page goes with its toplevel */
+    for (dgx_ui_tcl_widget_t *x = set->all; x; x = x->next)
+        if (x->ui == set->ui && x->node >= 0 && dgx_ui_node(set->ui, x->node)->widget == &x->widget && dgx_ui_node(set->ui, x->node)->parent < 0)
+            dgx_ui_remove(set->ui, x->node);
+    while (set->all) drop(set->all);
+}

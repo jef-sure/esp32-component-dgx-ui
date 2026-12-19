@@ -10,6 +10,8 @@
 
 #define DRAW(word, type) {#word, #type, &dgx_ui_params_##word},
 #define COUNT(type, member, count)
+#define SHAPED(word)
+#define BEHAVED(word)
 static const struct {
     const char            *word, *type;
     const dgx_ui_params_t *params;

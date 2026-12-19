@@ -262,6 +262,34 @@ void dgx_ui_screen(dgx_ui_t *ui, int width, int height, int turn)
     ui->turned = ui->needs_layout = true;
 }
 
+/* the program's display in millimetres: width << 16 | height, the last told; 0 none */
+static _Atomic uint32_t program_mm;
+
+void dgx_ui_screen_mm(int mm_w, int mm_h)
+{
+    if (mm_w <= 0 || mm_h <= 0 || mm_w > INT16_MAX || mm_h > INT16_MAX) return;
+    program_mm = (uint32_t)mm_w << 16 | (uint32_t)mm_h;
+}
+
+/* the root of a square, the greatest whose square is not past v */
+static uint32_t root_of(uint32_t v)
+{
+    uint32_t m = 0;
+    for (uint32_t bit = 1u << 15; bit; bit >>= 1)
+        if ((m + bit) * (m + bit) <= v) m += bit;
+    return m;
+}
+
+int dgx_ui_mm(const dgx_ui_t *ui, int mm)
+{
+    const uint32_t told = program_mm;
+    const int32_t  mm_w = (int32_t)(told >> 16), mm_h = (int32_t)(told & 0xffff);
+    if (mm_w <= 0 || mm_h <= 0 || ui->screen_w <= 0 || ui->screen_h <= 0) return mm * 6;
+    const uint32_t pixels = root_of((uint32_t)(ui->screen_w * ui->screen_w + ui->screen_h * ui->screen_h));
+    const uint32_t mms    = root_of((uint32_t)(mm_w * mm_w + mm_h * mm_h));
+    return mms ? (int)(((int64_t)mm * pixels + mms / 2) / mms) : mm * 6;
+}
+
 bool dgx_ui_hidden(const dgx_ui_t *ui, int i)
 {
     for (; i >= 0; i = NODE(ui, i)->parent)
@@ -387,6 +415,21 @@ int dgx_ui_pad(const dgx_ui_t *ui, const dgx_ui_node_t *n)
     return n->widget->flags & DGX_UI_PERCENT_PAD ? percent_of(n->w, n->widget->pad) : dgx_ui_points(ui, n->widget->pad);
 }
 
+int dgx_ui_column_gap(const dgx_ui_t *ui, const dgx_ui_node_t *n)
+{
+    return n->widget->flags & DGX_UI_PERCENT_GAP ? percent_of(n->h - 2 * dgx_ui_pad(ui, n), n->widget->gap) : dgx_ui_points(ui, n->widget->gap);
+}
+
+int dgx_ui_percent_of(int length, int32_t percent)
+{
+    return percent_of(length, percent);
+}
+
+void dgx_ui_place(dgx_ui_t *ui, int i, int x, int y, int w, int h)
+{
+    place(ui, i, x, y, w, h);
+}
+
 /* the children of i laid in its inside, narrower: so many pixels narrower at its right, a scrolling box's bar there;
    below 0, from the layout: a scrolling box's by its behaviour, which lays them here at the top of its column
    (dgx_ui_lay_children()) and carries them to its offset */
@@ -396,6 +439,7 @@ static void lay(dgx_ui_t *ui, int i, int narrower)
     const dgx_ui_widget_t *p  = pn->widget;
     if (narrower < 0) {
         if ((p->flags & DGX_UI_SCROLL) && p->look && p->look->behavior && p->look->behavior->lay) return p->look->behavior->lay(ui, i);
+        if ((p->flags & DGX_UI_COLUMN) && p->look && p->look->shape && p->look->shape->lay) return p->look->shape->lay(ui, i);
         narrower = 0;
     }
     const int  pad = p->flags & DGX_UI_PERCENT_PAD ? percent_of(pn->w, p->pad) : dgx_ui_points(ui, p->pad);
@@ -508,6 +552,13 @@ static void repeat_ended(dgx_ui_t *home)
     (void)DGX_UI_HOOK_CALL(dgx_ui_idle_hook, false, home, DGX_UI_INPUT_REPEAT_ENDED, 0, NULL, NULL);
 }
 static bool finger_step(dgx_ui_t *home, uint32_t now_ms);
+static const dgx_ui_behavior_t *behavior_of(const dgx_ui_widget_t *w);
+/* a widget of the program's own whose behaviour steps while the finger holds it */
+static bool held_steps(const dgx_ui_widget_t *w)
+{
+    const dgx_ui_behavior_t *b = behavior_of(w);
+    return b && b->held;
+}
 static bool repeating(const dgx_ui_widget_t *w)
 {
     return w->kind == DGX_UI_BUTTON && (w->flags & (DGX_UI_REPEAT | DGX_UI_DRAG)) == DGX_UI_REPEAT;
@@ -919,12 +970,14 @@ static bool pointer_in(dgx_ui_t *ui, const dgx_ui_pointer_t *p)
         /* on(FOCUS) may have removed it, or opened a popup over it (an editor of a field): the finger is spent then; a
            popup closed by it (a hint, a dropdown left) takes nothing of the press */
         if (live(ui, i) && (!ui->popup || ui->popup == popup)) press(ui, i, p->x, p->y);
-        if (ui->pressed == i && repeating(NODE(ui, i)->widget)) {
-            /* told now, and again from the first repeat's time on by dgx_ui_time(), while held; nothing read after */
-            dgx_ui_t *home   = home_of(ui);
-            home->repeat_key = DGX_UI_REPEAT_FINGER, home->repeat_at = p->ms + DGX_UI_REPEAT_FIRST_MS;
+        if (ui->pressed == i && (repeating(NODE(ui, i)->widget) || held_steps(NODE(ui, i)->widget))) {
+            /* told now, and again from the first repeat's time on by dgx_ui_time(), while held; nothing read after. A
+               widget of the program's own: its behaviour's held() at those times, its down() was the first */
+            dgx_ui_t  *home    = home_of(ui);
+            const bool own     = !repeating(NODE(ui, i)->widget);
+            home->repeat_key   = DGX_UI_REPEAT_FINGER, home->repeat_at = p->ms + DGX_UI_REPEAT_FIRST_MS;
             DGX_UI_HOOK_NAME(finger_repeat, finger_step);
-            tell(ui, i, DGX_UI_EVENT_ACTIVATED);
+            if (!own) tell(ui, i, DGX_UI_EVENT_ACTIVATED);
         }
         return true;
     }
@@ -997,6 +1050,10 @@ static bool pointer_in(dgx_ui_t *ui, const dgx_ui_pointer_t *p)
             dgx_ui_t *home = home_of(ui);
             if (home->repeat_key == DGX_UI_REPEAT_FINGER) repeat_ended(home);
             return true;
+        }
+        if (held_steps(w)) { /* its steps while held end; it is let go as any of the program's own */
+            dgx_ui_t *home = home_of(ui);
+            if (home->repeat_key == DGX_UI_REPEAT_FINGER) repeat_ended(home);
         }
         const dgx_ui_behavior_t *b = behavior_of(w);
         if (b) {
@@ -1216,7 +1273,9 @@ bool dgx_ui_buttons(dgx_ui_t *ui, uint32_t held, uint32_t now_ms)
 static bool finger_step(dgx_ui_t *home, uint32_t now_ms)
 {
     dgx_ui_t *tree = home;
-    while (tree && !(!tree->swiped && live(tree, tree->pressed) && repeating(NODE(tree, tree->pressed)->widget))) tree = tree->popup;
+    while (tree && !(!tree->swiped && live(tree, tree->pressed) &&
+                     (repeating(NODE(tree, tree->pressed)->widget) || held_steps(NODE(tree, tree->pressed)->widget))))
+        tree = tree->popup;
     if (!tree) {
         repeat_ended(home);
         return false;
@@ -1224,6 +1283,14 @@ static bool finger_step(dgx_ui_t *home, uint32_t now_ms)
     if ((int32_t)(now_ms - home->repeat_at) < 0) return true;
     home->repeat_at += DGX_UI_REPEAT_MS;
     if ((int32_t)(now_ms - home->repeat_at) >= 0) home->repeat_at = now_ms + DGX_UI_REPEAT_MS; /* a long stall: no burst */
+    const dgx_ui_widget_t *w = NODE(tree, tree->pressed)->widget;
+    if (!repeating(w)) { /* the program's own: its step, or the end of its steps for this press */
+        if (!behavior_of(w)->held(tree, tree->pressed)) {
+            repeat_ended(home);
+            return false;
+        }
+        return true;
+    }
     tell(tree, tree->pressed, DGX_UI_EVENT_ACTIVATED); /* nothing read after: its on_event() may remove it, or change the pages */
     return true;
 }

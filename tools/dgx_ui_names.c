@@ -29,11 +29,15 @@ const int library_look_count = sizeof library_looks / sizeof *library_looks;
    from src/dgx_ui_params.c */
 #define DRAW(word, type) {#word, #type, &dgx_ui_params_##word},
 #define COUNT(type, member, count)
+#define SHAPED(word)
+#define BEHAVED(word)
 const library_draw_t library_draws[] = {
 #include "library_draws.h"
 };
 #undef DRAW
 #undef COUNT
+#undef SHAPED
+#undef BEHAVED
 const int         library_draw_count = sizeof library_draws / sizeof *library_draws;
 const char *const library_hands[2]   = {"handwriting", "handwriting_canvas"};
 

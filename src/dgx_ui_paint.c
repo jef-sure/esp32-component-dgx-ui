@@ -158,8 +158,10 @@ static bool walk(dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint8_t paper, bool
        cannot do so draws it whole, its children too */
     bool around = !whole && (w->marks & DGX_UI_MARK_AROUND);
     if (around && !fills_around(ui, w, look)) whole = true, around = false;
-    bool more = false, unseen = false;
-    if (look && itself) {
+    bool                      more = false, unseen = false;
+    const dgx_ui_under_kit_t *kit  = paint->under_kit; /* named by a look that draws under its children */
+    const bool                drew = look && itself && !(kit && kit->through(paint, ui, i));
+    if (drew) {
         paint->paper = paper, paint->on_background = on_bg, paint->whole = whole || around;
         more         = draw_parts(paint, ui, i, look, &seen, now_ms);
         if (!around) whole = paint->whole; /* a look may find it has to be drawn whole: its children too then */
@@ -175,10 +177,15 @@ static bool walk(dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint8_t paper, bool
     /* else wholly under a cover: no part drawn, so its marks and its state as drawn stay, for the pass that sees it */
     *time |= more;
     if (whole || (w->marks & DGX_UI_MARK_BELOW)) {
-        const bool    fills = look && look->fill != DGX_UI_PAPER;
-        const uint8_t in    = fills ? (uint8_t)look->fill : paper;
-        bool          below = false;
-        for (int c = w->child; c >= 0; c = dgx_ui_at(ui, c)->next) below |= walk(paint, ui, c, in, on_bg && !fills, whole, now_ms, time, &seen);
+        const bool     fills = look && look->fill != DGX_UI_PAPER;
+        const uint8_t  in    = fills ? (uint8_t)look->fill : paper;
+        bool           below = false;
+        dgx_ui_under_t            under;
+        const dgx_ui_under_kit_t *named = paint->under_kit; /* its look may have named it just now */
+        const dgx_ui_under_t     *on    = named ? named->begin(paint, ui, i, look, paper, on_bg, drew && whole && !unseen, &under) : NULL;
+        for (int c = w->child; c >= 0; c = dgx_ui_at(ui, c)->next)
+            below |= walk(paint, ui, c, in, on ? named->child(paint, ui, c, on, on_bg && !fills) : on_bg && !fills, whole, now_ms, time, &seen);
+        if (named) named->end(paint, &under);
         w->marks = (uint8_t)(below ? w->marks | DGX_UI_MARK_BELOW : w->marks & ~DGX_UI_MARK_BELOW);
     }
     return (w->marks & (DGX_UI_MARKS_TO_DRAW | DGX_UI_MARK_BELOW)) || differs(ui, w);
@@ -271,12 +278,19 @@ static void walk_area(dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint8_t paper,
     const dgx_ui_look_t *look  = look_told(ui, i);
     const bool           fills = look && look->fill != DGX_UI_PAPER;
     if (background && fills) return;
-    if (look) {
+    const dgx_ui_under_kit_t *kit  = paint->under_kit;
+    const bool                drew = look && !(kit && kit->through(paint, ui, i));
+    if (drew) {
         paint->paper = paper, paint->on_background = on_bg, paint->whole = true;
         draw_parts(paint, ui, i, look, &seen, paint->now_ms);
     }
-    const uint8_t in = fills ? (uint8_t)look->fill : paper;
-    for (int c = w->child; c >= 0; c = dgx_ui_at(ui, c)->next) walk_area(paint, ui, c, in, on_bg && !fills, background, &seen, left_to_walk);
+    const uint8_t  in = fills ? (uint8_t)look->fill : paper;
+    dgx_ui_under_t            under;
+    const dgx_ui_under_kit_t *named = paint->under_kit;
+    const dgx_ui_under_t     *on    = named ? named->begin(paint, ui, i, look, paper, on_bg, drew, &under) : NULL;
+    for (int c = w->child; c >= 0; c = dgx_ui_at(ui, c)->next)
+        walk_area(paint, ui, c, in, on ? named->child(paint, ui, c, on, on_bg && !fills) : on_bg && !fills, background, &seen, left_to_walk);
+    if (named) named->end(paint, &under);
 }
 
 void dgx_ui_compose_left(dgx_ui_t *ui, dgx_ui_paint_t *paint, dgx_ui_rect_t area)

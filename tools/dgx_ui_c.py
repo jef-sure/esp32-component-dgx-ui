@@ -47,14 +47,17 @@ def library_looks():
 
 def library_draws():
     """DRAW(word, type) for each draw of the library described in src/dgx_ui_params.c and src/dgx_ui_scroll.c, the type of its parameters empty
-    for one of none; COUNT(type, member, count) for each list of bands, the member that holds their count"""
+    for one of none; COUNT(type, member, count) for each list of bands, the member that holds their count; SHAPED(word) for each draw
+    whose looks carry a shape, dgx_ui_shape_<word>; BEHAVED(word) for each whose looks carry a behaviour, dgx_ui_<word>_behavior"""
     text = ""
     for name in ("dgx_ui_params.c", "dgx_ui_scroll.c"):  # the scrolling box's description beside its behaviour
         with open(os.path.join(ROOT, "src", name), encoding="utf-8") as source:
             text += source.read()
-    draws = re.findall(r"^const dgx_ui_params_t dgx_ui_params_(\w+)\s*=\s*(?:DGX_UI_PARAMS(?:_WITH_BEHAVIOR)?\((\w+),|\{)", text, re.M)
+    draws = re.findall(r"^const dgx_ui_params_t dgx_ui_params_(\w+)\s*=\s*(?:DGX_UI_PARAMS(?:_WITH_BEHAVIOR_SHAPE|_WITH_BEHAVIOR|_WITH_SHAPE)?\((\w+),|\{)", text, re.M)
     lines = [f"DRAW({word}, {kind})\n" for word, kind in draws if word not in ("text_style", "font_variant")]
     lines += [f"COUNT({kind}, {member}, {count})\n" for kind, member, count in re.findall(r"DGX_UI_BANDS_FIELD\((\w+), (\w+), (\w+)\)", text)]
+    lines += [f"SHAPED({word})\n" for word in re.findall(r"^const dgx_ui_params_t dgx_ui_params_(\w+)\s*=\s*DGX_UI_PARAMS_WITH(?:_BEHAVIOR)?_SHAPE\(", text, re.M)]
+    lines += [f"BEHAVED({word})\n" for word in re.findall(r"^const dgx_ui_params_t dgx_ui_params_(\w+)\s*=\s*DGX_UI_PARAMS_WITH_BEHAVIOR(?:_SHAPE)?\(", text, re.M)]
     if len(lines) < 19:
         fail("the draws of the library not found in src/dgx_ui_params.c and src/dgx_ui_scroll.c")
     return "".join(lines)

@@ -151,6 +151,13 @@ struct dgx_ui_paint_t {
                                                       ///< freed by dgx_ui_paint_free(); NULL none
     uint32_t                        *values;          ///< the look of indexed pictures of 8 bits: the colour of each of
                                                       ///< the 256 values, then their opacities, made at its first need
+    const void                      *under;           ///< while the children of a widget whose look draws under them
+                                                      ///< are walked: that widget, what laying the paper draws again;
+                                                      ///< NULL none
+    bool                             under_all;       ///< while a look is drawn again as the paper of its children: all
+                                                      ///< of its box, what lies under its children too
+    const struct dgx_ui_under_kit_t *under_kit;       ///< named by the first draw of a look that draws under its
+                                                      ///< children (a ring): how the painter walks them; NULL none
 }; /* its name, dgx_ui_paint_t: dgx_ui.h */
 
 /*
@@ -487,6 +494,8 @@ typedef struct dgx_ui_ring_look_t {
     uint8_t              bands_by;    ///< DGX_UI_BANDS_BY_PLACE (the arc by the value of each point) or DGX_UI_BANDS_BY_VALUE
     const dgx_ui_band_t *bands;       ///< the arc's colours, the lowest band first; may lie in flash
     const struct dgx_ui_ring_soft_t *soft; ///< NULL, hard edges; &dgx_ui_ring_soft, soft ones (below)
+    bool                 buttons;     ///< round buttons - and + in the gap of the sweep, by its start and its end, a dial's: the
+                                      ///< face `track` and the sign `fill`, the two the other way round while held
 } dgx_ui_ring_look_t;
 
 /**
@@ -511,6 +520,23 @@ extern const dgx_ui_ring_soft_t dgx_ui_ring_soft;
  * children. A program that names it not carries none of it.
  */
 extern const dgx_ui_look_t dgx_ui_look_ring;
+/** The shapes of a ring scale, a dial and a spinner: the room inside the inner circle, above a dial's buttons, which a
+    column of them lays its rows within (dgx_ui_shape_lay()). */
+extern const dgx_ui_shape_t dgx_ui_shape_ring, dgx_ui_shape_ring_dial, dgx_ui_shape_spinner;
+
+/**
+ * The look of a dial, `dgx_ui_look_ring_dial`: a ring scale (dgx_ui_ring_look_t, the same draw) that the finger and the
+ * keys work, on a widget of DGX_UI_OWN. A finger on the ring, its band, 3 mm inside it and all of the box outside
+ * it, sets the value by its angle and moves it as it is dragged; one put down in its middle, where its children are,
+ * does so once it comes to the ring; in the gap of the sweep it is the nearest end. Its buttons - and +, with
+ * `buttons`, 2 mm around them (dgx_ui_mm()), step the value by the widget's step (1 when 0) when pressed and again while held,
+ * as a button of DGX_UI_REPEAT; DGX_UI_KEY_LESS and DGX_UI_KEY_MORE do so while it has the focus. The value is set as the user
+ * sets it: the widget's on_event() is told DGX_UI_EVENT_CHANGED. Of the colours 3 the arc and the buttons' signs, 2
+ * the rest of the ring and the buttons' faces, 8 points wide, from -135 over 270, with its buttons.
+ */
+extern const dgx_ui_look_t      dgx_ui_look_ring_dial;
+extern const dgx_ui_behavior_t  dgx_ui_ring_dial_behavior;
+bool dgx_ui_draw_ring_dial(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms);
 
 /**
  * Parameters of a spinner: an arc of a ring that turns by itself while the widget is shown, for a wait of no known

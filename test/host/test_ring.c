@@ -455,6 +455,111 @@ int main(void)
         with_map = false;
     }
 
+    /* a box of no look over all of the ring: the ring shows through it, every pixel once, as the exact geometry says;
+       the value moved under it; the box hidden, then shown again, which draws the ring there again */
+    {
+        static const dgx_ui_widget_t ring_w  = {.kind = DGX_UI_OWN, .flags = DGX_UI_COLUMN, .value = &level, .max = 100, .at_x = 15, .at_y = 2, .want_w = 60, .want_h = 60, .look = &dgx_ui_look_ring};
+        static const dgx_ui_widget_t cover_w = {.kind = DGX_UI_BOX, .want_w = 60, .want_h = 60};
+        const dgx_ui_ring_look_t    *exact   = dgx_ui_look_ring.params;
+        level                                = 30;
+        const int i                          = make_ring(&ring_w, 1);
+        const int b                          = dgx_ui_add(&tree, i, &cover_w);
+        CHECK(pass(&tree, 0) == 0);
+        CHECK(off_the_exact(dgx_ui_node(&tree, i), exact, 1, level) == 0);
+        level = 75;
+        CHECK(pass(&tree, 10) == 0);
+        CHECK(off_the_exact(dgx_ui_node(&tree, i), exact, 1, level) == 0);
+        dgx_ui_show(&tree, b, false);
+        CHECK(pass(&tree, 20) == 0);
+        dgx_ui_show(&tree, b, true);
+        CHECK(pass(&tree, 30) == 0);
+        CHECK(off_the_exact(dgx_ui_node(&tree, i), exact, 1, level) == 0);
+        done();
+    }
+
+    /* millimetres in pixels: 6 a millimetre untold; by the diagonals of the tree's screen and of the display's
+       millimetres, in either orientation */
+    {
+        static dgx_ui_node_t mm_nodes[2], other_nodes[2];
+        static dgx_ui_t      mm_tree, other;
+        dgx_ui_init(&mm_tree, mm_nodes, 2, 1), dgx_ui_init(&other, other_nodes, 2, 1);
+        dgx_ui_screen(&mm_tree, 320, 480, 0), dgx_ui_screen(&other, 480, 320, 1);
+        CHECK(dgx_ui_mm(&mm_tree, 3) == 18 && dgx_ui_mm(&other, 3) == 18);
+        dgx_ui_screen_mm(0, 49); /* a size of none: not told */
+        CHECK(dgx_ui_mm(&mm_tree, 3) == 18);
+        dgx_ui_screen_mm(49, 73); /* 576 pixels over 87 mm, 6.6 a millimetre */
+        CHECK(dgx_ui_mm(&mm_tree, 3) == 20 && dgx_ui_mm(&mm_tree, 10) == 66 && dgx_ui_mm(&other, 3) == 20);
+        dgx_ui_free(&mm_tree), dgx_ui_free(&other);
+    }
+
+    /* a dial, the ring with its buttons that the finger and the keys work: drawn every pixel once, the buttons' faces in
+       `track` and their signs in `fill`, the other way round on the one held; the finger on the ring sets the value by
+       its angle and drags it, on a button steps it, in the middle does nothing; the keys step it while it has the focus */
+    {
+        static const dgx_ui_widget_t dial_w = {.kind = DGX_UI_OWN, .value = &level, .max = 100, .at_x = 15, .at_y = 2, .want_w = 60, .want_h = 60, .look = &dgx_ui_look_ring_dial};
+        level                               = 30;
+        const int            i              = make_ring(&dial_w, 1);
+        const dgx_ui_node_t *n              = dgx_ui_node(&tree, i);
+        CHECK(pass(&tree, 0) == 0);
+        const int cx = n->x + n->w / 2, cy = n->y + n->h / 2;
+        /* the buttons by the ends of the gap, - left and + right of the bottom: faces of track, the middles' signs of fill */
+        const int minus_x = cx - 9, plus_x = cx + 9, buttons_y = cy + 21;
+        CHECK(panel->mem[buttons_y][minus_x - 4] == fill_c && panel->mem[buttons_y][minus_x] == accent_c && panel->mem[buttons_y][plus_x + 4] == fill_c);
+        CHECK(panel->mem[buttons_y - 3][plus_x - 1] == accent_c && panel->mem[buttons_y - 3][minus_x] == fill_c); /* the + its upright too, by its middle */
+        /* the ring at the top: half of the sweep, 50; on its right, 225 of 270 degrees */
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)cx, .y = (int16_t)(n->y + 3), .down = true, .pressed = true, .ms = 10});
+        CHECK(level == 50);
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)(n->x + n->w - 3), .y = (int16_t)cy, .down = true, .ms = 20});
+        CHECK(level == 84 && dgx_ui_dragging(&tree)); /* 226 degrees: the finger a pixel below the middle */
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)(n->x + n->w - 3), .y = (int16_t)cy, .released = true, .ms = 30});
+        CHECK(pass(&tree, 40) == 0);
+        /* + held: one step at once, drawn the other way round; let go */
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)plus_x, .y = (int16_t)buttons_y, .down = true, .pressed = true, .ms = 50});
+        CHECK(level == 85);
+        CHECK(pass(&tree, 60) == 0 && panel->mem[buttons_y][plus_x + 4] == accent_c && panel->mem[buttons_y][plus_x] == fill_c);
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)plus_x, .y = (int16_t)buttons_y, .released = true, .ms = 100});
+        CHECK(pass(&tree, 110) == 0 && panel->mem[buttons_y][plus_x + 4] == fill_c);
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)minus_x, .y = (int16_t)buttons_y, .down = true, .pressed = true, .ms = 200});
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)minus_x, .y = (int16_t)buttons_y, .released = true, .ms = 250});
+        CHECK(level == 84);
+        /* + held: a step at the press, again at the repeat's times while held, none after it is let go */
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)plus_x, .y = (int16_t)buttons_y, .down = true, .pressed = true, .ms = 1000});
+        CHECK(level == 85);
+        dgx_ui_time(&tree, 1000 + DGX_UI_REPEAT_FIRST_MS - 1);
+        CHECK(level == 85);
+        dgx_ui_time(&tree, 1000 + DGX_UI_REPEAT_FIRST_MS);
+        CHECK(level == 86);
+        dgx_ui_time(&tree, 1000 + DGX_UI_REPEAT_FIRST_MS + DGX_UI_REPEAT_MS);
+        CHECK(level == 87);
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)plus_x, .y = (int16_t)buttons_y, .released = true, .ms = 1000 + DGX_UI_REPEAT_FIRST_MS + DGX_UI_REPEAT_MS + 10});
+        dgx_ui_time(&tree, 1000 + DGX_UI_REPEAT_FIRST_MS + 3 * DGX_UI_REPEAT_MS);
+        CHECK(level == 87);
+        /* the ring held: no step of its own */
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)cx, .y = (int16_t)(n->y + 3), .down = true, .pressed = true, .ms = 3000});
+        CHECK(level == 50);
+        dgx_ui_time(&tree, 3000 + DGX_UI_REPEAT_FIRST_MS + DGX_UI_REPEAT_MS);
+        CHECK(level == 50);
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)cx, .y = (int16_t)(n->y + 3), .released = true, .ms = 3000 + DGX_UI_REPEAT_FIRST_MS + DGX_UI_REPEAT_MS + 10});
+        level = 84;
+        CHECK(pass(&tree, 3500) == 0);
+        /* the middle: nothing, till the finger comes to the ring; the corner outside the ring is the ring */
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)cx, .y = (int16_t)cy, .down = true, .pressed = true, .ms = 300});
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)(cx + 2), .y = (int16_t)cy, .down = true, .ms = 310});
+        CHECK(level == 84 && !dgx_ui_dragging(&tree));
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)cx, .y = (int16_t)(n->y + 1), .down = true, .ms = 320});
+        CHECK(level == 50 && dgx_ui_dragging(&tree));
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)cx, .y = (int16_t)(n->y + 1), .released = true, .ms = 350});
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)(n->x + n->w - 1), .y = (int16_t)n->y, .down = true, .pressed = true, .ms = 360});
+        CHECK(level == 67); /* the top right corner: 45 degrees, 180 of 270 */
+        dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)(n->x + n->w - 1), .y = (int16_t)n->y, .released = true, .ms = 370});
+        level = 84;
+        /* the keys */
+        dgx_ui_focus(&tree, i);
+        CHECK(dgx_ui_key(&tree, DGX_UI_KEY_MORE) && level == 85 && dgx_ui_key(&tree, DGX_UI_KEY_LESS) && dgx_ui_key(&tree, DGX_UI_KEY_LESS) && level == 83);
+        CHECK(pass(&tree, 400) == 0);
+        done();
+    }
+
     /* the second users, on the paper and over a drawn background: two rings of one place and a slider of it; a part
        under a popup and under the band while the value changes, the cover gone in the same pass; a composing between
        two passes */

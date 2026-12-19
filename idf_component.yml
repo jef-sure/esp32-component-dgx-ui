@@ -50,6 +50,7 @@ files:
     - "host/**/*.mk"  # dgx-ui built on the computer with make, beside DGX's host/dgx_host.mk
     - "src/**/*.c"
     - "src/**/*.h"
+    - "src/tcl/*.tcmd"  # the commands of a page in Tcl, made C by DGX's compiler when its interpreter is on
     - "include/**/*.h"
     # dgx_ui_c, built on the computer by the rule of project_include.cmake
     - "tools/dgx_ui_c.c"

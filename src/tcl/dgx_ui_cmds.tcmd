@@ -1,0 +1,85 @@
+# The commands of dgx-ui for the Tcl of DGX: a page written as Tk writes its widgets. A box's children are made in its
+# body, the last word; a widget the script speaks to has a path, the first word, which is then a command of it:
+#
+#     row -pad 12 -gap 8 {
+#         label -text Room
+#         label .room -text 21.5°
+#         button -text + -repeat -command {step 5}
+#     }
+#     .room configure -text 22.0°
+#
+# Sizes are in points of the page, or in percent of the box ("58%"); -style and -look name the styles and the looks of
+# the appearance the program gives. dgx_tclc -H makes the table and the adapters that call src/dgx_ui_tcl.c.
+prefix dgx_ui_tcl_
+include dgx_ui_tcl.h
+
+# every widget made by a script: its record, freed when its path is destroyed or the interpreter ends
+type widget {dgx_ui_tcl_widget_t *} dgx_ui_tcl_widget_free
+class box widget
+class label widget
+class button widget
+class checkbutton widget
+class progressbar widget
+class toplevel widget
+class scale widget
+class radiobutton widget
+
+# where a widget stands in its box, and how it is drawn; -in puts it into a box named by its path, as Tk's pack -in,
+# in place of the box whose body runs: a composite of a procedure takes so a widget its caller writes
+options place {-width any} {-height any} {-rest} {-stretch} {-hidden} {-disabled} {-in widget}
+options face {-style any} {-look any}
+# a box's children: around them and between them, points or percent; -scroll a column that may be taller than its box
+options holder {-pad any} {-gap any} {-scroll}
+# a text; its memory grows with it
+options text {-text any}
+
+command row    {path {new box} {}} @place @face @holder {given given} {body body {}}
+command column {path {new box} {}} @place @face @holder {given given} {body body {}}
+command box    {path {new box} {}} @place @face @holder {-row} {-column} {given given} {body body {}}
+instance box configure @place @face @holder {given given}
+
+command label {path {new label} {}} @place @face @text {given given}
+instance label configure @place @face @text {given given}
+instance label cget {option @text}
+
+# a button: -command runs at each click, and again and again while it is held when it is -repeat
+options button {-repeat} {-image any} {-command script}
+command button {path {new button} {}} @place @face @text @button {given given}
+instance button configure @place @face @text @button {given given}
+instance button invoke
+
+# a switch, as Tk's checkbutton: its -variable 0 or 1, written by the finger; -command runs when the finger changes it
+options checkbutton {-variable var} {-command script}
+command checkbutton {path {new checkbutton} {}} @place @face @checkbutton {given given}
+instance checkbutton configure @place @face @checkbutton {given given}
+
+# a slider, as Tk's scale: its -variable from -from to -to in steps of -resolution, written by the finger; -command
+# runs with the value as its last word at each step the finger moves it. With a -look that works it itself, a dial
+# (ring_dial), it is that look's widget, and with a body it holds widgets, the texts inside the ring
+options scale {-variable var} {-from int 0} {-to int 100} {-resolution int 0} {-command callback}
+command scale {path {new scale} {}} @place @face @holder @scale {-row} {-column} {given given} {body body {}}
+instance scale configure @place @face @holder @scale {given given}
+instance scale get
+instance scale set {value int}
+
+# one of a group that shares a -variable: the finger writes its -value there; -command runs when the finger chooses it
+options radiobutton {-text any} {-variable var} {-value int 0} {-command script}
+command radiobutton {path {new radiobutton} {}} @place @face @radiobutton {given given}
+instance radiobutton configure @place @face @radiobutton {given given}
+instance radiobutton select
+
+# a value shown and never moved by the finger, as Tk's ttk::progressbar: its -variable from -from to -to (0 to 100
+# unless it says) drawn by -look, the appearance's look "level" unless it names another, a ring as well; with a body it
+# holds widgets, the texts inside a ring
+options progressbar {-variable var} {-from int 0} {-to int 100}
+command progressbar {path {new progressbar} {}} @place @face @holder @progressbar {-row} {-column} {given given} {body body {}}
+instance progressbar configure @place @face @holder @progressbar {given given}
+
+# a page of its own, as Tk's toplevel: its body makes its widgets, the first of them its top; not shown till
+# wm deiconify opens it over the program's tree, wm withdraw closes it, as the key back and dgx_ui_page_back() do
+command toplevel {path {new toplevel}} {body body {}}
+command wm deiconify {w widget}
+command wm withdraw {w widget}
+
+# a widget and everything in it taken away, their paths too; a toplevel closed and its page with it
+command destroy {w widget}

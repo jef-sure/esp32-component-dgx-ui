@@ -92,6 +92,54 @@ struct dgx_ui_drawn_background_t {
     void (*text)(dgx_ui_paint_t *paint, const dgx_font_context_t *ctx, int x, int y, const char *text, uint8_t paper);
 };
 
+/* letters of a field over a drawn paper, the background's or a look's (dgx_ui_under.c): the field's rectangle, as high
+   as the cell of DGX_FONT_FILL, laid by paint->drawn; the letters set in it as the field sets them, cut to it */
+void dgx_ui_drawn_text(dgx_ui_paint_t *paint, const dgx_font_context_t *ctx, int x, int y, const char *text, uint8_t paper);
+
+/* a widget whose look draws under its children, what the paper is while they are drawn (dgx_ui_under.c): the look and
+   what lay under the widget itself, and the one of the same around it. paint->under points to it, and paint->drawn
+   to the kit's drawn paper, which lays it by drawing the look again under a clip of the rectangle */
+typedef struct dgx_ui_under_t {
+    const struct dgx_ui_under_t     *around;
+    dgx_ui_t                        *ui;
+    int                              i;
+    const dgx_ui_look_t             *look;
+    const dgx_ui_drawn_background_t *drawn;
+    uint8_t                          paper;
+    bool                             on_background;
+    bool                             drew_whole; /* the look drew all of the widget in this pass: a plain box on it has nothing to lay */
+} dgx_ui_under_t;
+
+/* the walk of the children of a widget whose look draws under them (dgx_ui_under.c), reached through paint->under_kit,
+   which such a look names when it draws: a program with no such look carries none of it */
+typedef struct dgx_ui_under_kit_t {
+    /* before the children of widget i are walked: the paint as it is kept in *under, for end(); its look drawing under
+       them (drawn whole in this pass or not), *under made and the paint pointed at it; a box of no look keeps the one
+       it lies on; NULL: neither */
+    const dgx_ui_under_t *(*begin)(dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, const dgx_ui_look_t *look, uint8_t paper, bool on_bg,
+                                   bool drew_whole, dgx_ui_under_t *under);
+    /* before child c is walked on `on`: a box of no look stays on it, any other child lies on what lay under that
+       widget; returns whether what the child lies on is drawn (on_bg: what the parent passes otherwise) */
+    bool (*child)(dgx_ui_paint_t *paint, const dgx_ui_t *ui, int c, const dgx_ui_under_t *on, bool on_bg);
+    /* a box of no look on a look that drew all of its widget in this pass, under the box too: nothing to lay */
+    bool (*through)(const dgx_ui_paint_t *paint, const dgx_ui_t *ui, int i);
+    /* after the children: the paint as begin() kept it */
+    void (*end)(dgx_ui_paint_t *paint, const dgx_ui_under_t *under);
+} dgx_ui_under_kit_t;
+extern const dgx_ui_under_kit_t dgx_ui_under_kit;
+
+/* the clip of the screen cut to a rectangle of it, in c (x, y, w, h); was: the clip it had. false: nothing of it
+   within the clip, the clip as it was */
+static inline bool dgx_ui_clip_to(dgx_screen_t *scr, int x, int y, int w, int h, int c[4], int was[4])
+{
+    dgx_screen_clip_get(scr, &was[0], &was[1], &was[2], &was[3]);
+    c[0] = DGX_MAX(x, was[0]), c[1] = DGX_MAX(y, was[1]);
+    c[2] = DGX_MIN(x + w, was[0] + was[2]) - c[0], c[3] = DGX_MIN(y + h, was[1] + was[3]) - c[1];
+    if (c[2] <= 0 || c[3] <= 0) return false;
+    dgx_screen_clip(scr, c[0], c[1], c[2], c[3]);
+    return true;
+}
+
 /* the canvases of a paint (dgx_ui_canvas.c), reached by the painter through these two only: a program with no canvas
    carries none of them */
 struct dgx_ui_canvases_t {

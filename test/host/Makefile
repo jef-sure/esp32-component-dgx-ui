@@ -19,7 +19,7 @@ CPPFLAGS += $(DGX_HOST_CPPFLAGS) $(DGX_UI_HOST_CPPFLAGS)
 # would shift is warned at, braces or members missing
 WARN     := -Wall -Wextra -Wmissing-braces -Wmissing-field-initializers -Wno-unused-parameter -Werror=deprecated-declarations
 
-all: run-test_rect run-test_core run-test_percent run-test_scale run-test_text_state run-test_msg run-test_paint run-test_around run-test_lines run-test_controls run-test_popup run-test_nest run-test_skip run-test_list run-test_dropdown run-test_indexed run-test_deep run-test_deep18 run-test_background run-test_canvas run-test_no_vscreen run-test_scroll run-test_dump run-test_wake run-test_own run-test_hand run-test_changed run-test_page run-test_transition run-test_hand_lines run-test_hand_lines_plain run-test_lines_count run-test_hatch run-test_two_paints run-test_tasks run-test_stats run-test_stats_ways run-test_soft run-test_points run-test_bounds run-test_picture_scale run-test_picture_scale18 run-test_nine run-test_nine18 run-test_scroll_box run-test_pictures_deep18 run-test_pictures_deep24 run-test_caret run-test_caret18 run-test_place run-test_once run-test_once18 run-test_radio run-test_radio18 run-test_random run-test_written run-test_written18 run-test_focus run-test_focus18 run-test_shown run-test_level run-test_level18 run-test_ring run-test_ring18 run-test_spinner run-test_spinner18 run-test_soft_picture run-test_soft_picture18 run-test_veil run-test_veil18 run-test_place_page run-test_place_page18 run-test_picture_button run-test_picture_button18 run-test_choice run-test_choice18 run-test_repeat run-test_repeat18 run-test_idle run-test_idle18 run-test_tick run-test_load run-test_command run-test_json run-test_stack run-test_params run-test_appearance run-test_generate run-test_generate_appearance run-test_picture_files run-test_order run-test_preview run-test_preview_module run-test_preview_class run-test_example_pages run-test_preview_format run-test_description run-test_builder_templates run-test_builder_appearance run-test_builder_names run-test_builder_store run-test_builder_page run-test_builder_import run-test_builder_globals run-test_serve run-test_serve_mounted run-test_serve_pictures run-test_serve_fonts run-test_texts run-test_icons run-test_mcp run-test_mcp_mounted check-werror check-format-chip check-lists $(if $(DGX_DI),run-test_di run-test_di_keyboard) check-cxx
+all: run-test_rect run-test_core run-test_percent run-test_scale run-test_text_state run-test_msg run-test_paint run-test_around run-test_lines run-test_controls run-test_popup run-test_nest run-test_skip run-test_list run-test_dropdown run-test_indexed run-test_deep run-test_deep18 run-test_background run-test_canvas run-test_no_vscreen run-test_scroll run-test_dump run-test_wake run-test_own run-test_hand run-test_changed run-test_page run-test_transition run-test_hand_lines run-test_hand_lines_plain run-test_lines_count run-test_hatch run-test_two_paints run-test_tasks run-test_stats run-test_stats_ways run-test_soft run-test_points run-test_bounds run-test_picture_scale run-test_picture_scale18 run-test_nine run-test_nine18 run-test_scroll_box run-test_pictures_deep18 run-test_pictures_deep24 run-test_caret run-test_caret18 run-test_place run-test_once run-test_once18 run-test_radio run-test_radio18 run-test_random run-test_written run-test_written18 run-test_focus run-test_focus18 run-test_shown run-test_level run-test_level18 run-test_ring run-test_ring18 run-test_shape run-test_spinner run-test_spinner18 run-test_soft_picture run-test_soft_picture18 run-test_veil run-test_veil18 run-test_place_page run-test_place_page18 run-test_picture_button run-test_picture_button18 run-test_choice run-test_choice18 run-test_repeat run-test_repeat18 run-test_idle run-test_idle18 run-test_tick run-test_load run-test_command run-test_json run-test_stack run-test_params run-test_appearance run-test_generate run-test_generate_appearance run-test_picture_files run-test_order run-test_preview run-test_preview_module run-test_preview_class run-test_example_pages run-test_preview_format run-test_description run-test_builder_templates run-test_builder_appearance run-test_builder_names run-test_builder_store run-test_builder_page run-test_builder_import run-test_builder_globals run-test_serve run-test_serve_mounted run-test_serve_pictures run-test_serve_fonts run-test_texts run-test_icons run-test_mcp run-test_mcp_mounted check-werror check-format-chip check-lists $(if $(DGX_DI),run-test_di run-test_di_keyboard) $(if $(DGX_HOST_SRCS_TCL),run-test_tcl) check-cxx
 
 run-%: $(BUILD)/%
 	$<
@@ -48,7 +48,7 @@ $(BUILD)/test_msg: test_msg.c check.h $(CORE) $(wildcard $(ROOT)/include/*.h $(R
 
 # the painter draws with DGX: its sources and its stubs of ESP-IDF, as DGX gives them (host/dgx_host.mk)
 PAINT     := $(CORE) $(ROOT)/src/dgx_ui_paint.c $(ROOT)/src/dgx_ui_looks.c $(ROOT)/src/dgx_ui_text_look.c $(ROOT)/src/dgx_ui_lines_look.c \
-             $(addprefix $(ROOT)/src/, dgx_ui_button_look.c dgx_ui_picture_button_look.c dgx_ui_input_look.c dgx_ui_control_looks.c dgx_ui_check_looks.c dgx_ui_level_look.c dgx_ui_ring_look.c dgx_ui_list_look.c dgx_ui_dropdown_look.c dgx_ui_dropdown.c dgx_ui_picture_look.c dgx_ui_rgb565_look.c dgx_ui_indexed_look.c dgx_ui_soft_picture_look.c dgx_ui_nine_look.c dgx_ui_scroll.c dgx_ui_scroll_look.c dgx_ui_strips.c dgx_ui_deep.c dgx_ui_background.c dgx_ui_canvas.c dgx_ui_hand.c dgx_ui_hand_canvas.c dgx_ui_paint_changes.c dgx_ui_page.c dgx_ui_transition.c dgx_ui_hand_lines.c dgx_ui_idle.c dgx_ui_tick.c dgx_ui_load.c dgx_ui_load_actions.c dgx_ui_json.c dgx_ui_read.c dgx_ui_appearance.c dgx_ui_params.c dgx_ui_picture_file.c)
+             $(addprefix $(ROOT)/src/, dgx_ui_button_look.c dgx_ui_picture_button_look.c dgx_ui_input_look.c dgx_ui_control_looks.c dgx_ui_check_looks.c dgx_ui_level_look.c dgx_ui_ring_look.c dgx_ui_list_look.c dgx_ui_dropdown_look.c dgx_ui_dropdown.c dgx_ui_picture_look.c dgx_ui_rgb565_look.c dgx_ui_indexed_look.c dgx_ui_soft_picture_look.c dgx_ui_nine_look.c dgx_ui_scroll.c dgx_ui_scroll_look.c dgx_ui_strips.c dgx_ui_deep.c dgx_ui_background.c dgx_ui_under.c dgx_ui_shape.c dgx_ui_canvas.c dgx_ui_hand.c dgx_ui_hand_canvas.c dgx_ui_paint_changes.c dgx_ui_page.c dgx_ui_transition.c dgx_ui_hand_lines.c dgx_ui_idle.c dgx_ui_tick.c dgx_ui_load.c dgx_ui_load_actions.c dgx_ui_json.c dgx_ui_read.c dgx_ui_appearance.c dgx_ui_params.c dgx_ui_picture_file.c)
 DGX_SRCS  := $(DGX_HOST_SRCS_SCREEN) $(DGX_HOST_SRCS_DRAW) $(DGX_HOST_SRCS_VSCREEN) $(DGX_HOST_SRCS_TEXT) $(DGX_HOST_SRCS_MORPH) \
              $(DGX_HOST_SRCS_FB) $(DGX_ROOT)/src/fonts/TerminusTTFMedium12.c $(DGX_ROOT)/src/fonts/DejaVuSansBook32.c
 DGX_FLAGS := -I$(DGX)/src -Wno-format -Wno-sign-compare
@@ -262,6 +262,29 @@ $(BUILD)/test_idle $(BUILD)/test_idle18: $(BUILD)/test_idle%: test_idle.c check.
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -std=gnu11 $(WARN) $(CPPFLAGS) $(DGX_FLAGS) -DPANEL_BITS=$(or $*,16) -o $@ test_idle.c $(PAINT) $(DGX_SRCS) -lm
 
+# a page in the Tcl of DGX against the same page of JSON (test_tcl.c), with a DGX that has Tcl (DGX_HOST_SRCS_TCL, 0.12.21
+# and later): its compiler dgx_tclc built here, the commands of src/tcl/dgx_ui_cmds.tcmd made C by it, and the pages of
+# tcl/ compiled against them, a misspelt command or option a failed build. The set's source lies in src/tcl/, out of the
+# lists of sources the checks below read: the component builds it only when DGX's interpreter is on
+TCL_OUT := $(BUILD)/tcl
+$(TCL_OUT)/dgx_tclc: $(DGX_ROOT)/tools/dgx_tclc.c $(DGX_HOST_SRCS_TCL)
+	mkdir -p $(TCL_OUT)
+	$(CC) -O1 -g -std=gnu11 $(DGX_HOST_CPPFLAGS) $(DGX_HOST_CPPFLAGS_TCL) -o $@ $^ -lm
+
+$(TCL_OUT)/dgx_ui_cmds_tcl.c $(TCL_OUT)/dgx_ui_cmds_tcl.h &: $(ROOT)/src/tcl/dgx_ui_cmds.tcmd $(TCL_OUT)/dgx_tclc
+	$(TCL_OUT)/dgx_tclc -H $< -o $(TCL_OUT)/dgx_ui_cmds_tcl
+
+$(TCL_OUT)/%.dgxt: tcl/%.tcl $(ROOT)/src/tcl/dgx_ui_cmds.tcmd $(TCL_OUT)/dgx_tclc
+	$(TCL_OUT)/dgx_tclc -c $(ROOT)/src/tcl/dgx_ui_cmds.tcmd -g -o $@ $<
+
+$(BUILD)/test_tcl: test_tcl.c check.h $(ROOT)/src/tcl/dgx_ui_tcl.c $(ROOT)/include/dgx_ui_tcl.h $(TCL_OUT)/dgx_ui_cmds_tcl.c $(PAINT) $(wildcard $(ROOT)/include/*.h $(ROOT)/src/*.h)
+	$(CC) $(CFLAGS) -std=gnu11 $(WARN) $(CPPFLAGS) $(DGX_HOST_CPPFLAGS_TCL) $(DGX_FLAGS) -I$(TCL_OUT) -o $@ test_tcl.c $(ROOT)/src/tcl/dgx_ui_tcl.c \
+		$(TCL_OUT)/dgx_ui_cmds_tcl.c $(PAINT) $(DGX_SRCS) $(DGX_HOST_SRCS_TCL) -lm
+
+TCL_PAGES := thermostat controls_page menu
+run-test_tcl: $(BUILD)/test_tcl $(addprefix $(TCL_OUT)/,$(addsuffix .dgxt,$(TCL_PAGES))) $(foreach p,$(TCL_PAGES),$(ROOT)/examples/$(p)/main/$(p).json)
+	timeout 120 $(BUILD)/test_tcl $(TCL_OUT) $(ROOT)/examples
+
 # dgx_ui_c against the loader (test_generate.py): the tool built into this build by tools/dgx_ui_c.py, the one way it
 # is built, as the package's rule builds it; the files it makes compiled with test_generate.c in one go
 $(BUILD)/tools/dgx_ui_c: $(ROOT)/tools/dgx_ui_c.c $(ROOT)/tools/dgx_ui_names.c $(ROOT)/tools/dgx_ui_names.h $(ROOT)/tools/dgx_ui_c.py $(PAINT) $(wildcard $(ROOT)/include/*.h $(ROOT)/src/*.h) $(wildcard $(ROOT)/src/*.h) \
@@ -434,6 +457,11 @@ $(BUILD)/test_shown: test_shown.c check.h $(PAINT) $(wildcard $(ROOT)/include/*.
 $(BUILD)/test_level $(BUILD)/test_level18: $(BUILD)/test_level%: test_level.c check.h panel.h $(PAINT) $(wildcard $(ROOT)/include/*.h $(ROOT)/src/*.h)
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -std=gnu11 $(WARN) $(CPPFLAGS) $(DGX_FLAGS) -DPANEL_BITS=$(or $*,16) -o $@ test_level.c $(PAINT) $(DGX_SRCS) -lm
+
+# a column laid within the shape of its look, a ring scale's (test_shape.c)
+$(BUILD)/test_shape: test_shape.c check.h $(PAINT) $(wildcard $(ROOT)/include/*.h $(ROOT)/src/*.h)
+	mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -std=gnu11 $(WARN) $(CPPFLAGS) $(DGX_FLAGS) -o $@ test_shape.c $(PAINT) $(DGX_SRCS) -lm
 
 $(BUILD)/test_ring $(BUILD)/test_ring18: $(BUILD)/test_ring%: test_ring.c check.h panel.h $(PAINT) $(wildcard $(ROOT)/include/*.h $(ROOT)/src/*.h)
 	mkdir -p $(BUILD)
