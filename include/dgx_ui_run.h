@@ -31,6 +31,12 @@
  *      dgx_tcl_start(&tcl, &thermostat, 0);
  *      dgx_ui_run(&(dgx_ui_run_t){.scr = scr, .appearance = &thermostat_look_appearance, .tcl = &page});
  *
+ *  Or the loop makes the interpreter itself, the standard runtime: a module of scripts compiled with the firmware
+ *  (dgx_tcl_need() in main/CMakeLists.txt) is all the program, its page and its code, the C one call:
+ *
+ *      board_dgx_ui_run(&(dgx_ui_run_t){.appearance = &thermostat_look_appearance,
+ *                                       .module = dgx_asset_thermostat, .module_size = dgx_asset_thermostat_size});
+ *
  *  A program that wants more than one tree, a popup of its own or another order of things writes the loop itself,
  *  as examples/thin_paint and examples/controls do: this one is that loop, once. examples/hello runs by it.
  *
@@ -60,6 +66,7 @@
 #endif
 #if CONFIG_DGX_ENABLE_TCL
 #include "dgx_tcl.h"
+#include "dgx_tcl_freertos.h"
 #include "dgx_ui_post.h"
 #include "dgx_ui_tcl.h"
 #endif
@@ -75,8 +82,9 @@ enum { DGX_UI_RUN_NODES = 64, DGX_UI_RUN_QUEUE = 8, DGX_UI_RUN_INPUT_MS = 15, DG
 #define DGX_UI_RUN_INPUT INT_MIN
 /** The number of an event of the scripts sent to the loop's queue (dgx_ui_tcl_queue()): not one of the program's. */
 #define DGX_UI_RUN_TCL (INT_MIN + 1)
-/** The steps of the scripts at each turn of the loop (dgx_tcl_step()), and at most at the first, which makes the page. */
-enum { DGX_UI_RUN_TCL_STEPS = 1000, DGX_UI_RUN_TCL_FIRST_STEPS = 100000 };
+/** The steps of the scripts at each turn of the loop (dgx_tcl_step()), and at most at the first, which makes the page;
+    the KB of the common heap the interpreter of a module may hold when the program says none. */
+enum { DGX_UI_RUN_TCL_STEPS = 1000, DGX_UI_RUN_TCL_FIRST_STEPS = 100000, DGX_UI_RUN_MODULE_KB = 16 };
 
 #if __has_include("dgx_di.h")
 typedef dgx_di_pointer_t     dgx_ui_run_pointer_t;  ///< DGX-DI's pointer, the touch
@@ -125,6 +133,16 @@ typedef struct dgx_ui_run_t {
         they make at their first step are the page, the first of them the root. The loop ends them (dgx_ui_tcl_end())
         before it returns; the interpreter is the program's to end then. NULL: none. */
     struct dgx_ui_tcl_t *tcl;
+    /** With the Tcl of DGX and no tcl: a module of scripts compiled with the firmware (dgx_tcl_need(), its
+        dgx_asset_<name>), which the loop runs in an interpreter it makes itself, as it runs the program's with tcl: the
+        configuration of dgx_tcl_config_default(), the commands of dgx-ui on the loop's tree and the appearance, and the
+        sets of DGX's commands the module calls; ended and freed when the loop ends. A module that cannot be loaded,
+        or makes no page, is told in the log, and nothing runs. NULL: none. */
+    const void                   *module;
+    size_t                        module_size;
+    int                           module_kb; ///< the KB of the common heap its interpreter may hold; 0: DGX_UI_RUN_MODULE_KB
+    const struct dgx_ui_picture_name_t *pictures; ///< what -image of the module's buttons names (dgx_ui_tcl_pictures())
+    int                           picture_count;
 } dgx_ui_run_t;
 
 #if CONFIG_DGX_ENABLE_TCL
@@ -171,7 +189,7 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
 {
     static const char *TAG = "dgx_ui_run";
 #if CONFIG_DGX_ENABLE_TCL
-    const bool scripts_page = run && run->tcl && !run->page; /* the page the scripts make */
+    const bool scripts_page = run && (run->tcl || run->module) && !run->page; /* the page the scripts make */
 #else
     const bool scripts_page = false;
 #endif
@@ -187,6 +205,18 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
     QueueHandle_t  queue  = xQueueCreate(run->queue_length > 0 ? run->queue_length : DGX_UI_RUN_QUEUE, sizeof(dgx_ui_msg_t));
     dgx_ui_t       ui;
     bool           ran = false;
+#if CONFIG_DGX_ENABLE_TCL
+    /* the interpreter of a module, the loop's own: its memory, its record, the module, the commands of dgx-ui */
+    typedef struct {
+        dgx_tcl_memory_t memory;
+        dgx_tcl_t        tcl;
+        dgx_tcl_unit_t   unit;
+        dgx_ui_tcl_t     set;
+    } runtime_t;
+    runtime_t           *runtime = NULL;
+    struct dgx_ui_tcl_t *scripts = run ? run->tcl : NULL; /* the scripts the loop runs: the program's, or the module's */
+    bool                 begun   = scripts != NULL;
+#endif
     if (!nodes || (run->appearance && !packed) || !queue) {
         ESP_LOGE(TAG, "no memory for %d nodes, the colours and the queue", count);
         goto out;
@@ -196,15 +226,44 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
     else dgx_ui_init(&ui, nodes, count, run->unit > 0 ? run->unit : 1);
     if (run->mm_w > 0 && run->mm_h > 0) dgx_ui_screen_mm(run->mm_w, run->mm_h); /* what a finger reaches */
 #if CONFIG_DGX_ENABLE_TCL
-    if (run->tcl) {
-        run->tcl->ui   = &ui;
-        run->tcl->loop = queue;
-        if (!run->tcl->appearance) run->tcl->appearance = run->appearance;
+    if (!scripts && run->module) {
+        /* the standard runtime: the module in an interpreter of the loop's own */
+        runtime = (runtime_t *)calloc(1, sizeof *runtime);
+        if (!runtime) {
+            ESP_LOGE(TAG, "no memory for the interpreter of the module");
+            goto freed;
+        }
+        runtime->memory.alloc   = dgx_tcl_heap_alloc, runtime->memory.free = dgx_tcl_heap_free; /* the common heap, as DGX_TCL_MEMORY_HEAP() */
+        runtime->memory.limit   = (size_t)(run->module_kb > 0 ? run->module_kb : DGX_UI_RUN_MODULE_KB) * 1024;
+        dgx_tcl_config_t config = dgx_tcl_config_default(&runtime->memory);
+        config.queue             = dgx_ui_tcl_queue(&runtime->set);
+        if (dgx_tcl_init(&runtime->tcl, &config) != DGX_TCL_OK) {
+            ESP_LOGE(TAG, "the interpreter of the module did not start");
+            free(runtime), runtime = NULL;
+            goto freed;
+        }
+        scripts = &runtime->set;
+        if (dgx_ui_tcl_begin(scripts, &runtime->tcl, NULL, run->appearance) != DGX_TCL_OK) {
+            ESP_LOGE(TAG, "the commands of dgx-ui were not added to the interpreter of the module");
+            goto freed;
+        }
+        begun = true;
+        if (run->pictures) dgx_ui_tcl_pictures(scripts, run->pictures, run->picture_count);
+        if (dgx_tcl_load(&runtime->tcl, run->module, run->module_size, &runtime->unit) != DGX_TCL_OK ||
+            dgx_tcl_start(&runtime->tcl, &runtime->unit, 0) != DGX_TCL_OK) {
+            ESP_LOGE(TAG, "the module was not loaded and started: the log of tcl says why");
+            goto freed;
+        }
+    }
+    if (scripts) {
+        scripts->ui   = &ui;
+        scripts->loop = queue;
+        if (!scripts->appearance) scripts->appearance = run->appearance;
     }
     if (scripts_page) {
         /* the page made by the scripts: their first step, until each of them pauses or ends */
         for (int32_t turns = DGX_UI_RUN_TCL_FIRST_STEPS / DGX_UI_RUN_TCL_STEPS;
-             turns-- > 0 && dgx_tcl_step(run->tcl->tcl, dgx_ui_run_now(), DGX_UI_RUN_TCL_STEPS) == 0;) {
+             turns-- > 0 && dgx_tcl_step(scripts->tcl, dgx_ui_run_now(), DGX_UI_RUN_TCL_STEPS) == 0;) {
         }
         if (ui.count <= 0) {
             ESP_LOGE(TAG, "the scripts made no widget at their first step");
@@ -262,25 +321,25 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
 #if CONFIG_DGX_ENABLE_TCL
                     /* an event of the scripts; 0 only wakes the loop, for the messages of their ring */
                     int32_t pair[2];
-                    if (run->tcl && dgx_ui_msg_copy(&msg, DGX_UI_RUN_TCL, pair, sizeof pair) == ESP_OK && pair[0])
-                        dgx_tcl_post(run->tcl->tcl, (uint32_t)pair[0], pair[1]);
+                    if (scripts && dgx_ui_msg_copy(&msg, DGX_UI_RUN_TCL, pair, sizeof pair) == ESP_OK && pair[0])
+                        dgx_tcl_post(scripts->tcl, (uint32_t)pair[0], pair[1]);
 #endif
                 } else if (!dgx_ui_take(&ui, &msg) && run->message) going = run->message(&ui, &msg, run->ctx);
                 dgx_ui_msg_done(&msg); /* once, whatever handled it: a ticker sends its next tick after */
             }
             if (!going) break;
             const uint32_t now     = dgx_ui_run_now();
-            int32_t        scripts = -1; /* the ms until a script is due; 0: one is still ready; -1: none waits */
+            int32_t        due = -1; /* the ms until a script is due; 0: one is still ready; -1: none waits */
 #if CONFIG_DGX_ENABLE_TCL
-            if (run->tcl) scripts = dgx_tcl_step(run->tcl->tcl, now, DGX_UI_RUN_TCL_STEPS);
+            if (scripts && begun) due = dgx_tcl_step(scripts->tcl, now, DGX_UI_RUN_TCL_STEPS);
 #endif
             dgx_ui_time(&ui, now);
             dgx_ui_paint(&ui, &paint, now);
             /* asleep until a message comes, or until the moment a widget or a script asks for: a tick at least, none
                while a script is still ready */
             uint32_t ms = dgx_ui_wake(&paint, &ui, now);
-            if (scripts >= 0 && (ms == DGX_UI_WAKE_NONE || (uint32_t)scripts < ms)) ms = (uint32_t)scripts;
-            wait = scripts == 0 ? 0 : ms == DGX_UI_WAKE_NONE ? portMAX_DELAY : pdMS_TO_TICKS(ms) > 0 ? pdMS_TO_TICKS(ms) : 1;
+            if (due >= 0 && (ms == DGX_UI_WAKE_NONE || (uint32_t)due < ms)) ms = (uint32_t)due;
+            wait = due == 0 ? 0 : ms == DGX_UI_WAKE_NONE ? portMAX_DELAY : pdMS_TO_TICKS(ms) > 0 ? pdMS_TO_TICKS(ms) : 1;
         }
         /* the end: the tickers stopped, and what is in the queue done with, a tick on its way among it */
         if (reads) dgx_ui_ticker_stop(&input);
@@ -295,9 +354,13 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
     }
 freed:
 #if CONFIG_DGX_ENABLE_TCL
-    if (run->tcl) {
-        run->tcl->loop = NULL; /* the events lost from now on */
-        dgx_ui_tcl_end(run->tcl);
+    if (scripts && begun) {
+        scripts->loop = NULL; /* the events lost from now on */
+        dgx_ui_tcl_end(scripts);
+    }
+    if (runtime) { /* the module's interpreter ended and freed */
+        dgx_tcl_deinit(&runtime->tcl);
+        free(runtime);
     }
 #endif
     dgx_ui_free(&ui);
