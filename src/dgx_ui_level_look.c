@@ -65,7 +65,7 @@ bool dgx_ui_draw_level(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
     const dgx_ui_node_t       *n = dgx_ui_node(ui, i);
     const dgx_ui_widget_t     *w = n->widget;
     const dgx_ui_level_look_t *p = look->params;
-    static bool                told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
+    static atomic_bool         told; /* once for the program, every tree and task */
     dgx_ui_tell_no_place(i, w, "a level bar", &told);
     const bool    across = p->from != DGX_UI_FROM_BOTTOM && p->from != DGX_UI_FROM_TOP; /* as lay_along() lays any other */
     const int     length = across ? n->w : n->h;

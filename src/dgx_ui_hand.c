@@ -159,9 +159,8 @@ bool dgx_ui_hand_draw(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
         return !line.came;
     /* straight on the screen: the box laid and all of it written when it is anew or whole; else the new strokes only */
     if (variant->pen & DGX_PEN_SOFT) {
-        static bool told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
-        if (!told) ESP_LOGW(TAG, "widget %d: a soft pen is soft in a canvas (dgx_ui_handwriting_canvas); straight, a hard one", i);
-        told = true;
+        static atomic_bool told; /* once for the program, every tree and task */
+        if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: a soft pen is soft in a canvas (dgx_ui_handwriting_canvas); straight, a hard one", i);
     }
     line.ctx.scr = paint->scr, line.ctx.color = dgx_ui_color(paint, params->ink);
     const bool     fresh  = line.anew || paint->whole;

@@ -38,11 +38,8 @@ static void picture_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, 
 {
     const dgx_ui_picture_t *pic = shown_picture(n);
     if (!pic || !pic->image || pic->image->format != DGX_IMAGE_1BPP) {
-        static bool told; /* once for the program, every tree and task */
-        if (pic && !told) {
-            told = true;
-            ESP_LOGW(TAG, "a picture button (tag %d) draws pictures of 1 bit; its face is plain", n->widget->tag);
-        }
+        static atomic_bool told; /* once for the program, every tree and task */
+        if (pic && DGX_UI_FIRST(told)) ESP_LOGW(TAG, "a picture button (tag %d) draws pictures of 1 bit; its face is plain", n->widget->tag);
         fill(paint, fx, fy, fw, fh, face);
         return;
     }

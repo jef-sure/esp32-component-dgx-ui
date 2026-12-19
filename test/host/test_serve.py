@@ -555,7 +555,7 @@ try:
     check(made and made["main"]["did"] == "left" and made["paste"] and "second_add" in made["paste"] and
           (clean / "main" / "CMakeLists.txt").read_text().count("dgx_fonts_files()") == 1 and (clean / "main" / "main.c").read_text() == tiny_main,
           f"a second example: no line twice, the main source that runs the first page left: {made} {said}")
-    mine = fresh("mine", main=sample.replace(b"{\n", b'{\n    printf("hi\\n");\n'))
+    mine = fresh("mine", main=re.sub(rb"\{(\r?\n)", rb'{\1    printf("hi\\n");\1', sample))  # a checkout of CRLF too
     made, said = start_in(mine)
     check(made and made["main"]["did"] == "left" and made["paste"] == tiny_main and b"printf" in (mine / "main" / "main.c").read_bytes(),
           f"a main source of the person's: left, the text to paste: {made} {said}")
@@ -587,6 +587,50 @@ try:
     journal.undo(str(undone), made["undo"])
     check({path: path.read_bytes() for path in undone.rglob("*") if path.is_file()} == before and not module.written(str(undone)),
           "undone: every file and the list as before")
+    # a disk that refuses the second file of a start: the first put back, nothing left with no id to take it back
+    broken = fresh("broken")
+    before = {path: path.read_bytes() for path in broken.rglob("*") if path.is_file()}
+    write_file, calls = module.write_file, []
+
+    def refusing(root, rel, data):
+        calls.append(rel)
+        if len(calls) == 2:
+            raise OSError(28, "No space left on device", rel)
+        write_file(root, rel, data)
+    module.write_file = refusing
+    try:
+        module.journaled(module.Journal(), str(broken), module.example_rels(str(broken), str(pool), asked), lambda: start_in(broken))
+        refused = None
+    except OSError as error:
+        refused = error
+    finally:
+        module.write_file = write_file
+    check(refused is not None and refused.strerror == "No space left on device" and len(calls) == 2 and
+          {path: path.read_bytes() for path in broken.rglob("*") if path.is_file()} == before and not module.written(str(broken)),
+          f"a start refused by the disk part way: the files written before put back ({refused} after {calls})")
+    main_c = broken / "main" / "main.c"
+
+    def half_then(error):
+        main_c.write_text("half\n")
+        raise error
+    try:
+        module.journaled(module.Journal(), str(broken), ["main/main.c"], lambda: half_then(ZeroDivisionError()))
+        refused = None
+    except ZeroDivisionError as error:
+        refused = error
+    check(isinstance(refused, ZeroDivisionError) and main_c.read_bytes() == before[main_c],
+          f"a write that fails by no error of the disk: put back too, its own error raised ({refused!r})")
+    module.write_file = lambda root, rel, data: half_then(OSError(13, "Permission denied", rel))
+    try:
+        module.journaled(module.Journal(), str(broken), ["main/main.c"], lambda: half_then(OSError(28, "No space left on device", "main/main.c")))
+        refused = None
+    except OSError as error:
+        refused = error
+    finally:
+        module.write_file = write_file
+    check(refused is not None and refused.strerror == "No space left on device; not put back as it was: main/main.c" and refused.filename == "main/main.c",
+          f"a file that cannot be put back: named in the error ({refused})")
+    main_c.write_bytes(before[main_c])
 
     # the program's files: whose each is, what a folder lacks of a page's names, a text added to a source of the builder's
     # only, the program's part of a page made with its line

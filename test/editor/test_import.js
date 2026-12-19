@@ -8,6 +8,8 @@
  *    the name it misses; the weight the file's length and in RAM 40 bytes a picture of 4 bits, 20 one of 16; the options make it again;
  *  - taken: the names file's line picture <name> @<name>, the need's line in the file of needs, the PNG beside it, each
  *    written at a save, the PNG first and as bytes; refused in words: no file of needs, a name of dgx_, a name taken;
+ *  - a PNG the host refuses to write: no text of that save written, the PNG and the texts waiting, said why; all written
+ *    at the next save;
  *  - soft edges, pixels partly opaque: of one colour a mask of 4 bits, 8 offered, 16 not; of more 16 bits keeping the
  *    opacity, no colour for the holes; the kind of each file DGX's writer made, the RAM 40 bytes a picture, the need's
  *    words MASK and no BACKGROUND; its widgets of another look given soft_picture, the names file its look's line; the
@@ -112,7 +114,7 @@ async function storeOf(files, withWriter) {
     }
     store.raw.pixelsOf = async (bytes) => given.get(bytes);
     await store.open(host);
-    return { store, written, binary, run };
+    return { store, written, binary, run, host };
 }
 const given = new Map(); // the pixels of each PNG made here, as a browser would decode it
 const pictureBitsOf = (one) => (one.colors <= 2 - (one.transparent ? 1 : 0) ? 1 : one.colors <= 16 - (one.transparent ? 1 : 0) ? 4 : one.colors <= 256 - (one.transparent ? 1 : 0) ? 8 : 16);
@@ -182,6 +184,29 @@ const pictureBitsOf = (one) => (one.colors <= 2 - (one.transparent ? 1 : 0) ? 1 
         check(!(await store.importAccept()) && store.said.some((one) => one.wrong && one.text.includes('not of dgx_')), 'a name of dgx_ refused');
         store.importCancel();
         check(store.importing === null, 'the import let go');
+    }
+
+    /* a picture not written keeps the texts of the save back: a need naming a PNG not there would stop the build */
+    {
+        const { store, written, binary, host } = await storeOf(PROJECT, true);
+        const logo = png(6, 4, (x, y) => [[255, 0, 0, 255], [0, 128, 255, 255]][(x + y) % 2]);
+        given.set(logo.bytes, logo.pixels);
+        store.choose('main/page.json');
+        await store.importStart([{ name: 'logo.png', bytes: logo.bytes }]);
+        check(await store.importAccept() === 'logo', 'taken: ' + JSON.stringify(store.said));
+        const writeBinary = host.writeBinary;
+        host.writeBinary = async () => { throw new Error('No space left on device'); };
+        const saved = await store.save(true, true);
+        check(saved.length === 0 && !Object.keys(written).length && !binary.length,
+              'the PNG refused: nothing written, neither the file of needs nor the names: ' + JSON.stringify({ saved, written: Object.keys(written) }));
+        check(store.dirtyPaths.includes('main/images/logo.png') && store.dirty.includes('main/images.txt') && store.dirty.includes('main/names.txt'),
+              'the PNG and the texts still wait: ' + store.dirtyPaths.join());
+        check(store.said.some((one) => one.wrong && one.text.includes('not saved while a picture is not written')), 'said why the texts wait: ' + JSON.stringify(store.said));
+        host.writeBinary = writeBinary;
+        const again = await store.save(true, true);
+        check(again[0] === 'main/images/logo.png' && binary.length === 1 && written['main/images.txt']?.includes('logo PNG images/logo.png BITS') &&
+              written['main/names.txt']?.includes('picture logo @logo') && !store.dirtyPaths.length,
+              'saved again with the writer back: the PNG first, then the texts: ' + JSON.stringify(again));
     }
 
     /* soft edges: a mask of one colour, 16 bits of more */

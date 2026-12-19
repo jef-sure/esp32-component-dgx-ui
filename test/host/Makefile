@@ -179,6 +179,15 @@ $(BUILD)/test_tasks: test_tasks.c check.h $(PAINT) $(wildcard $(ROOT)/include/*.
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -std=gnu11 $(WARN) $(CPPFLAGS) $(DGX_FLAGS) -pthread -o $@ test_tasks.c $(PAINT) $(DGX_SRCS) -lm
 
+# two tasks at once under ThreadSanitizer, which the sanitizers of the rest cannot be built with: the library's state
+# outside the trees met by both with no race, a race a failed run
+$(BUILD)/test_tasks_race: test_tasks_race.c check.h $(PAINT) $(wildcard $(ROOT)/include/*.h $(ROOT)/src/*.h)
+	mkdir -p $(BUILD)
+	$(CC) -O1 -g -fsanitize=thread -fno-omit-frame-pointer -std=gnu11 $(WARN) $(CPPFLAGS) $(DGX_FLAGS) -pthread -o $@ test_tasks_race.c $(PAINT) $(DGX_SRCS) -lm
+
+run-test_tasks_race: $(BUILD)/test_tasks_race
+	TSAN_OPTIONS=halt_on_error=1:exitcode=66 timeout 300 $<
+
 $(BUILD)/test_two_paints: test_two_paints.c check.h composed.h $(PAINT) $(wildcard $(ROOT)/include/*.h $(ROOT)/src/*.h)
 	mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -std=gnu11 $(WARN) $(CPPFLAGS) $(DGX_FLAGS) -o $@ test_two_paints.c $(PAINT) $(DGX_SRCS) $(DGX)/src/fonts/font0ss.c -lm

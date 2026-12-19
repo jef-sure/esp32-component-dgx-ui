@@ -3565,7 +3565,9 @@ const dgxUiBuilderStore = (() => {
                 for (const path of reformatting) this.reformatted[path] = true;
                 this.asking = null;
                 const done = [];
-                // the pictures imported first: a need that names a PNG not yet there would stop the build
+                // the pictures imported first: a need that names a PNG not yet there would stop the build. One not
+                // written keeps back every text of the save, the file of needs and the names that name it among them
+                let picturesWritten = true;
                 for (const [path, bytes] of Object.entries(this.raw.pending)) {
                     try {
                         await this.raw.host.writeBinary(path, bytes);
@@ -3574,8 +3576,13 @@ const dgxUiBuilderStore = (() => {
                         done.push(path);
                         this.say('saved {0}', [path]);
                     } catch (error) {
-                        this.say('{0} not saved: {1}', [path, error.message], true);
+                        picturesWritten = false;
+                        this.say('{0} not saved: {1}', [path, error?.message ?? String(error)], true);
                     }
+                }
+                if (!picturesWritten) {
+                    if (paths.length) this.say('{0}: not saved while a picture is not written, so the build finds every file its needs name', [paths.join(', ')], true);
+                    return done;
                 }
                 for (const path of paths) {
                     const text = this.files[path].text;

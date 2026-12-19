@@ -79,16 +79,14 @@ dgx_screen_t *dgx_ui_canvas_noted(dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, bo
     *made = false, *note = NULL;
     if (!n || !n->widget || !(n->widget->flags & DGX_UI_CANVAS) || n->w <= 0 || n->h <= 0) return NULL;
 #ifdef DGX_UI_NO_VSCREEN
-    static bool no_vscreen_told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
-    if (!no_vscreen_told) ESP_LOGW(TAG, "widget %d: a canvas needs CONFIG_DGX_ENABLE_VSCREEN: its box is paper", i);
-    no_vscreen_told = true;
+    static atomic_bool no_vscreen_told; /* once for the program, every tree and task */
+    if (DGX_UI_FIRST(no_vscreen_told)) ESP_LOGW(TAG, "widget %d: a canvas needs CONFIG_DGX_ENABLE_VSCREEN: its box is paper", i);
     return NULL;
 #endif
     entry_t *e = entry_of(paint, ui, i, n->widget, true);
     if (!e) {
-        static bool told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
-        if (!told) ESP_LOGE(TAG, "widget %d: no memory for the paint's table of canvases", i);
-        told = true;
+        static atomic_bool told; /* once for the program, every tree and task */
+        if (DGX_UI_FIRST(told)) ESP_LOGE(TAG, "widget %d: no memory for the paint's table of canvases", i);
         return NULL;
     }
     *note = e->note; /* the canvas's own, when there is one */
@@ -164,9 +162,8 @@ void dgx_ui_canvas_put(dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, int ink)
     paper_around(paint, n, &none);
 #else
     if (c && paint->scr->color_bits != 16) {
-        static bool told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
-        if (!told) ESP_LOGW(TAG, "widget %d: a canvas goes to a screen of 16 bits only: its box is paper", i);
-        told = true;
+        static atomic_bool told; /* once for the program, every tree and task */
+        if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: a canvas goes to a screen of 16 bits only: its box is paper", i);
         c    = NULL;
     }
     if (c && !paint->lut) paint->lut = malloc(256 * sizeof *paint->lut);

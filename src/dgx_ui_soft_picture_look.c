@@ -52,9 +52,8 @@ bool dgx_ui_draw_soft_picture(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, 
     const bool  mask = im && pic->mask && (im->format == DGX_IMAGE_4BPP || im->format == DGX_IMAGE_8BPP);
     if (!pic || (im && !mask && im->format != DGX_IMAGE_16BPP)) {
         if (im) {
-            static bool told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
-            if (!told) ESP_LOGW(TAG, "widget %d: a picture of %d bits that is not a mask: dgx_ui_look_indexed draws it, its box is paper", i, im->format);
-            told = true;
+            static atomic_bool told; /* once for the program, every tree and task */
+            if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: a picture of %d bits that is not a mask: dgx_ui_look_indexed draws it, its box is paper", i, im->format);
         }
         im = NULL;
     } else if (!im) {

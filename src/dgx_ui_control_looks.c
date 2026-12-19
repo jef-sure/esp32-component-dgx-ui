@@ -19,10 +19,9 @@
 
 static const char TAG[] = "dgx_ui";
 
-void dgx_ui_tell_no_place(int i, const dgx_ui_widget_t *w, const char *kind, bool *told)
+void dgx_ui_tell_no_place(int i, const dgx_ui_widget_t *w, const char *kind, atomic_bool *told)
 {
-    if (w->value || *told) return;
-    *told = true;
+    if (w->value || !DGX_UI_FIRST(*told)) return;
     ESP_LOGW(TAG, "widget %d (tag %d, %s) has no place for its value: give it .value = &a variable of the program's", i, w->tag, kind);
 }
 
@@ -58,7 +57,7 @@ bool dgx_ui_draw_switch(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
 {
     const dgx_ui_node_t        *n = dgx_ui_node(ui, i);
     const dgx_ui_switch_look_t *p = look->params;
-    static bool                 told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
+    static atomic_bool          told; /* once for the program, every tree and task */
     dgx_ui_tell_no_place(i, n->widget, "a switch", &told);
     const bool     on    = dgx_ui_value_of(n) != 0;
     const uint32_t track = dgx_ui_color(paint, on ? p->fill : p->track);
@@ -87,7 +86,7 @@ bool dgx_ui_draw_slider(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
 {
     const dgx_ui_node_t        *n = dgx_ui_node(ui, i);
     const dgx_ui_slider_look_t *p = look->params;
-    static bool                 told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
+    static atomic_bool          told; /* once for the program, every tree and task */
     dgx_ui_tell_no_place(i, n->widget, "a slider", &told);
     const dgx_ui_widget_t *w     = n->widget;
     const uint32_t         track = dgx_ui_color(paint, p->track), filled = dgx_ui_color(paint, p->fill);

@@ -155,4 +155,4 @@ void dgx_ui_draw_button_face(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, d
 /* a control drawn with no place for its value (its widget's .value NULL), told in the log by the look that draws it,
    once a look: its number, its tag and its kind in words (dgx_ui_control_looks.c). A program of no control carries
    none of the words */
-void dgx_ui_tell_no_place(int i, const dgx_ui_widget_t *w, const char *kind, bool *told);
+void dgx_ui_tell_no_place(int i, const dgx_ui_widget_t *w, const char *kind, atomic_bool *told);

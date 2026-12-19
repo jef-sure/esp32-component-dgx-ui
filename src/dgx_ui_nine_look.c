@@ -77,9 +77,8 @@ bool dgx_ui_draw_nine(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
         taken += took, other |= !took && p->pieces[k].rgb565;
     }
     if (other) {
-        static bool told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
-        if (!told) ESP_LOGW(TAG, "widget %d: a frame of nine pictures takes pictures of 1, 4 or 8 bits: a piece of RGB565 is its cell's fill", i);
-        told = true;
+        static atomic_bool told; /* once for the program, every tree and task */
+        if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: a frame of nine pictures takes pictures of 1, 4 or 8 bits: a piece of RGB565 is its cell's fill", i);
     }
     size_t         room;
     uint8_t       *buffer = dgx_ui_buffer_free(paint, &room);
@@ -95,13 +94,12 @@ bool dgx_ui_draw_nine(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
     const int              rows   = shown && part.w ? (int)(room / row) : 0;
     if (!taken || !shown || !buffer || rows < 1 || (deep && !(strips && strips->put_indexed))) {
         if (taken && shown) {
-            static bool told;
-            if (!told) {
+            static atomic_bool told;
+            if (DGX_UI_FIRST(told)) {
                 if (deep) ESP_LOGW(TAG, "widget %d: a frame of nine pictures on %d bits: name dgx_ui_strips_pictures for the paint's strips, its buffer %u bytes a row at least: its fill alone",
                                    i, paint->scr->color_bits, (unsigned)row);
                 else ESP_LOGW(TAG, "widget %d: a frame of nine pictures needs a buffer of a row of its box (%d bytes) and a 16-bit screen: its fill alone", i, n->w);
             }
-            told = true;
         }
         dgx_ui_fill_around(paint, ui, i, box, fill);
         return false;

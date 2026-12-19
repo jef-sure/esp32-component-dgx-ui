@@ -129,7 +129,7 @@ void dgx_ui_idle(dgx_ui_t *home, dgx_ui_idle_t *idle, uint32_t now_ms)
     idle->home = home, idle->last_ms = now_ms, idle->idle = false, idle->unstamped = false;
     idle->spending = false, idle->spent_buttons = 0, idle->told = told, idle->woken = told;
     idle->finger_down = idle->buttons_held = false;
-    dgx_ui_idle_hook = on_input, dgx_ui_idle_step = on_step;
+    DGX_UI_HOOK_NAME(dgx_ui_idle_hook, on_input), DGX_UI_HOOK_NAME(dgx_ui_idle_step, on_step);
     moment(idle);
 }
 

@@ -94,7 +94,7 @@ bool dgx_ui_dropdown_open(dgx_ui_t *ui, int i, dgx_ui_dropdown_t *dd, const dgx_
     dgx_ui_t *top = ui;
     while (top->popup) top = top->popup;
     if (!dgx_ui_popup_open(top, &dd->tree, x, y, width, h, DGX_UI_POPUP_MODAL | DGX_UI_POPUP_CLOSE_OUTSIDE | DGX_UI_POPUP_BACK)) return false;
-    dgx_ui_text_shown_over = lists_told; /* its options set while the list is open: the list hears of it */
+    DGX_UI_HOOK_NAME(dgx_ui_text_shown_over, lists_told); /* its options set while the list is open: the list hears of it */
     dd->ui = ui, dd->i = (int16_t)i;
     dgx_ui_focus(&dd->tree, li); /* the keys move the pick */
     return true;

@@ -155,7 +155,7 @@ static void draw_checked(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_u
 bool dgx_ui_draw_radio(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
 {
     const dgx_ui_node_t *n = dgx_ui_node(ui, i);
-    static bool          told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
+    static atomic_bool   told; /* once for the program, every tree and task */
     dgx_ui_tell_no_place(i, n->widget, "a radio", &told);
     draw_checked(look, paint, ui, i, ring_class, dgx_ui_radio_chosen(n));
     return false;
@@ -164,7 +164,7 @@ bool dgx_ui_draw_radio(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
 bool dgx_ui_draw_checkbox(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
 {
     const dgx_ui_node_t *n = dgx_ui_node(ui, i);
-    static bool          told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
+    static atomic_bool   told; /* once for the program, every tree and task */
     dgx_ui_tell_no_place(i, n->widget, "a checkbox", &told);
     draw_checked(look, paint, ui, i, square_class, dgx_ui_value_of(n) != 0);
     return false;

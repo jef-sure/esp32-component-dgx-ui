@@ -9,7 +9,8 @@
  * fill; a mirror composed by a second paint equals the screen. The finger drags the rows and the knob, gives a
  * button's press to the box when it goes up or down first, keeps a slider's sideways move; taps on the bar step and
  * page; the focus kept in view by the keys and by dgx_ui_scroll_to(); a box of text alone takes the focus and the keys
- * scroll it; an offset out of range comes back clamped, untold; the bar's column coming widens nothing moved.
+ * scroll it; an offset out of range comes back clamped, untold; the bar's column coming widens nothing moved. A column
+ * past the 32767 pixels a node holds ends there, its rows in order, the last brought to the window's bottom.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -561,6 +562,41 @@ static void alone_tall_bar_strips(void)
     free(shown), free(again);
 }
 
+/* a column of 400 rows of 84 pixels, past the 32767 a node holds: the rows past it lie at the end of the range, in
+   order still, what is under each laid with it; the content ends there, and at the end the last row's bottom is the
+   window's */
+static void past_the_range(void)
+{
+    enum { TALL_ROWS = 400, TALL_H = 84, TALL_VIEW = 200 };
+    static dgx_ui_node_t   nodes[2 * TALL_ROWS + 2];
+    static dgx_ui_widget_t root = {.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN}, box, rows[TALL_ROWS], marks[TALL_ROWS];
+    int32_t                offset = 0;
+    dgx_ui_t               ui;
+    dgx_ui_init(&ui, nodes, 2 * TALL_ROWS + 2, 1);
+    dgx_ui_add(&ui, -1, &root);
+    box         = (dgx_ui_widget_t){.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN | DGX_UI_SCROLL, .want_h = TALL_VIEW, .value = &offset, .look = &clear};
+    const int b = dgx_ui_add(&ui, 0, &box);
+    int       first = -1, last = -1, mark = -1;
+    for (int k = 0; k < TALL_ROWS; ++k) {
+        rows[k]  = (dgx_ui_widget_t){.kind = DGX_UI_BOX, .want_h = TALL_H};
+        marks[k] = (dgx_ui_widget_t){.kind = DGX_UI_BOX, .want_w = 10, .want_h = 10, .at_y = 30};
+        last     = dgx_ui_add(&ui, b, &rows[k]);
+        mark     = dgx_ui_add(&ui, last, &marks[k]);
+        if (!k) first = last;
+    }
+    dgx_ui_screen(&ui, WIDTH, HEIGHT, 0);
+    dgx_ui_layout(&ui);
+    int out_of_order = 0;
+    for (int c = dgx_ui_node(&ui, first)->next; c >= 0; c = dgx_ui_node(&ui, c)->next) out_of_order += dgx_ui_node(&ui, c)->y < dgx_ui_node(&ui, first)->y;
+    CHECK(out_of_order == 0 && dgx_ui_node(&ui, last)->y + TALL_H == INT16_MAX);
+    dgx_ui_set_value(&ui, b, TALL_ROWS * TALL_H);
+    dgx_ui_layout(&ui);
+    const dgx_ui_node_t *box_node = dgx_ui_node(&ui, b), *last_node = dgx_ui_node(&ui, last);
+    CHECK(offset == INT16_MAX - box_node->y - TALL_VIEW && last_node->y + last_node->h == box_node->y + TALL_VIEW); /* the content ends at the range's end */
+    CHECK(dgx_ui_node(&ui, mark)->y == last_node->y + 30); /* laid with its row */
+    dgx_ui_free(&ui);
+}
+
 int main(void)
 {
     on_vscreen();
@@ -570,5 +606,6 @@ int main(void)
     covers_and_layers();
     hands_and_keys();
     alone_tall_bar_strips();
+    past_the_range();
     CHECK_DONE();
 }

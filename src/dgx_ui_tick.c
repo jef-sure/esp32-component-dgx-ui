@@ -75,6 +75,6 @@ bool dgx_ui_tick(dgx_ui_t *ui, int i, dgx_ui_tick_t *tick, uint32_t period_ms)
         }
     *tick     = (dgx_ui_tick_t){.next = ui->ticks, .widget = n->widget, .period_ms = period_ms, .i = (int16_t)i};
     ui->ticks = tick;
-    dgx_ui_tick_step = step, dgx_ui_tick_prune = prune;
+    DGX_UI_HOOK_NAME(dgx_ui_tick_step, step), DGX_UI_HOOK_NAME(dgx_ui_tick_prune, prune);
     return true;
 }

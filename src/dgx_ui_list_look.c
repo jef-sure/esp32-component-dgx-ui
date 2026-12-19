@@ -78,7 +78,7 @@ bool dgx_ui_draw_list(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
     const dgx_ui_node_t      *n = dgx_ui_node(ui, i);
     const dgx_ui_widget_t    *w = n->widget;
     const dgx_ui_list_look_t *p = look->params;
-    static bool               told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
+    static atomic_bool        told; /* once for the program, every tree and task */
     dgx_ui_tell_no_place(i, w, "a list", &told);
     dgx_ui_textbox_t         *box   = w->text;
     const dgx_font_t         *f     = box && box->style && box->style->count ? box->style->fonts[0].font : NULL;

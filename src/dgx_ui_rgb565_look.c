@@ -55,14 +55,12 @@ bool dgx_ui_draw_rgb565(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     dgx_screen_t *src  = ours && paint->scr->color_bits == 16 ? source(paint, pic) : NULL;
     const int     by   = pic ? dgx_ui_picture_scale(ui, pic) : 1; /* its pixel so many of the screen's, across and down */
     if (pic && pic->image && pic->image->format == DGX_IMAGE_16BPP) {
-        static bool told; /* 16 bits with transparency, which dgx_ui_c refuses here when it sees it */
-        if (!told) ESP_LOGW(TAG, "widget %d: a picture of 16 bits with transparency is drawn by dgx_ui_look_soft_picture: its box is paper", i);
-        told = true;
+        static atomic_bool told; /* 16 bits with transparency, which dgx_ui_c refuses here when it sees it */
+        if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: a picture of 16 bits with transparency is drawn by dgx_ui_look_soft_picture: its box is paper", i);
     }
     if (ours && paint->scr->color_bits != 16 && !deep) {
-        static bool told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
-        if (!told) ESP_LOGW(TAG, "widget %d: a picture of RGB565 on %d bits: name dgx_ui_strips_pictures for the paint's strips", i, paint->scr->color_bits);
-        told = true;
+        static atomic_bool told; /* once for the program, every tree and task */
+        if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: a picture of RGB565 on %d bits: name dgx_ui_strips_pictures for the paint's strips", i, paint->scr->color_bits);
     }
     if (src || deep) hole = dgx_ui_rect(n->x + (n->w - pic->width * by) / 2, n->y + (n->h - pic->height * by) / 2, pic->width * by, pic->height * by);
     dgx_ui_rect_t parts[4];
@@ -76,9 +74,8 @@ bool dgx_ui_draw_rgb565(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     const int end = deep && cy + paint->oy + ch < hole.y + hole.h ? (cy + paint->oy + ch - hole.y + by - 1) / by : pic ? pic->height : 0;
     if (deep && top < end && !strips->put_rgb565(paint, hole.x, hole.y + top * by, pic->rgb565 + (size_t)top * pic->width, pic->width, pic->width, end - top, by)) {
         dgx_ui_lay_paper(paint, p->paper, hole.x, hole.y, hole.w, hole.h); /* no room for a row of the screen's depth */
-        static bool told;
-        if (!told) ESP_LOGW(TAG, "widget %d: a picture of RGB565 on %d bits needs a buffer of %u bytes a row", i, paint->scr->color_bits, (unsigned)dgx_ui_deep_row(pic->width, by));
-        told = true;
+        static atomic_bool told;
+        if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: a picture of RGB565 on %d bits needs a buffer of %u bytes a row", i, paint->scr->color_bits, (unsigned)dgx_ui_deep_row(pic->width, by));
     }
     return false;
 }

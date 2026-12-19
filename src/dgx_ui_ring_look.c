@@ -503,7 +503,7 @@ bool dgx_ui_draw_ring(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
 {
     const dgx_ui_node_t      *n = dgx_ui_node(ui, i);
     const dgx_ui_ring_look_t *p = look->params;
-    static bool               told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
+    static atomic_bool        told; /* once for the program, every tree and task */
     dgx_ui_tell_no_place(i, n->widget, "a ring scale", &told);
     if (n->w <= 0 || n->h <= 0) return false;
     ring_t r = {.paint = paint, .ui = ui, .n = n, .p = p};

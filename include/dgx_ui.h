@@ -150,7 +150,8 @@ enum {
     DGX_UI_PERCENT_GAP = 1u << 13, ///< a box's gap in percent
     DGX_UI_SCROLL      = 1u << 14, ///< a box of a column whose children may be taller than it: a window over them, its
                                    ///< offset in pixels in its place (value), drawn by a look of scrolling
-                                   ///< (dgx_ui_look_scroll, below)
+                                   ///< (dgx_ui_look_scroll, below); the column ends 32767 pixels below the screen's top,
+                                   ///< the rows past it over each other at its end
 };
 
 /*

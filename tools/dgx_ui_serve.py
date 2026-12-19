@@ -754,6 +754,22 @@ class Journal:
             del self.entries[next(iter(self.entries))]
         return key
 
+    @classmethod
+    def restore(cls, root, entry):
+        """The files of a write not done put back as they were before it, each that changed; the paths that could not be."""
+        left = []
+        for rel, before in entry.items():
+            try:
+                if cls.bytes_of(root, rel) == before:
+                    continue
+                if before is None:
+                    os.remove(os.path.join(root, rel))
+                else:
+                    write_file(root, rel, before)
+            except OSError:
+                left.append(rel)
+        return left
+
     def undo(self, root, key):
         """The files of a write as they were before it: the paths restored, or ValueError naming what keeps it back."""
         entry = self.entries.get(key) if isinstance(key, str) else None
@@ -773,10 +789,20 @@ class Journal:
 
 
 def journaled(journal, root, rels, write):
-    """write() run under the journal: its answer given the id of the write as "undo"."""
+    """write() run under the journal: its answer given the id of the write as "undo". A write that fails part way, by an
+    error of the disk or a refusal, has every file it changed put back as it was: no change is left with no id to take it
+    back; a file that cannot be put back is named in the error."""
     entry = journal.begin(root, rels)
-    made, problem = write()
-    if made is not None:
+    try:
+        made, problem = write()
+    except BaseException as error:
+        left = journal.restore(root, entry)
+        if left and isinstance(error, OSError):
+            raise OSError(error.errno, f"{error.strerror or error}; not put back as it was: {', '.join(left)}", error.filename) from error
+        raise
+    if made is None:
+        journal.restore(root, entry)
+    else:
         made["undo"] = journal.done(root, entry)
     return made, problem
 

@@ -264,6 +264,7 @@ DGX_UI_LANGUAGES.ru = {
         'saved {0}': 'сохранён {0}',
         'downloaded {0}: put it in place of the file in the project': 'скачан {0}: положите его на место файла в проекте',
         '{0} not saved: {1}': '{0} не сохранён: {1}',
+        '{0}: not saved while a picture is not written, so the build finds every file its needs name': '{0}: не сохранено, пока не записана картинка, чтобы сборка нашла каждый файл из заказов',
         'CMakePresets.json: not JSON, its board not read': 'CMakePresets.json: не JSON, плата из него не прочитана',
         'fonts of several builds: {0} taken, another may be chosen': 'шрифты есть у нескольких сборок: взяты из {0}, можно выбрать другие',
         'The page of jef-sure/boards is this project\'s main one, and holds this builder: python3 {0}/tools/boards_mcp.py --serve, or the boards MCP server of your agent.':

@@ -100,14 +100,14 @@ void dgx_ui_init(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int unit)
 }
 
 /* the freeing of a tree that lies in a chain of popups, named by dgx_ui_popup_open(): a program that opens no popup
-   carries none of it. Shared by the trees of every task, and harmless, as back_closing below */
-static void (*popup_freeing)(dgx_ui_t *ui, void (*wipe)(dgx_ui_t *ui));
+   carries none of it. A hook, shared by the trees of every task (DGX_UI_HOOK) */
+static void (*_Atomic popup_freeing)(dgx_ui_t *ui, void (*wipe)(dgx_ui_t *ui));
 
 /* the place of home's pages, named by dgx_ui_page_place(): a program that names none carries none of it, but these
    calls. `what`: a widget about to be removed (true: the place goes with it), or one of the moments below; shared as
    the one above */
 enum { PLACE_LAID = -1, PLACE_FINGER = -2, PLACE_TOLD = -3, PLACE_OPENED = -4, PLACE_LOWEST = -5 };
-static int (*place_hook)(dgx_ui_t *ui, int what);
+static int (*_Atomic place_hook)(dgx_ui_t *ui, int what);
 
 /* the blocks given back, the tree made anew */
 static void wipe(dgx_ui_t *ui)
@@ -119,7 +119,8 @@ static void wipe(dgx_ui_t *ui)
 
 void dgx_ui_free(dgx_ui_t *ui)
 {
-    if (popup_freeing && (ui->under || ui->popup)) popup_freeing(ui, wipe); /* open as a popup, or with popups over it */
+    void (*freeing)(dgx_ui_t *, void (*)(dgx_ui_t *)) = DGX_UI_HOOK(popup_freeing);
+    if (freeing && (ui->under || ui->popup)) freeing(ui, wipe); /* open as a popup, or with popups over it */
     else wipe(ui);
 }
 
@@ -204,7 +205,7 @@ void dgx_ui_remove(dgx_ui_t *ui, int i)
     if (!n) return;
     if (ui->focus >= 0 && within(ui, ui->focus, i)) ui->focus = -1;
     if (ui->pressed >= 0 && within(ui, ui->pressed, i)) ui->pressed = -1;
-    const bool place_gone = place_hook && place_hook(ui, i); /* home's pages lose their place */
+    const bool place_gone = DGX_UI_HOOK_CALL(place_hook, 0, ui, i); /* home's pages lose their place */
     if (n->parent >= 0) {
         dgx_ui_node_t *p = NODE(ui, n->parent);
         around(ui, n->parent); /* the place it leaves, filled around the children that stay */
@@ -214,9 +215,9 @@ void dgx_ui_remove(dgx_ui_t *ui, int i)
     }
     free_subtree(ui, i);
     while (ui->count > 0 && !NODE(ui, ui->count - 1)->widget) --ui->count;
-    if (ui->ticks && dgx_ui_tick_prune) dgx_ui_tick_prune(ui); /* the ticks of what was removed let go */
+    if (ui->ticks) DGX_UI_HOOK_CALL(dgx_ui_tick_prune, (void)0, ui); /* the ticks of what was removed let go */
     ui->needs_layout = true;
-    if (place_gone) place_hook(ui, PLACE_TOLD); /* the pages on the screen, the chain told: last */
+    if (place_gone) DGX_UI_HOOK(place_hook)(ui, PLACE_TOLD); /* the pages on the screen, the chain told: last */
 }
 
 /* the next widget of the tree after i in its order (parents before children), -1 at the end; below: stays under it */
@@ -478,7 +479,7 @@ bool dgx_ui_layout(dgx_ui_t *ui)
         for (int i = 0; i < ui->count; ++i) NODE(ui, i)->marks |= DGX_UI_MARK_WHOLE | DGX_UI_MARK_FIT;
         ui->turned = false;
     }
-    if (place_hook) place_hook(ui, PLACE_LAID); /* home's pages follow their place */
+    (void)DGX_UI_HOOK_CALL(place_hook, 0, ui, PLACE_LAID); /* home's pages follow their place */
     return true;
 }
 
@@ -490,21 +491,21 @@ static dgx_ui_t *home_of(dgx_ui_t *ui);
 /* a button told again and again while it is held (DGX_UI_REPEAT); one also of DGX_UI_DRAG is the drag's. The finger's
    repeat is home's repeat_key of DGX_UI_REPEAT_FINGER, no key's, its time home's repeat_at, as a key's; its step reached
    by dgx_ui_time() only through this, named where a press begins it: a program with no finger carries none of it */
-static bool (*finger_repeat)(dgx_ui_t *home, uint32_t now_ms);
+static bool (*_Atomic finger_repeat)(dgx_ui_t *home, uint32_t now_ms);
 
-bool (*dgx_ui_idle_hook)(dgx_ui_t *ui, int input, uint32_t ms, const dgx_ui_pointer_t *p, uint32_t *held);
-void (*dgx_ui_idle_step)(dgx_ui_t *ui, uint32_t now_ms);
-void (*dgx_ui_tick_step)(dgx_ui_t *home, uint32_t now_ms);
-void (*dgx_ui_tick_prune)(dgx_ui_t *ui);
-void (*dgx_ui_scroll_follow)(dgx_ui_t *ui, int i);
-bool (*dgx_ui_scroll_take)(dgx_ui_t *ui, int x, int y);
-bool (*dgx_ui_scroll_busy)(const dgx_ui_t *ui, int i);
+bool (*_Atomic dgx_ui_idle_hook)(dgx_ui_t *ui, int input, uint32_t ms, const dgx_ui_pointer_t *p, uint32_t *held);
+void (*_Atomic dgx_ui_idle_step)(dgx_ui_t *ui, uint32_t now_ms);
+void (*_Atomic dgx_ui_tick_step)(dgx_ui_t *home, uint32_t now_ms);
+void (*_Atomic dgx_ui_tick_prune)(dgx_ui_t *ui);
+void (*_Atomic dgx_ui_scroll_follow)(dgx_ui_t *ui, int i);
+bool (*_Atomic dgx_ui_scroll_take)(dgx_ui_t *ui, int x, int y);
+bool (*_Atomic dgx_ui_scroll_busy)(const dgx_ui_t *ui, int i);
 
 /* a repeat of home ended: the two members free, and the idle's moment back in them at once, for dgx_ui_wake() */
 static void repeat_ended(dgx_ui_t *home)
 {
     home->repeat_key = -1;
-    if (dgx_ui_idle_hook) dgx_ui_idle_hook(home, DGX_UI_INPUT_REPEAT_ENDED, 0, NULL, NULL);
+    (void)DGX_UI_HOOK_CALL(dgx_ui_idle_hook, false, home, DGX_UI_INPUT_REPEAT_ENDED, 0, NULL, NULL);
 }
 static bool finger_step(dgx_ui_t *home, uint32_t now_ms);
 static bool repeating(const dgx_ui_widget_t *w)
@@ -694,7 +695,7 @@ static bool focusable(const dgx_ui_t *ui, int i)
 {
     if (!usable(ui, i)) return false;
     const dgx_ui_behavior_t *b = behavior_of(NODE(ui, i)->widget);
-    if (b && (b->flags & DGX_UI_BEHAVIOR_ALONE) && dgx_ui_scroll_busy && dgx_ui_scroll_busy(ui, i)) return false; /* a widget under it takes the focus */
+    if (b && (b->flags & DGX_UI_BEHAVIOR_ALONE) && DGX_UI_HOOK_CALL(dgx_ui_scroll_busy, false, ui, i)) return false; /* a widget under it takes the focus */
     return !b || (b->flags & DGX_UI_BEHAVIOR_FOCUS);
 }
 
@@ -713,7 +714,7 @@ void dgx_ui_focus(dgx_ui_t *ui, int i)
     if (i >= 0) {
         NODE(ui, i)->state.bits |= DGX_UI_FOCUSED;
         dgx_ui_touched(ui, i);
-        if (dgx_ui_scroll_follow) dgx_ui_scroll_follow(ui, i); /* in the view of the scrolling boxes above it */
+        DGX_UI_HOOK_CALL(dgx_ui_scroll_follow, (void)0, ui, i); /* in the view of the scrolling boxes above it */
         tell(ui, i, DGX_UI_EVENT_FOCUS);
     }
 }
@@ -885,8 +886,8 @@ static bool on_popup(const dgx_ui_t *pop, int x, int y)
 
 bool dgx_ui_pointer(dgx_ui_t *ui, const dgx_ui_pointer_t *p)
 {
-    if (dgx_ui_idle_hook && !ui->under && dgx_ui_idle_hook(ui, DGX_UI_INPUT_FINGER, p->ms, p, NULL)) return true; /* spent */
-    if (place_hook) place_hook(ui, PLACE_FINGER); /* home first: its pages where its place is now */
+    if (!ui->under && DGX_UI_HOOK_CALL(dgx_ui_idle_hook, false, ui, DGX_UI_INPUT_FINGER, p->ms, p, NULL)) return true; /* spent */
+    (void)DGX_UI_HOOK_CALL(place_hook, 0, ui, PLACE_FINGER); /* home first: its pages where its place is now */
     dgx_ui_t *pop = ui->popup;
     if (pop) {
         const bool inside = on_popup(pop, p->x, p->y);
@@ -921,7 +922,8 @@ static bool pointer_in(dgx_ui_t *ui, const dgx_ui_pointer_t *p)
         if (ui->pressed == i && repeating(NODE(ui, i)->widget)) {
             /* told now, and again from the first repeat's time on by dgx_ui_time(), while held; nothing read after */
             dgx_ui_t *home   = home_of(ui);
-            home->repeat_key = DGX_UI_REPEAT_FINGER, home->repeat_at = p->ms + DGX_UI_REPEAT_FIRST_MS, finger_repeat = finger_step;
+            home->repeat_key = DGX_UI_REPEAT_FINGER, home->repeat_at = p->ms + DGX_UI_REPEAT_FIRST_MS;
+            DGX_UI_HOOK_NAME(finger_repeat, finger_step);
             tell(ui, i, DGX_UI_EVENT_ACTIVATED);
         }
         return true;
@@ -936,7 +938,7 @@ static bool pointer_in(dgx_ui_t *ui, const dgx_ui_pointer_t *p)
     if (p->down) {
         const int dx = p->x - ui->press_x, dy = p->y - ui->press_y, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
         ui->move_x = (int16_t)p->x, ui->move_y = (int16_t)p->y;
-        if (dgx_ui_scroll_take && dgx_ui_scroll_take(ui, p->x, p->y)) return true; /* up or down first: a scrolling box above it scrolls */
+        if (DGX_UI_HOOK_CALL(dgx_ui_scroll_take, false, ui, p->x, p->y)) return true; /* up or down first: a scrolling box above it scrolls */
         const dgx_ui_behavior_t *b = behavior_of(w);
         if (b) {
             /* a widget of the program's own: the move its own, taken as a drag when it says so */
@@ -1045,9 +1047,8 @@ static int next_focus(dgx_ui_t *ui, int i, int step)
 static bool key_in(dgx_ui_t *ui, int key);
 
 /* the closing by the key back, reached from the keys only through this, named by dgx_ui_popup_open(): a program that
-   opens no popup has none to close, and carries none of it. Shared by the trees of every task, and harmless: each
-   call writes it with the one value it can have, and a pointer is read whole */
-static bool (*back_closing)(dgx_ui_t *ui);
+   opens no popup has none to close, and carries none of it. A hook, shared by the trees of every task (DGX_UI_HOOK) */
+static bool (*_Atomic back_closing)(dgx_ui_t *ui);
 
 bool dgx_ui_popup_back(dgx_ui_t *ui)
 {
@@ -1073,7 +1074,7 @@ static int key_to(dgx_ui_t *ui, int key)
     if (ui->popup) {
         const int over = key_to(ui->popup, key);
         if (over) return over;
-        if (key == DGX_UI_KEY_BACK && (ui->popup_flags & DGX_UI_POPUP_BACK)) return back_closing(ui); /* named: a popup is open */
+        if (key == DGX_UI_KEY_BACK && (ui->popup_flags & DGX_UI_POPUP_BACK)) return DGX_UI_HOOK(back_closing)(ui); /* named: a popup is open */
         if (ui->popup_flags & DGX_UI_POPUP_MODAL) return key == DGX_UI_KEY_BACK ? -1 : 1;
     }
     return key_in(ui, key);
@@ -1081,7 +1082,7 @@ static int key_to(dgx_ui_t *ui, int key)
 
 bool dgx_ui_key(dgx_ui_t *ui, int key)
 {
-    if (dgx_ui_idle_hook && dgx_ui_idle_hook(ui, DGX_UI_INPUT_KEY, 0, NULL, NULL)) return true; /* spent */
+    if (DGX_UI_HOOK_CALL(dgx_ui_idle_hook, false, ui, DGX_UI_INPUT_KEY, 0, NULL, NULL)) return true; /* spent */
     return key_to(ui, key) > 0;
 }
 
@@ -1179,7 +1180,7 @@ static bool repeat(dgx_ui_t *ui, uint32_t now_ms)
 /* reached by dgx_ui_time() only through this, named by dgx_ui_buttons(), the one call that holds a key: a program that
    reads no buttons carries no keys. Shared by the trees of every task, and harmless: each call writes it with the one
    value it can have, and a pointer is read whole */
-static bool (*repeat_step)(dgx_ui_t *ui, uint32_t now_ms);
+static bool (*_Atomic repeat_step)(dgx_ui_t *ui, uint32_t now_ms);
 
 void dgx_ui_button_keys(dgx_ui_t *ui, const uint8_t *keys)
 {
@@ -1189,11 +1190,11 @@ void dgx_ui_button_keys(dgx_ui_t *ui, const uint8_t *keys)
 bool dgx_ui_buttons(dgx_ui_t *ui, uint32_t held, uint32_t now_ms)
 {
     /* those spent taken away; the call that spends them answers taken */
-    bool           taken = dgx_ui_idle_hook && dgx_ui_idle_hook(ui, DGX_UI_INPUT_BUTTONS, now_ms, NULL, &held);
+    bool           taken = DGX_UI_HOOK_CALL(dgx_ui_idle_hook, false, ui, DGX_UI_INPUT_BUTTONS, now_ms, NULL, &held);
     const uint8_t *keys  = ui->button_keys ? ui->button_keys : default_keys;
     const uint32_t went  = held & ~ui->held;
     ui->held             = held;
-    repeat_step          = repeat;
+    DGX_UI_HOOK_NAME(repeat_step, repeat);
     /* the key repeating stops when its button is let go; the finger's is the finger's */
     if (ui->repeat_key >= 0 && ui->repeat_key < DGX_UI_REPEAT_IDLE) { /* a key's, not the idle's moment nor the finger's */
         bool still = false;
@@ -1229,11 +1230,11 @@ static bool finger_step(dgx_ui_t *home, uint32_t now_ms)
 
 bool dgx_ui_time(dgx_ui_t *ui, uint32_t now_ms)
 {
-    if (dgx_ui_idle_step) dgx_ui_idle_step(ui, now_ms); /* the idle judged and told */
-    if (dgx_ui_tick_step) dgx_ui_tick_step(ui, now_ms); /* the ticks come: told, the next kept for dgx_ui_wake() */
-    if (ui->repeat_key == DGX_UI_REPEAT_FINGER) return finger_repeat(ui, now_ms); /* named by the press that began it */
+    DGX_UI_HOOK_CALL(dgx_ui_idle_step, (void)0, ui, now_ms); /* the idle judged and told */
+    DGX_UI_HOOK_CALL(dgx_ui_tick_step, (void)0, ui, now_ms); /* the ticks come: told, the next kept for dgx_ui_wake() */
+    if (ui->repeat_key == DGX_UI_REPEAT_FINGER) return DGX_UI_HOOK(finger_repeat)(ui, now_ms); /* named by the press that began it */
     if ((uint8_t)ui->repeat_key >= DGX_UI_REPEAT_IDLE) return false; /* none (-1), or the idle's moment: no time asked */
-    return repeat_step(ui, now_ms); /* a key is held only after dgx_ui_buttons(), which named the step */
+    return DGX_UI_HOOK(repeat_step)(ui, now_ms); /* a key is held only after dgx_ui_buttons(), which named the step */
 }
 
 /* ---- the popup ---- */
@@ -1293,7 +1294,7 @@ static void tell_chain(dgx_ui_t *home)
         /* covered: by a page of the screen above, from the top down; or by one of home's place above a tree of the place,
            the lowest popup of the place or one above it. A popup of the place while home names none: of the screen */
         const bool place  = home->page_place != 0; /* named: the hook is set */
-        const int  lowest = place ? place_hook(home, PLACE_LOWEST) : count;
+        const int  lowest = place ? DGX_UI_HOOK(place_hook)(home, PLACE_LOWEST) : count;
         bool       by_screen = false, by_place = false;
         for (int k = count - 1; k >= 0; --k) {
             const unsigned flags = trees[k]->popup ? trees[k]->popup_flags : 0;
@@ -1368,7 +1369,7 @@ static int place_moment(dgx_ui_t *ui, int what)
 bool dgx_ui_page_place(dgx_ui_t *home, int i)
 {
     if (home->under || (i >= 0 && !live(home, i))) return false;
-    place_hook       = place_moment;
+    DGX_UI_HOOK_NAME(place_hook, place_moment);
     home->page_place = (int16_t)(i < 0 ? 0 : i + 1);
     follow_place(home, true);
     return true;
@@ -1460,7 +1461,7 @@ static bool attach(dgx_ui_t *ui, dgx_ui_t *popup, int x, int y, int w, int h, un
     }
     if (ui->popup) close_untold(ui, closed, count);
     if (ui->pressed >= 0) unpress(ui); /* the finger on the tree under it is spent */
-    back_closing = dgx_ui_popup_back, popup_freeing = free_from_chain;
+    DGX_UI_HOOK_NAME(back_closing, dgx_ui_popup_back), DGX_UI_HOOK_NAME(popup_freeing, free_from_chain);
     if (flags & (DGX_UI_POPUP_SCREEN | DGX_UI_POPUP_PLACE)) {
         /* the tree's screen, its rectangle at once: a finger down on it before the next pass is its; one of the place
            is put there below */
@@ -1476,7 +1477,7 @@ static bool attach(dgx_ui_t *ui, dgx_ui_t *popup, int x, int y, int w, int h, un
     ui->popup = popup, ui->popup_flags = (uint8_t)flags;
     popup->under = ui;
     if (!told_kept) popup->shown_told = false;
-    if ((flags & DGX_UI_POPUP_PLACE) && place_hook) place_hook(ui, PLACE_OPENED); /* put in the place at once */
+    if (flags & DGX_UI_POPUP_PLACE) (void)DGX_UI_HOOK_CALL(place_hook, 0, ui, PLACE_OPENED); /* put in the place at once */
     return true;
 }
 

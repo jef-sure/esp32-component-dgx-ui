@@ -206,9 +206,8 @@ static bool write_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
         return more; /* nothing new to write */
     }
     if (!canvas && (variant->pen & DGX_PEN_SOFT)) {
-        static bool told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
-        if (!told) ESP_LOGW(TAG, "widget %d: a soft pen is soft in a canvas (dgx_ui_handwriting_canvas); straight, a hard one", i);
-        told = true;
+        static atomic_bool told; /* once for the program, every tree and task */
+        if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: a soft pen is soft in a canvas (dgx_ui_handwriting_canvas); straight, a hard one", i);
     }
 
     /* the pen: on the canvas as amounts of ink, by a soft pen too; straight in the ink, a hard one */

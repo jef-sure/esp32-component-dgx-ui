@@ -33,10 +33,10 @@ esp_err_t dgx_ui_msg_copy(const dgx_ui_msg_t *msg, int what, void *out, size_t s
     size_t      have;
     const void *data = dgx_ui_msg_data(msg, &have);
     if (have != size) {
-        static int logged = -1; /* once a number: a sender and a decoder that disagree are a bug of the program */
-        if (logged != what) {
+        static atomic_int logged = -1; /* once a number: a sender and a decoder that disagree are a bug of the program */
+        if (atomic_load_explicit(&logged, memory_order_relaxed) != what) {
             ESP_LOGE(TAG, "message %d has %u bytes, its decoder wants %u", what, (unsigned)have, (unsigned)size);
-            logged = what;
+            atomic_store_explicit(&logged, what, memory_order_relaxed);
         }
         return ESP_ERR_INVALID_SIZE;
     }
@@ -117,7 +117,7 @@ static int utf8_of(uint32_t c, char *out)
 
 bool dgx_ui_typed(dgx_ui_t *ui, const uint32_t *code_points, int count)
 {
-    if (dgx_ui_idle_hook && !ui->under && dgx_ui_idle_hook(ui, DGX_UI_INPUT_TYPED, 0, NULL, NULL)) return true; /* spent */
+    if (!ui->under && DGX_UI_HOOK_CALL(dgx_ui_idle_hook, false, ui, DGX_UI_INPUT_TYPED, 0, NULL, NULL)) return true; /* spent */
     if (ui->popup && dgx_ui_typed(ui->popup, code_points, count)) return true; /* a field of the popup first */
     const dgx_ui_widget_t *w = ui->focus >= 0 ? dgx_ui_widget(ui, ui->focus) : NULL;
     if (!w || w->kind != DGX_UI_INPUT || !w->text || !w->text->buf || w->text->size < 1) return false;

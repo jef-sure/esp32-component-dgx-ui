@@ -47,7 +47,7 @@ static void draw_inside(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     const dgx_ui_node_t          *n = dgx_ui_node(ui, i);
     const dgx_ui_widget_t        *w = n->widget;
     const dgx_ui_dropdown_look_t *p = look->params;
-    static bool                   told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
+    static atomic_bool            told; /* once for the program, every tree and task */
     dgx_ui_tell_no_place(i, w, "a dropdown", &told);
     const unsigned                bits = n->state.bits;
     const bool                    off  = bits & DGX_UI_DISABLED;

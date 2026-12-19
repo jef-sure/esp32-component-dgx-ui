@@ -26,7 +26,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const ROOT = path.join(__dirname, '../..');
 const [fontDirectory, screenshot, dgxGiven] = process.argv.slice(2);
 let failures = 0, checks = 0, passMs = null;
@@ -575,7 +575,17 @@ const { chrome, devtools } = require('./chrome');
         fs.writeFileSync(path.join(empty, 'main', 'main.c'), 'void app_main(void) {}\n');
         // the DGX given as the project's copy of the registry, its CHECKSUMS.json written as the component manager writes it
         const dgxCopy = path.join(empty, 'managed_components', 'jef-sure__dgx');
-        fs.cpSync(dgxGiven, dgxCopy, { recursive: true, filter: (from) => !/(^|\/)(\.git|build|__pycache__|CHECKSUMS\.json)$/.test(from.slice(dgxGiven.length)) });
+        const notCopied = /(^|\/)(\.git|build|__pycache__|CHECKSUMS\.json)$/;
+        if (fs.existsSync(path.join(dgxGiven, '.git'))) {
+            // a checkout: the files git keeps or would, not the builds of its examples, gigabytes, copied and hashed in time
+            const kept = execFileSync('git', ['-C', dgxGiven, 'ls-files', '-z', '-co', '--exclude-standard'], { encoding: 'utf8' }).split('\0');
+            for (const rel of kept.filter((rel) => rel && !notCopied.test('/' + rel))) {
+                const from = path.join(dgxGiven, rel);
+                if (!fs.existsSync(from) || !fs.statSync(from).isFile()) continue; // deleted and not yet committed
+                fs.mkdirSync(path.dirname(path.join(dgxCopy, rel)), { recursive: true });
+                fs.copyFileSync(from, path.join(dgxCopy, rel));
+            }
+        } else fs.cpSync(dgxGiven, dgxCopy, { recursive: true, filter: (from) => !notCopied.test(from.slice(dgxGiven.length)) });
         const sums = [];
         const sum = (at) => {
             for (const entry of fs.readdirSync(at, { withFileTypes: true })) {

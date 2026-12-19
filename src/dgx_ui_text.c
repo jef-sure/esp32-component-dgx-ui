@@ -55,7 +55,7 @@ enum { COMPARED = 256 };
 /* the lists in the popups over a tree that show the box of a widget of it, told its text changed (dgx_ui_priv.h).
    Shared by the trees of every task, and harmless: each call writes it with the one value it can have, and a pointer
    is read whole */
-void (*dgx_ui_text_shown_over)(dgx_ui_t *ui, const dgx_ui_textbox_t *box);
+void (*_Atomic dgx_ui_text_shown_over)(dgx_ui_t *ui, const dgx_ui_textbox_t *box);
 
 /* a text set anew: its scroll and its letters from the start at the next pass; a list keeps its window, as its rows
    are its range and its pick stays in view, and a dropdown keeps its list's */
@@ -72,7 +72,7 @@ static bool text_changed(dgx_ui_t *ui, int i, dgx_ui_node_t *w, dgx_ui_textbox_t
     w->marks |= DGX_UI_MARK_CHANGED | DGX_UI_MARK_FIT;
     dgx_ui_touched(ui, i);
     restart(box, w->widget);
-    if (dgx_ui_text_shown_over) dgx_ui_text_shown_over(ui, box);
+    DGX_UI_HOOK_CALL(dgx_ui_text_shown_over, (void)0, ui, box);
     return true;
 }
 

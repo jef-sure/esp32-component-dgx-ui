@@ -1386,6 +1386,9 @@ boards scales it by the unit itself. The column is the children with the box's p
 last: those pads scroll with them, the side pads stay. The layout keeps the offset within 0 and the column's height
 less the box's, and writes back a value it had to bring in, telling nobody: only the finger, the keys and
 `dgx_ui_scroll_to()` tell `on_event()` `DGX_UI_EVENT_CHANGED`. A box of no place does not scroll, and the log says so once.
+The column ends 32 767 pixels below the top of the screen, as far as a node's place goes: the rows past that lie over
+each other at its end, and the log says so once. Many rows of text go into a list, `DGX_UI_LIST`, which lays only the
+rows it shows.
 
 Its look is `dgx_ui_look_scroll`, or a look of the program's by `dgx_ui_draw_scroll` that carries
 `.behavior = &dgx_ui_scroll_behavior`. Its parameters, `dgx_ui_scroll_look_t`, 5 bytes<!-- sizeof dgx_ui_scroll_look_t -->,

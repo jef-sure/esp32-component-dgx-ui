@@ -13,8 +13,8 @@ manifests'."""
 import os, re, struct, subprocess, sys, zlib
 here = os.path.dirname(os.path.abspath(__file__))
 repo = os.path.normpath(os.path.join(here, '..', '..'))
-dgx = sys.argv[1] if len(sys.argv) > 1 else os.path.join(repo, '..', 'esp32-component-dgx')
-dgx_di = sys.argv[2] if len(sys.argv) > 2 else os.path.join(repo, '..', 'esp32-component-dgx-di')
+dgx = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(repo, '..', 'esp32-component-dgx'))  # the generators run from other directories
+dgx_di = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(repo, '..', 'esp32-component-dgx-di'))
 build = os.path.abspath(sys.argv[3] if len(sys.argv) > 3 else os.path.join(here, 'build'))  # the tool is run from other directories
 os.makedirs(build, exist_ok=True)
 # the fonts the cookbook's code names, made by DGX of fonts.needs as a program's build makes its needs: dgx_fonts.h and

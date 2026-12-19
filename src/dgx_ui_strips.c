@@ -38,9 +38,8 @@ bool dgx_ui_strips_draw(dgx_ui_paint_t *p, const dgx_ui_look_t *look, dgx_ui_t *
     const int    fit    = buffer && row ? (int)(room / row) : 0;
     const int    rows   = fit < r.h ? fit : r.h; /* no more than the part: the rest of the room is a look's own */
     if (rows < 1) {
-        static bool told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
-        if (!told) ESP_LOGW(TAG, "widget %d: drawn straight, and blinks: the paint's buffer takes no row of it (%u bytes)", i, (unsigned)row);
-        told = true;
+        static atomic_bool told; /* once for the program, every tree and task */
+        if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: drawn straight, and blinks: the paint's buffer takes no row of it (%u bytes)", i, (unsigned)row);
         return false;
     }
     if (p->strip && p->strip->color_bits != bits) dgx_screen_destroy(&p->strip); /* another screen given */

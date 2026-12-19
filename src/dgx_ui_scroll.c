@@ -82,25 +82,50 @@ static void carry(dgx_ui_t *ui, int i, int dy)
     }
 }
 
+/* the box's children within the pixels a node holds: from the first that went past INT16_MAX, its y wrapped round by
+   the layout (a fall of more than the range's half from the one before) or its bottom past it, each laid at the end of
+   the range, what is under it laid again there, the rows over each other; told once. A long list of text is a list
+   (DGX_UI_LIST), which lays only the rows it shows */
+static void within_range(dgx_ui_t *ui, int i)
+{
+    int  above = INT16_MIN; /* the y of the child before */
+    bool past  = false;
+    for (int c = dgx_ui_at(ui, i)->child; c >= 0; c = dgx_ui_at(ui, c)->next) {
+        dgx_ui_node_t *child = dgx_ui_at(ui, c);
+        if (child->state.bits & DGX_UI_HIDDEN) continue;
+        if (!past && (child->y < above - INT16_MAX || child->y + child->h > INT16_MAX)) {
+            static atomic_bool told; /* once for the program, every tree and task */
+            if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: a scrolling box's rows go past %d pixels of the screen: those past it lie over each other at its end", i, INT16_MAX);
+            past = true;
+        }
+        if (past) {
+            child->y = (int16_t)(INT16_MAX - child->h);
+            dgx_ui_lay_children(ui, c, -1);
+        }
+        above = child->y;
+    }
+}
+
 /* the box's children laid: carried back to the top of the column first, so that a child where it was is marked by
-   nothing, laid by the core with the bar's column of the content as it was, laid again when the content now asks for
-   another; the offset the place's, kept within 0..content - view and written back when it was not, which the person
-   did not do: nobody told; the children carried to it */
+   nothing, laid by the core with the bar's column of the content as it was, kept within the range, laid again when the
+   content now asks for another; the offset the place's, kept within 0..content - view and written back when it was
+   not, which the person did not do: nobody told; the children carried to it */
 static void lay(dgx_ui_t *ui, int i)
 {
-    dgx_ui_scroll_follow = follow, dgx_ui_scroll_take = take, dgx_ui_scroll_busy = busy;
+    /* named by every task that lays one, so that its own calls find all three */
+    DGX_UI_HOOK_NAME(dgx_ui_scroll_follow, follow), DGX_UI_HOOK_NAME(dgx_ui_scroll_take, take), DGX_UI_HOOK_NAME(dgx_ui_scroll_busy, busy);
     dgx_ui_scroll_box_t b;
     dgx_ui_scroll_measure(ui, i, &b);
     if (b.offset) carry(ui, i, b.offset);
     const int bar = b.bar;
     dgx_ui_lay_children(ui, i, bar);
+    within_range(ui, i);
     dgx_ui_scroll_measure(ui, i, &b);
-    if (b.bar != bar) dgx_ui_lay_children(ui, i, b.bar), dgx_ui_scroll_measure(ui, i, &b); /* the bar came or went */
+    if (b.bar != bar) dgx_ui_lay_children(ui, i, b.bar), within_range(ui, i), dgx_ui_scroll_measure(ui, i, &b); /* the bar came or went */
     int32_t *at = dgx_ui_at(ui, i)->widget->value;
     if (!at) {
-        static bool told; /* once for the program, every tree and task: two tasks at once at worst tell it twice */
-        if (!told) ESP_LOGW(TAG, "widget %d: a scrolling box of no place (value): it does not scroll", i);
-        told = true;
+        static atomic_bool told; /* once for the program, every tree and task */
+        if (DGX_UI_FIRST(told)) ESP_LOGW(TAG, "widget %d: a scrolling box of no place (value): it does not scroll", i);
         return;
     }
     const int32_t offset = *at < 0 ? 0 : *at > b.most ? b.most : *at;

@@ -9,7 +9,29 @@
  *      Author: Anton Petrusevich
  */
 
+#include <stdatomic.h>
+
 #include "dgx_ui.h"
+
+/*
+ * The hooks below, and the flags of the warnings given once, are what the library keeps outside a tree: a module names
+ * its hook in the call of a task that needs it (the scrolling box's layout, dgx_ui_tick(), a popup opened), and the
+ * trees of every task read it. So each is atomic, read and written relaxed: a hook only ever goes from none to its one
+ * function, code and no data, and the task that names it finds it by its own write, so no order is asked. A plain load
+ * or store on the RISC-V chips; on Xtensa a memw before it.
+ */
+#define DGX_UI_HOOK(hook)          atomic_load_explicit(&(hook), memory_order_relaxed)
+#define DGX_UI_HOOK_NAME(hook, fn) atomic_store_explicit(&(hook), (fn), memory_order_relaxed)
+/* the hook called when it is named, read once: its answer, else none ((void)0 for a hook of no answer) */
+#define DGX_UI_HOOK_CALL(hook, none, ...) \
+    __extension__({ \
+        __auto_type dgx_ui_named_ = DGX_UI_HOOK(hook); \
+        dgx_ui_named_ ? dgx_ui_named_(__VA_ARGS__) : (none); \
+    })
+/* true the first time for the program, for a warning given once: `static atomic_bool told; if (DGX_UI_FIRST(told))`.
+   Two tasks at once at worst give it twice */
+#define DGX_UI_FIRST(flag) \
+    (!atomic_load_explicit(&(flag), memory_order_relaxed) && (atomic_store_explicit(&(flag), true, memory_order_relaxed), true))
 
 /* the node of a number that holds one (0 .. count-1), with no checks, for the library's walks; dgx_ui_node() is the
    checked one. One function, not inline: inlined in every walk it costs more flash than the painter, which goes down
@@ -56,18 +78,18 @@ int32_t dgx_ui_shown(const dgx_ui_node_t *n);
    input is spent. REPEAT_ENDED: a repeat of the tree ended, the idle's moment put back in its two members, nothing
    told */
 enum { DGX_UI_INPUT_FINGER, DGX_UI_INPUT_BUTTONS, DGX_UI_INPUT_KEY, DGX_UI_INPUT_TYPED, DGX_UI_INPUT_REPEAT_ENDED };
-extern bool (*dgx_ui_idle_hook)(dgx_ui_t *ui, int input, uint32_t ms, const dgx_ui_pointer_t *p, uint32_t *held);
+extern bool (*_Atomic dgx_ui_idle_hook)(dgx_ui_t *ui, int input, uint32_t ms, const dgx_ui_pointer_t *p, uint32_t *held);
 /* the idle's step of dgx_ui_time(), named with the hook: of two arguments, as it is in every loop */
-extern void (*dgx_ui_idle_step)(dgx_ui_t *ui, uint32_t now_ms);
+extern void (*_Atomic dgx_ui_idle_step)(dgx_ui_t *ui, uint32_t now_ms);
 
 /* the ticks of widgets (dgx_ui_tick.c), named by dgx_ui_tick(): dgx_ui_time() and dgx_ui_remove() reach them only through
    these, so a program that neither gives one nor loads a description carries their tests alone. step: the chain from home
    told what came and its next time kept for dgx_ui_wake(); prune: the ticks of widgets no longer in the tree let go */
-extern void (*dgx_ui_tick_step)(dgx_ui_t *home, uint32_t now_ms);
-extern void (*dgx_ui_tick_prune)(dgx_ui_t *ui);
+extern void (*_Atomic dgx_ui_tick_step)(dgx_ui_t *home, uint32_t now_ms);
+extern void (*_Atomic dgx_ui_tick_prune)(dgx_ui_t *ui);
 
-/* the scrolling boxes (dgx_ui_scroll.c), reached through these three, set at the first layout of one: so a program of none
-   carries their tests alone. follow: the focus came to i, the boxes above it bring it into their view. take: the
+/* the scrolling boxes (dgx_ui_scroll.c), reached through these three, named at every layout of one: so a program of
+   none carries their tests alone. follow: the focus came to i, the boxes above it bring it into their view. take: the
    finger pressed on a widget moved to x, y; true when a scrolling box above it took the press and scrolled */
 /* the children of box i laid in its inside narrower by so many pixels at its right, as a box of a column lays them, at
    the top of the column: for a scrolling box's behaviour, which then moves them to its offset */
@@ -76,10 +98,10 @@ void dgx_ui_lay_children(dgx_ui_t *ui, int i, int narrower);
 /* a box's pad in pixels; whether widget i takes the focus now: for the scrolling boxes */
 int  dgx_ui_pad(const dgx_ui_t *ui, const dgx_ui_node_t *n);
 bool dgx_ui_focusable(const dgx_ui_t *ui, int i);
-extern void (*dgx_ui_scroll_follow)(dgx_ui_t *ui, int i);
-extern bool (*dgx_ui_scroll_take)(dgx_ui_t *ui, int x, int y);
+extern void (*_Atomic dgx_ui_scroll_follow)(dgx_ui_t *ui, int i);
+extern bool (*_Atomic dgx_ui_scroll_take)(dgx_ui_t *ui, int x, int y);
 /* busy: a widget under scrolling box i takes the focus, so the box does not (DGX_UI_BEHAVIOR_ALONE) */
-extern bool (*dgx_ui_scroll_busy)(const dgx_ui_t *ui, int i);
+extern bool (*_Atomic dgx_ui_scroll_busy)(const dgx_ui_t *ui, int i);
 
 /* repeat_key past the keys: the idle's moment (its time repeat_at, read by dgx_ui_wake() as a repeat's), the finger's
    repeat */
@@ -97,4 +119,4 @@ int dgx_ui_list_rows(const dgx_ui_t *ui, const dgx_ui_node_t *n, int *rh, int *t
 
 /* a text set on a widget of the tree told to the widgets of the popups over it that show the same box (a dropdown's
    list): named by dgx_ui_dropdown_open(), so that a program of no dropdown carries none of it; NULL none */
-extern void (*dgx_ui_text_shown_over)(dgx_ui_t *ui, const dgx_ui_textbox_t *box);
+extern void (*_Atomic dgx_ui_text_shown_over)(dgx_ui_t *ui, const dgx_ui_textbox_t *box);
