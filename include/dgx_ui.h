@@ -843,7 +843,8 @@ bool dgx_ui_tick(dgx_ui_t *ui, int i, dgx_ui_tick_t *tick, uint32_t period_ms);
 typedef struct dgx_ui_idle_t {
     uint32_t after_ms;  ///< public, the program's: idle after so long with nothing of the user; 0, never
     int      what;      ///< public, the program's: the number of the message told to home, its byte 1 when the idle comes, 0 when woken
-    bool     wake_acts; ///< public, the program's, read at the wake: the waking input acts as any; false, it is spent
+    bool     wake_acts; ///< public, the program's, read at the wake: the waking input acts as any; false, it is spent;
+                        ///< for a tree out of home's chain, as it was at home's last step
     bool     idle;      ///< public, read-only: idle now, from the message's 1 till the input that wakes it
     /* private: the library's own; a program neither reads nor writes them, and they may change in any version */
     bool      woken, told, spending, unstamped, finger_down, buttons_held;

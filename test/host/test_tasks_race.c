@@ -5,7 +5,8 @@
  * round after round: its page made and painted, with a scrolling box of buttons and a scrolling box of no place (warned
  * once); a finger pressed on a button that repeats and held, then on a row and dragged; the focus moved into the box
  * and onto it; a key held by the buttons; a tick given and told; a page opened in the place named and closed by back; a
- * dropdown's list opened and its options set; a row removed; the trees freed.
+ * dropdown's list opened and its options set; a row removed; the trees freed. The first task's home has the user's idle,
+ * one for the program, which comes and is woken by the input of both tasks.
  */
 #include <pthread.h>
 #include <stdio.h>
@@ -44,7 +45,8 @@ typedef struct {
     int               activated, ticked, rounds;
 } task_t;
 
-static task_t tasks[2];
+static task_t        tasks[2];
+static dgx_ui_idle_t idle = {.after_ms = 500, .what = 7};
 
 static void on_row(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
 {
@@ -108,6 +110,7 @@ static void paint(task_t *task)
 static void round_of(task_t *task)
 {
     make(task);
+    if (task == &tasks[0]) dgx_ui_idle(&task->home, &idle, task->now);
     paint(task);
     finger(task, task->rows[0], 0, true, true, false);
     task->now += 1000, dgx_ui_time(&task->home, task->now); /* the button repeats */
@@ -132,6 +135,10 @@ static void round_of(task_t *task)
     dgx_ui_key(&task->home, DGX_UI_KEY_BACK);
     dgx_ui_remove(&task->home, task->rows[2]); /* its tick let go */
     paint(task);
+    task->now += 1000, dgx_ui_time(&task->home, task->now); /* the idle comes, at home */
+    dgx_ui_key(&task->home, DGX_UI_KEY_NEXT);               /* and is woken, from either task */
+    task->now += 10, dgx_ui_time(&task->home, task->now);
+    if (task == &tasks[0]) (void)dgx_ui_idle_for(&idle, task->now), dgx_ui_idle(&task->home, NULL, task->now); /* home's loop's */
     dgx_ui_free(&task->page), dgx_ui_free(&task->home);
     ++task->rounds;
 }

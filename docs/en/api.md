@@ -496,11 +496,12 @@ finger rests. A `dgx_ui_pointer()` that reports no finger is not the user.
 
 When nothing of the user has come for `after_ms`, home's `dgx_ui_time()` sets `idle` and offers home's trees a
 message of the number `what` with one byte, 1, as a ticker's message is offered: a widget hears of it in its
-`take()`. The first input after that wakes it: `idle` is false at once, and home's next `dgx_ui_time()` offers the
-same message with the byte 0. Both are told by `dgx_ui_time()` of home alone, in home's task, also when the input
-came to a tree of another task.
+`take()`. The first input after that wakes it: `idle` is false at once when the input came to home or a tree over
+it, else at home's next `dgx_ui_time()`, which offers the same message with the byte 0. Both are told by
+`dgx_ui_time()` of home alone, in home's task, also when the input came to a tree of another task.
 
-The input that wakes it is spent while `wake_acts` is false, as it is at that moment: the finger's whole gesture
+The input that wakes it is spent while `wake_acts` is false, as it is at that moment, or for a tree that is neither
+home nor over it as it was at home's last `dgx_ui_time()`: the finger's whole gesture
 from its press to its release reaches no tree, the key and the code points of that call go nowhere, and the buttons
 of the pad held then give no key until each is let go. Every such call returns `true`, `dgx_ui_buttons()` in the
 call that spends the buttons. A new press, or a report of no finger, ends a gesture whose release never came. With
