@@ -156,7 +156,7 @@ static inline bool dgx_ui_run_tcl_put(void *arg, uint32_t event, int32_t value)
     if (xPortInIsrContext()) {
         BaseType_t woken = pdFALSE;
         const bool sent  = dgx_ui_post_from_isr(q, DGX_UI_RUN_TCL, pair, sizeof pair, &woken);
-        if (woken) portYIELD_FROM_ISR();
+        portYIELD_FROM_ISR(woken); /* with its argument: the port of the computer takes no other form */
         return sent;
     }
     return dgx_ui_post(q, DGX_UI_RUN_TCL, pair, sizeof pair);

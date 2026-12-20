@@ -28,7 +28,88 @@ These pages say some things in words of their own. The usual names:
 | a description | a layout file | a page in JSON, loaded while the program runs or made C when it is built |
 | an appearance | a theme | colours, text styles and looks in JSON, for all the pages |
 | a names file | a symbol table | the names a description may use and the C each leads to |
+| the builder | the page editor, a GUI builder | `editor/index.html`: the pages of a project edited in a browser |
 | the loop | the main loop | the task that owns the display: it takes messages, counts time, paints and waits |
+
+## Everything it has
+
+What the [README](../../README.md#features) says in short, in full. What each part costs is under
+[Memory and weight](#memory-and-weight).
+
+- **A tree of widgets** in an array the program gives, and in blocks of 64 past it. What the program says of a
+  widget is constant and may lie in flash; the tree keeps 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM a widget.
+- **A tree from a description**: the same widgets made while the program runs from a text in JSON, the format the
+  builder writes; every pointer is a name of the names file the program gives, and a description reaches nothing
+  else. Or the description is made C when the program is built, by a call in the CMakeLists: constants, with no
+  loader in the program.
+- **The appearance from a description**: the colours by name, the text styles and the looks of all the pages in one
+  document of JSON, loaded while the program runs or made C when it is built. A look it names by a kind's word
+  restyles every widget of that kind; a night mode is a second table of colours.
+- **A description drawn in a browser**: [the preview](../../editor/preview/README.md) is dgx-ui itself built to
+  WebAssembly, one file a page loads. It draws a page, an appearance and a names file on a panel of the board's
+  size as the board draws them, and gives the loader's verdict on each: the drawing part of the builder.
+- **The builder of pages**: [editor/index.html](../../editor/README.md), opened from the disk, opens a project's
+  directory, draws its pages by the preview at the board's size and edits their widgets: selected on the panel, set
+  by their properties, added, moved, wrapped, with undo; their appearance and names file by forms. Only the files
+  edited are saved. Served from a terminal by `tools/dgx_ui_serve.py`, it has the project open at once in any
+  browser, VS Code's too; served by `tools/dgx_ui_mcp.py`, it has an agent beside it over MCP. In a project with
+  jef-sure/boards, the page of boards holds it. It starts a page from one of seven examples, and
+  `dgx_ui_program()` joins the program's part it writes to the component by a line.
+- **Pages in Tcl**: with the Tcl of DGX, a page is a script in the words of Tk, `column`, `label`, `scale`,
+  `checkbutton`, compiled when the firmware is built and run by the loop of dgx-ui; a page of the builder can be
+  loaded by a script and worked by it in place of C: [Pages in Tcl](tk.md).
+- **Rows and columns**: a box stacks its children as a column or a row, with a padding and a gap, in points or in
+  percent; a child may take all that is left. A point may be a fraction of pixels (`dgx_ui_init16()`, `.unit16`), so
+  a page in points grows with its fonts in pt to any display, standing or lying. A look may have a shape
+  (`dgx_ui_shape_t`), and a column of it lays its rows within it, as within a ring's inner circle. The layout is
+  made again only when the screen, the widgets or their sizes change, and then only what moved is drawn.
+- **Messages**: a number of the program's and up to 12 bytes by value, or data by reference. Other tasks send them
+  through a queue of FreeRTOS, an interrupt too; every widget is offered a message and catches its own values.
+  A ticker sends one every so many milliseconds and keeps at most one of them in the queue.
+- **A painter that writes only what changed**, in one batch of DGX, each widget under a clip of its box. A value
+  drawn again writes every pixel of its field once, so it does not blink on a display behind a bus; on one of 18 or
+  24 bits it is drawn through a buffer of the program's for that.
+- **A scrolling box**: a column of children taller than its box, dragged by the finger, kept at the focus by the
+  keys, with a bar; when only its offset changed, the rows still seen are moved by the screen where it can.
+- **Texts**: one line, or several laid word by word; the font picked from a list so that the text goes in; a text
+  too long cut with an ellipsis or scrolled; letters that appear one by one. A text in a handwritten font of DGX,
+  of one line or several, written by a pen stroke by stroke.
+- **Controls**: a button with a shadow and a pressed face, a button of a picture, a switch, a checkbox, radio
+  buttons, a choice drawn as buttons with their texts (`dgx_ui_look_choice`), a slider, a list, a dropdown with its
+  list, a field typed into with a blinking caret, pictures and icons of 1, 4 and 8 bits on a display of any depth,
+  of RGB565 on one of 16 bits and through the buffer on one of 18 or 24, and a frame of nine pictures. A control
+  names its look, so a program carries only the looks it uses.
+- **A button in one line**: `DGX_UI_BUTTON("Save", &style, CMD_SAVE)` sends a command, a message the program's loop
+  gives to the tree, so one switch serves all the buttons; `DGX_UI_LABEL()` is a label of a constant text in one
+  line, and `dgx_ui_enable_tag()` turns every button of a command off and on.
+- **Scales** that show a value: a level bar and a ring scale, each with bands of colour, drawn by the library in
+  whole pixels, with no memory for pixels. A spinner, an arc that turns by itself for a wait, is the ring's too, and
+  so is `dgx_ui_look_ring_dial`: a ring scale with - and + in its gap, its value set by a finger on the ring.
+- **Icons**: Material Symbols Rounded, filled, by their names, `DGX_UI_ICON_WIFI`; DGX makes a font of only the icons
+  the pages and the program name ([`dgx_ui_icons.h`](api.md#dgx_ui_iconsh)).
+- **Controls of the program's own**: a widget drawn by the program's look becomes a control when the look names a
+  behaviour, what the finger and the keys do with it; the core does the hit, the press, the focus and the click, and
+  repeats while it is held. `dgx_ui_mm()` tells how many points a finger needs.
+- **A picture for the background**: a function of the program's lays it, and labels, buttons and pictures show it
+  around their letters and faces; where it changes, the program says so and only that is drawn again.
+- **Pictures from PNG files**: DGX makes them files of pictures when the program is built and lays them in flash, and
+  a line of the names file names one for the pages; 1, 4 or 8 bits in the appearance's colours, 16 for a photograph,
+  and icons with soft edges, a mask in the ink of a look or 16 bits with their opacity. The builder of pages takes a
+  PNG itself.
+- **A canvas of a widget's own**: a picture that stays from pass to pass, for a look that only adds to it, a graph
+  or digits that morph.
+- **Popups** over the tree, one over another: modal, or closed by a finger outside. Pages, each the whole screen,
+  one over another, closed by the key back; on a board with the memory, coming by a slide or a crossfade.
+- **Input**: a pointer, the keys of a dialog, the buttons of a game pad with a repeat of a held one, code points
+  typed; the user's idle, told when nobody has touched the device for a time; the touch of
+  [DGX-DI](https://github.com/jef-sure/esp32-component-dgx-di) and its keyboard on the display for a field, through
+  `dgx_ui_di.h`, if the program has it.
+- **Time only when asked**: a widget that animates asks for time and says when, or is told a tick every so many
+  milliseconds (`dgx_ui_tick()`, `"tick_ms"` of a description); an idle interface is a sleeping task, and one that
+  scrolls a text sleeps between its steps.
+- **A layer in another compositor**: for a program that sends the display its own picture, a game, a map, a
+  video, the tree tells the rectangles that changed and draws nothing, and is composed into the program's own strips.
+- **Tests on the computer**: the logic draws nothing and calls no function of DGX, so it is tested without a display.
 
 ## The parts
 
@@ -423,6 +504,21 @@ covers; a dialog or a list leaves the tree under it seen. See
 | soft edges of a ring scale, when its look names them | about 1.7 KB |
 | a checkbox or radio buttons, when a widget names the look | about 1.9 KB for a checkbox, 1.7 KB for radio buttons; both, 2.1 KB |
 | the frame of the focus, once in a program that names the look of a button, a dropdown, a radio button or a checkbox | about 0.5 KB |
+| drawing through the buffer for a display of 18 or 24 bits, when the program names it | about 0.6 KB, and 5 KB of DGX |
+| a picture for the background, when the program sets one | about 0.5 KB |
+| a canvas, when a widget has one | about 1.7 KB, a byte of RAM a pixel of its box, and a table of 512 bytes once |
+| `dgx_ui_paint_changes()`, when the program calls it | about 0.6 KB |
+| transitions between pages, when the program names them | about 2.6 KB and 4.9 KB of DGX, two pictures of the screen in RAM, and DGX's virtual screens, 21 KB, if the program has them not yet |
+| colours, text styles and looks from a description, when the program loads one | about 5 KB over the loader of trees |
+| a tree made C when the program is built | no code of dgx-ui: its widgets, 60 bytes<!-- sizeof dgx_ui_widget_t --> of flash each |
+| pictures from PNG files, when a names file names one | about 2.2 KB, and 40 bytes of RAM a picture of 1, 4 or 8 bits, 20 of 16 |
+| pictures with soft edges, when a widget names their look | about 0.75 KB, and about 5 KB of DGX's drawing of pictures in a program that draws none yet |
+| a spinner, when a widget names the look | about 3.4 KB; 0.9 KB beside a ring scale |
+| a field's blinking caret, in a program with a field | about 0.4 KB |
+| a frame of nine pictures, when a look names it | about 2.4 KB |
+| a scrolling box, when a widget names the look | about 5.8 KB |
+| pictures of RGB565 and the frame of nine pictures on a display of 18 or 24 bits, when the program names their strips | about 1.4 KB |
+| the hatch of a display of one bit, with a driver of DGX for one | about 0.3 KB |
 | a pass that draws nothing, of a tree of a hundred widgets, half of them controls with values | about 20 microseconds on an ESP32 at 240 MHz, 6 on an ESP32-P4 at 400 MHz; nearly all of it the look at the values |
 
 No memory is taken for pixels: everything is drawn straight on the display. Two things go through a buffer the

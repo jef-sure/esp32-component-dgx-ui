@@ -1018,6 +1018,8 @@ row -pad 12 -gap 8 {
 .room configure -text 22.0°
 ```
 
+The page [Pages in Tcl](tk.md) tells it as a guide, from a thermostat.
+
 | Command | What it makes |
 | ------- | ------------- |
 | `row`, `column`, `box` | a box, its children in its body: `-pad`, `-gap`, `-scroll` (a column taller than its box), `-row` and `-column` of `box` |

@@ -2,83 +2,67 @@
 
 *[По-русски: README-ru.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/README-ru.md)*
 
-dgx-ui is a widget toolkit for ESP32 displays, built on [DGX](https://github.com/jef-sure/esp32-component-dgx). Pages
-of widgets in rows and columns: buttons, switches, sliders, steppers, lists, dropdowns, fields with a keyboard,
-pictures and handwritten text; popups, pages that slide and "back"; a finger, the keys of the board or a knob move the
-focus; appearances in JSON, a night mode by another table of colours. Values come as messages from other tasks, and
-the display is written only where something changed. It needs no memory for pixels: a widget is 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM
-and 60 bytes<!-- sizeof dgx_ui_widget_t --> of flash, and it draws straight on the display.
+dgx-ui is a lightweight GUI library for displays on ESP32 chips: an ESP-IDF component built on
+[DGX](https://github.com/jef-sure/esp32-component-dgx). It has no frame buffer and draws widgets straight to the
+display. A widget takes 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM and 60 bytes<!-- sizeof dgx_ui_widget_t --> of flash, and the library adds about 10 KB of code
+to a program.
+
+- Widgets: labels, buttons, switches, checkboxes, radio buttons, sliders, +/- steppers, lists, dropdowns, text fields
+  with an on-screen keyboard, gauges and a dial, images, icons, handwritten text.
+- Layout in rows and columns, in logical pixels or percent; a page scales to the size of the display. Scrolling
+  containers, popups, a stack of pages with "back" and slide transitions.
+- Input from touch, the board's buttons, a rotary encoder or a gamepad, with keyboard focus.
+- Partial redraw: only what changed is drawn, every pixel once, so values do not flicker on an SPI display.
+- Thread-safe updates: other tasks and interrupts post values as messages to the queue of the UI task.
+- Pages and themes in JSON, made in a visual page editor in the browser. A night mode is a second colour table.
+- Pages in Tcl, written with Tk-style commands.
 
 ![A value in a frame, a clock and a note under it](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/first.png)
 ![A settings screen: a slider, two switches, an icon, two buttons](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/settings.png)
 
-The pictures of these pages are drawn by dgx-ui itself, on a virtual screen of DGX on a computer.
+The screenshots on these pages are rendered by dgx-ui itself, on a DGX virtual screen on a PC.
 
-The shortest way in is [the beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/beginners-guide.md): a clock on a board from an empty folder,
-its page made in a builder in the browser, with an agent or by hand, and the display and the touch set up by
-[boards](https://github.com/jef-sure/esp32-component-boards) in one line.
+## Hardware
 
-These pages say some things in words of their own, "a look", "the painter", "told"; their usual names are in
-[The words of these pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/how-it-works.md#the-words-of-these-pages).
+dgx-ui draws through DGX and runs wherever DGX does. DGX is written for every ESP32 chip that ESP-IDF supports and has
+run on boards with the ESP32, ESP32-C3, ESP32-S3 and ESP32-P4; it drives most common display controllers on SPI, QSPI,
+I2C, the 8-bit parallel bus (I80), parallel RGB and MIPI-DSI:
+[Chips](https://github.com/jef-sure/esp32-component-dgx#chips). dgx-ui draws on colour displays of 16, 18 and 24 bits
+per pixel and on monochrome displays of 1 bit. Touch comes from
+[DGX-DI](https://github.com/jef-sure/esp32-component-dgx-di).
 
-## Pages to start from
-
-The builder of pages offers these pages to start a page of your own from, each a whole project of boards and dgx-ui
-that builds as it is: the page, its appearance, its fonts and its program's part. Its pictures are drawn by dgx-ui, as
-the program draws them on the computer.
-
-| The page | The example |
-| --- | --- |
-| ![The example Clock](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-clock.png) | [Clock](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/clock/README.md): the time in large digits, the date, a bar that fills with the seconds |
-| ![The example Clock from the network](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-clock_net.png) | [Clock from the network](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/clock_net/README.md): the same clock set from the network, which a phone gives the board once by [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
-| ![The example Controls](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-controls_page.png) | [Controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/controls_page/README.md): a switch, a slider, a stepper and one of three; each tells the program what the finger did |
-| ![The example Settings](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-settings.png) | [Settings](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/settings/README.md): rows that scroll under a finger, their values kept in flash over a restart |
-| ![The example Thermostat](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-thermostat.png) | [Thermostat](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/thermostat/README.md): a dial of the temperature wanted, the room's inside it, its - and + in the ring |
-| ![The example Dashboard](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-dashboard.png) | [Dashboard](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/dashboard/README.md): four numbers at a glance, the first with a graph drawn a column at a time |
-| ![The example Menu with pages](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-menu.png) | [Menu with pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/menu/README.md): six buttons of pictures; one opens a second page, and its < returns |
-
-## Documentation
-
-| Page | What it holds |
-| ---- | ------------- |
-| [The beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/beginners-guide.md) | a clock on a board from an empty folder: the pages made with an agent first, then by hand; the program, Wi-Fi, a page of settings and a sensor |
-| [Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/getting-started.md) | adding the component, the first program piece by piece, building for a chip and for the computer |
-| [How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/how-it-works.md) | the tree, the layout, state and events, messages, time, the painter and the looks, memory |
-| [Cookbook](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/cookbook.md) | recipes: a value from a task, a clock, buttons, a slider, a list, a dropdown, an icon, pictures, from PNG files too, and a frame of nine of them, texts of several lines, a page that scrolls, a handwritten text, colours of your own, popups and pages, keys and touch, a field and a keyboard, pages and appearances from descriptions, a look and a control of your own, a display of 18 or 24 bits, a monochrome screen, the tree as a layer in another compositor's strips; most with a picture drawn by the recipe's own code |
-| [API reference](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/api.md) | every type, function and constant, by header |
-| [The builder of pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/editor/README.md) | a project's pages edited in a browser, drawn as the board draws them: opening a project, the panel, the properties, the appearance and the names file by forms, saving, an agent beside it, in another page |
-| [The preview](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/editor/preview/README.md) | a description drawn in a browser as the board draws it: the page to try it by hand, the calls for a page that edits descriptions |
-
-Examples, each for a CYD board and for a window on the computer: [hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/hello/main/main.c), a text and a
-count another task sends once a second, in fonts DGX ships, the one to start a project of your own from;
-[thin_paint](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/thin_paint/main/thin_paint.c), a value sent by a task and a clock;
-[controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/controls/main/controls.c), a button with a popup, a switch, a dropdown, a slider and two fields,
-a code and a PIN shown as stars, each edited in a strip over a keypad of DGX-DI; worked by a finger and by the keys,
-on a board taken from [boards](https://github.com/jef-sure/esp32-component-boards). The list of changes is in
-[CHANGES.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/CHANGES.md).
+The examples run on the CYD, the "Cheap Yellow Display" ESP32-2432S028R (an ESP32 and a 320×240 ILI9341 on SPI), and
+in a window on a PC. [boards](https://github.com/jef-sure/esp32-component-boards) sets up the display and the touch of
+a known board in one line.
 
 ## Quick start
 
-In `main/idf_component.yml` of the project:
+The shortest way in is [the beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/beginners-guide.md): a clock on a board, from an empty folder,
+with its page made in the page editor.
+
+To add dgx-ui to a project, put this in `main/idf_component.yml`:
 
 ```yaml
 dependencies:
   jef-sure/dgx-ui: "^0.1.20"
 ```
 
-or `idf.py add-dependency "jef-sure/dgx-ui^0.1.20"`, which writes that line.
+or run `idf.py add-dependency "jef-sure/dgx-ui^0.1.20"`, which writes that line. It needs ESP-IDF 5.2 or later and
+DGX 0.12.21 or a later 0.12; the component manager fetches DGX from the registry.
 
-It needs ESP-IDF 5.2 or later and DGX 0.12.21 or a later 0.12; DGX comes by itself, from the registry. Start with
-[Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/getting-started.md): a round CO2 scale fed by an SCD41 sensor from a task of its own,
-on a board or in a window on the computer.
+The UI loop runs in the task of `app_main`. Drawing a page takes up to 3.4 KB of its stack, and ESP-IDF gives it
+3.5 KB by default, so raise it in `sdkconfig.defaults`, together with the display driver of DGX
+([Getting started of DGX](https://github.com/jef-sure/esp32-component-dgx#getting-started)):
 
-The fonts DGX ships, as hello's, are ready and need nothing more. A font with soft edges, made at build time from a face
-of the computer, as thin_paint and controls have, needs FreeType and fontconfig on the build machine: see
-[Letters with soft edges](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/cookbook.md#letters-with-soft-edges).
+```
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+```
 
-A program of dgx-ui in short: a value a task sends, a label that takes it, and `dgx_ui_run()`, the loop of the task
-that owns the display, in one call. What that loop does inside, and how a program writes it by hand, is told in
-[How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/how-it-works.md#one-task-owns-the-tree).
+A board set up by boards gets both from boards.
+
+The smallest program: a label that shows a CO2 reading, which another task posts once a second. `read_co2()` and
+`display_init()` are left to you: the sensor read, and the DGX screen of your display.
+[examples/hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/hello/main/main.c) sets up a display by hand, and boards does it in one line.
 
 ```c
 #include "dgx_ui_post.h"
@@ -88,9 +72,9 @@ that owns the display, in one call. What that loop does inside, and how a progra
 
 enum { MSG_CO2 = 1 };
 typedef struct { int16_t ppm; } co2_t;
-DGX_UI_MESSAGE(co2, MSG_CO2, co2_t) /* gives msg_post_co2() and msg_decode_co2() */
+DGX_UI_MESSAGE(co2, MSG_CO2, co2_t) /* defines msg_post_co2() and msg_decode_co2() */
 
-/* the label catches its own value from the messages */
+/* the label's message handler: it takes its value from the message */
 static bool co2_take(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
 {
     co2_t c;
@@ -98,13 +82,13 @@ static bool co2_take(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
     return false;
 }
 
-/* the text: its font, its buffer, and the box over them */
+/* the label's text: a font, a buffer and a text box over them */
 static const dgx_ui_font_variant_t font     = {.font = &DejaVuSansBook32};
 static const dgx_ui_text_style_t   co2_style = {.fonts = &font, .count = 1};
 static char                        co2_buf[16];
 static dgx_ui_textbox_t            co2_box;
 
-/* the widgets, constants in flash, and the page that adds them */
+/* the widgets are constants in flash; the page function adds them to the tree */
 static const dgx_ui_widget_t root_w = {.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN, .pad = 4};
 static const dgx_ui_widget_t co2_w  = {.kind = DGX_UI_LABEL, .text = &co2_box, .take = co2_take};
 
@@ -115,7 +99,7 @@ static int page_add(dgx_ui_t *ui, int parent)
     return root;
 }
 
-/* any task: the value posted as a message; the task does not wait for it */
+/* any task: post the value and go on, without waiting for the UI */
 static void sensor_task(void *queue)
 {
     for (;;) {
@@ -125,7 +109,7 @@ static void sensor_task(void *queue)
     }
 }
 
-/* the page is added: the sensor's task is given the loop's queue */
+/* called once the page is on the screen: the sensor task gets the UI queue */
 static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
 {
     xTaskCreate(sensor_task, "co2", 4096, queue, 4, NULL);
@@ -133,129 +117,137 @@ static void started(dgx_ui_t *ui, QueueHandle_t queue, void *ctx)
 
 void app_main(void)
 {
-    dgx_screen_t  *scr      = display_init(); /* the display of DGX: examples/hello sets one up, boards in one line */
-    const uint32_t colors[] = {dgx_screen_rgb(scr, 0, 0, 0), dgx_screen_rgb(scr, 220, 220, 220)}; /* the paper, the ink */
+    dgx_screen_t  *scr      = display_init(); /* your DGX screen */
+    const uint32_t colors[] = {dgx_screen_rgb(scr, 0, 0, 0), dgx_screen_rgb(scr, 220, 220, 220)}; /* background, foreground */
     dgx_ui_textbox_init(&co2_box, co2_buf, sizeof co2_buf, 1, &co2_style);
-    /* the task that owns the display: asleep while nothing changes, it draws only what changed */
+    /* the UI main loop: it sleeps while nothing changes and redraws only what changed */
     dgx_ui_run(&(dgx_ui_run_t){.scr = scr, .colors = colors, .color_count = 2, .page = page_add, .started = started});
 }
 ```
 
-## What is in it
+`dgx_ui_run()` is the main loop of the task that owns the display: it takes messages from the queue, redraws what
+changed and sleeps until the next message or timer. [How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/how-it-works.md#one-task-owns-the-tree) shows what it
+does inside and how to write the loop by hand.
 
-- **A tree of widgets** in an array the program gives, and in blocks of 64 past it. What the program says of a
-  widget is constant and may lie in flash; the tree keeps 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM a widget.
-- **A tree from a description**: the same widgets made while the program runs from a text in JSON, the format a
-  builder writes; every pointer is a name of tables the program gives, and a description reaches nothing else.
-  Or the description is made C when the program is built, by a call in the CMakeLists: constants, with no loader
-  in the program.
-- **The appearance from a description**: the colours by name, the text styles and the looks of all the pages in one
-  document of JSON, loaded while the program runs or made C when it is built. A look it names by a kind's word
-  restyles every widget of that kind.
-- **A description drawn in a browser**: [the preview](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/editor/preview/README.md) is dgx-ui itself built to
-  WebAssembly, one file a page loads. It draws a page, an appearance and a names file on a panel of the board's
-  size as the board draws them, and gives the loader's verdict on each: the drawing part of a builder.
-- **A builder of pages**: [editor/index.html](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/editor/README.md), opened from the disk, opens a project's directory,
-  draws its pages by the preview at the board's size and edits their widgets: selected on the panel, set by their
-  properties, added, moved, wrapped, with undo; their appearance and names file by forms. Only the files edited are
-  saved. Served from a terminal by `tools/dgx_ui_serve.py`, it has the project open at once in any browser, VS Code's
-  too; served by `tools/dgx_ui_mcp.py`, it has an agent beside it over MCP. In a project with jef-sure/boards, the
-  page of boards holds it.
-- **Rows and columns**: a box stacks its children as a column or a row, with a padding and a gap, in points that are
-  so many pixels or in percent; a child may take all that is left. The layout is made again only when the screen, the widgets or
-  their sizes change, and then only what moved is drawn.
-- **Messages**: a number of the program's and up to 12 bytes by value, or data by reference. Other tasks send them
-  through a queue of FreeRTOS, an interrupt too; every widget is offered a message and catches its own values.
-  A ticker sends one every so many milliseconds and keeps at most one of them in the queue.
-- **A painter that writes only what changed**, in one batch of DGX, each widget under a clip of its box. A value
-  drawn again writes every pixel of its field once, so it does not blink on a display behind a bus; on one of 18 or
-  24 bits it is drawn through a buffer of the program's for that.
-- **A scrolling box**: a column of children taller than its box, dragged by the finger, kept at the focus by the
-  keys, with a bar; when only its offset changed, the rows still seen are moved by the screen where it can.
-- **Texts**: one line, or several laid word by word; the font picked from a list so that the text goes in; a text
-  too long cut with an ellipsis or scrolled; letters that appear one by one. A text in a handwritten font of DGX,
-  of one line or several, written by a pen stroke by stroke.
-- **Controls**: a button with a shadow and a pressed face, a button of a picture, a switch, a checkbox, radio
-  buttons, a slider, a list, a dropdown with its list, a field typed into with a blinking caret, pictures and icons
-  of 1, 4 and 8 bits on a display of any depth, of RGB565 on one of 16 bits and through the buffer on one of 18 or
-  24, and a frame of nine pictures. A control names its look, so a program carries only the looks it uses.
-- **A button in one line**: `DGX_UI_BUTTON("Save", &style, CMD_SAVE)` sends a command, a message the program's loop
-  gives to the tree, so one switch serves all the buttons; `DGX_UI_LABEL()` is a label of a constant text in one
-  line, and `dgx_ui_enable_tag()` turns every button of a command off and on.
-- **Scales** that show a value: a level bar and a ring scale, each with bands of colour, drawn by the library in
-  whole pixels, with no memory for pixels. A spinner, an arc that turns by itself for a wait, is the ring's too.
-- **Controls of the program's own**: a widget drawn by the program's look becomes a control when the look names a
-  behaviour, what the finger and the keys do with it; the core does the hit, the press, the focus and the click.
-- **A picture for the background**: a function of the program's lays it, and labels, buttons and pictures show it
-  around their letters and faces; where it changes, the program says so and only that is drawn again.
-- **Pictures from PNG files**: DGX makes them files of pictures when the program is built and lays them in flash, and
-  a line of the names file names one for the pages; 1, 4 or 8 bits in the appearance's colours, 16 for a photograph,
-  and icons with soft edges, a mask in the ink of a look or 16 bits with their opacity. The builder of pages takes a
-  PNG itself.
-- **A canvas of a widget's own**: a picture that stays from pass to pass, for a look that only adds to it, a graph
-  or digits that morph.
-- **Popups** over the tree, one over another: modal, or closed by a finger outside. Pages, each the whole screen,
-  one over another, closed by the key back; on a board with the memory, coming by a slide or a crossfade.
-- **Input**: a pointer, the keys of a dialog, the buttons of a game pad with a repeat of a held one, code points
-  typed; the user's idle, told when nobody has touched the device for a time; the touch of
-  [DGX-DI](https://github.com/jef-sure/esp32-component-dgx-di) and its keyboard on the display for a field, through a
-  header, if the program has it.
-- **Time only when asked**: a widget that animates asks for time and says when; an idle interface is a sleeping
-  task, and one that scrolls a text sleeps between its steps.
-- **A layer in another compositor**: for a program that sends the display its own picture, a game, a map, a
-  video, the tree tells the rectangles that changed and draws nothing, and is composed into the program's own strips.
-- **Tests on the computer**: the logic draws nothing and calls no function of DGX, so it is tested without a display.
+The fonts DGX ships, as this one, are ready to use. An anti-aliased font made at build time from a font installed on
+the build machine needs FreeType and fontconfig there:
+[Letters with soft edges](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/cookbook.md#letters-with-soft-edges).
 
-## With LVGL
+[Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/getting-started.md) goes on from here: a round CO2 gauge fed by an SCD41 sensor, on a board or
+in a window on a PC.
 
-Where a page needs tables, charts with axes and legends, or long texts to edit,
-[DGX-LVGL](https://github.com/jef-sure/esp32-component-dgx-lvgl) puts LVGL on the same displays.
+## Examples
 
-## How light
+The page editor offers these pages as templates for a new page. Each is a complete project of boards and dgx-ui that
+builds as it is: the page, its theme, its fonts and its program code.
 
-Measured on an ESP32 with ESP-IDF 5.5.4, the smallest program, hello: a label and a count fed by a message:
+| The page | The example |
+| --- | --- |
+| ![The example Clock](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-clock.png) | [Clock](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/clock/README.md): the time in large digits, the date, a bar that fills with the seconds |
+| ![The example Clock from the network](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-clock_net.png) | [Clock from the network](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/clock_net/README.md): the same clock, set from a time server over Wi-Fi; a phone gives the board its network once, through [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
+| ![The example Controls](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-controls_page.png) | [Controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/controls_page/README.md): a switch, a slider, a +/- stepper and a choice of three; each notifies the program of a change |
+| ![The example Settings](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-settings.png) | [Settings](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/settings/README.md): a list of settings that scrolls by touch, its values kept in flash over a restart |
+| ![The example Thermostat](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-thermostat.png) | [Thermostat](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/thermostat/README.md): a dial of the target temperature, the room temperature inside it, - and + in the ring |
+| ![The example Dashboard](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-dashboard.png) | [Dashboard](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/dashboard/README.md): four readings, the first with a graph drawn a column at a time |
+| ![The example Menu with pages](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.20/docs/images/example-menu.png) | [Menu with pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/menu/README.md): six image buttons; one opens a second page, and its < button goes back |
+
+Three more programs, each for the CYD and for a window on a PC:
+
+- [hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/hello/main/main.c): a label and a counter that another task sends once a second, in the fonts DGX
+  ships; the one to copy when starting a project;
+- [thin_paint](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/thin_paint/main/thin_paint.c): a value sent by a task, and a clock;
+- [controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/controls/main/controls.c): a button with a popup, a switch, a dropdown, a slider and two text
+  fields, a code and a PIN shown as asterisks, edited on the on-screen keypad of DGX-DI; used by touch and by the
+  board's buttons.
+
+## Documentation
+
+| Page | What it holds |
+| ---- | ------------- |
+| [The beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/beginners-guide.md) | a clock on a board from an empty folder: the page made with an AI agent first, then by hand; the program, Wi-Fi, a settings page and a sensor |
+| [Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/getting-started.md) | adding the component, the first program piece by piece, building for a chip and for a PC |
+| [How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/how-it-works.md) | the widget tree, layout, state and events, messages, timers, rendering and renderers, memory; [everything dgx-ui has](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/how-it-works.md#everything-it-has) |
+| [Cookbook](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/cookbook.md) | recipes, most with a screenshot drawn by the recipe's code: values from a task, buttons, sliders, lists, dropdowns, gauges, icons, images from PNG files, multi-line and handwritten text, scrolling, popups and pages, keys and touch, text fields and a keyboard, pages and themes in JSON, custom renderers and widgets, displays of 18 and 24 bits and of 1 bit, the UI as an overlay over your own rendering |
+| [Pages in Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/tk.md) | a page written in Tcl with Tk-style commands, and a C program of one call: a thermostat, the commands, values and callbacks, a second page, a page from the editor driven by a script |
+| [API reference](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/api.md) | every type, function and constant, by header |
+| [The page editor](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/editor/README.md) | a visual editor of a project's pages in the browser, which draws them as the board does: the properties, the theme and the symbol table in forms, an AI agent beside it over MCP, embedding in another page |
+| [The preview](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/editor/preview/README.md) | dgx-ui built to WebAssembly: a page in JSON drawn in the browser as the board draws it, and its API for a page that edits pages |
+
+The detailed pages name a few things in words of their own: a renderer is "a look", a theme "an appearance", a page
+in JSON "a description". The table of these words is in
+[How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/how-it-works.md#the-words-of-these-pages). The list of changes is
+[CHANGES.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/CHANGES.md).
+
+## Features
+
+- **Widgets are constants.** A widget is a `const` struct that may lie in flash; the tree keeps 28 bytes<!-- sizeof dgx_ui_node_t --> of
+  RAM per widget, in an array the program gives and in blocks of 64 beyond it.
+- **Layout** in rows and columns with padding and gaps, in logical pixels or percent; a widget may take the space
+  left. A logical pixel may be a fractional number of pixels, so a page made for 320×240 grows with its fonts to any
+  display, portrait or landscape. The layout is redone only when the screen, the widgets or their sizes change.
+- **Partial redraw** in one DGX batch, each widget clipped to its rectangle. A value drawn again writes each pixel of
+  its field once, so it does not flicker on a display behind a bus.
+- **Messages**: a number and up to 12 bytes by value, or data by reference, posted through a FreeRTOS queue by any
+  task or an interrupt; each widget takes its own values. A ticker posts one every so many milliseconds.
+- **Controls**: buttons, image buttons, switches, checkboxes, radio buttons, sliders, +/- steppers, lists, dropdowns,
+  text fields with a blinking cursor and the on-screen keyboard of DGX-DI. `DGX_UI_BUTTON("Save", &style, CMD_SAVE)`
+  is a button in one line that sends a command.
+- **Gauges**: a level bar, a ring gauge with colour bands, a ring dial set by a finger on the ring, a spinner.
+- **Text**: one line or several with word wrap; the first font of a list that fits; ellipsis or scrolling for a text
+  too long; letters that appear one by one; handwritten text written stroke by stroke.
+- **Images and icons**: 1, 4, 8 and 16 bits, from PNG files converted at build time, anti-aliased icons, a nine-patch
+  frame; the icons of Material Symbols Rounded by name, `DGX_UI_ICON_WIFI`.
+- **Popups and pages**: modal popups or ones closed by a touch outside; full-screen pages on a stack, closed by "back",
+  with a slide or a crossfade on a board with the memory for it.
+- **Input**: touch; keys with focus navigation, where next, previous and press are enough, so a rotary encoder will
+  do; gamepad buttons with auto-repeat; typed characters; an idle event when nobody has touched the device for a
+  while.
+- **Pages and themes in JSON**, loaded at run time or converted to C constants at build time. A page refers to the
+  program's handlers and values by name, through a symbol table the program gives; it reaches nothing else.
+- **A visual page editor** in the browser: it draws pages with dgx-ui built to WebAssembly, as the board draws them,
+  and can run with an AI agent beside it over MCP.
+- **Pages in Tcl** with DGX's Tcl: `column`, `label`, `scale`, `checkbutton` as in Tk, compiled to bytecode at build
+  time and run by the UI loop.
+- **Custom widgets**: a renderer of the program's own, and a behaviour that makes it a control; the core handles hit
+  testing, press, focus and click.
+- **Idle means asleep**: a widget that animates asks for time; an idle UI task sleeps.
+- **An overlay** over a program's own rendering, such as a game or a map: the tree reports the rectangles that changed, and
+  the program composites them into its own picture.
+- **Tests on a PC**: the core draws nothing and calls no DGX function, so it is tested without a display.
+
+The full list, with what each part costs:
+[Everything it has](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/how-it-works.md#everything-it-has).
+
+## dgx-ui or LVGL
+
+dgx-ui keeps no picture of the screen in RAM: widgets draw straight to the display. The library costs about 10 KB of
+code and 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM per widget, so it fits a chip without PSRAM, such as the ESP32 of the CYD. LVGL renders
+into a buffer, usually a tenth of the screen, and keeps its widgets in a memory pool of 64 KB by default; in return it
+has tables, charts with axes and legends, and editing of long texts.
+[DGX-LVGL](https://github.com/jef-sure/esp32-component-dgx-lvgl) puts LVGL on the same displays of DGX.
+
+## Size
+
+Measured on an ESP32 with ESP-IDF 5.5.4, in the smallest program, hello: a label and a counter fed by a message.
 
 | | |
 | --- | --- |
 | code of dgx-ui in the program | about 10 KB |
-| RAM of dgx-ui itself | a few pointers of 4 bytes: 24 bytes in hello |
+| RAM of dgx-ui itself | 24 bytes |
 | a widget | 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM and 60 bytes<!-- sizeof dgx_ui_widget_t --> of flash |
 | a message | 20 bytes<!-- sizeof dgx_ui_msg_t --> |
-| the keys and the focus, when the program gives the tree keys or buttons | about 1.5 KB more |
-| the look of several lines, when a widget names it | about 2.5 KB more |
-| handwriting, when a variant of a font names it | about 1.8 KB more, and 35 KB of DGX and C's mathematics with its font |
-| handwriting in several lines, when a widget names its look | about 3.9 KB more |
-| drawing through the buffer for a display of 18 or 24 bits, when the program names it | about 0.6 KB more, and 5 KB of DGX |
-| a picture for the background, when the program sets one | about 0.5 KB more |
-| a canvas, when a widget has one | about 1.7 KB more, a byte of RAM a pixel of its box, and a table of 512 bytes once |
-| `dgx_ui_paint_changes()`, when the program calls it | about 0.6 KB more |
-| transitions between pages, when the program names them | about 2.6 KB more and 4.9 KB of DGX, two pictures of the screen in RAM, and DGX's virtual screens, 21 KB, if the program has them not yet |
-| the statistics of painting, when the program names them | about 1.8 KB more |
-| a tree from a description in JSON, when the program loads one | about 8 KB more |
-| colours, text styles and looks from a description, when the program loads one | about 5 KB more over the loader of trees |
-| the same tree made C when the program is built | no code of dgx-ui: its widgets, 60 bytes<!-- sizeof dgx_ui_widget_t --> of flash each |
-| a button of a picture, when a widget names the look | about 0.8 KB more beside buttons with a text and pictures; 2.8 KB in a program with no picture yet, the drawing of pictures coming with it |
-| pictures from PNG files, when a names file names one | about 2.2 KB more, and 40 bytes of RAM a picture of 1, 4 or 8 bits, 20 of 16 |
-| pictures with soft edges, when a widget names their look | about 0.75 KB more, and about 5 KB of DGX's drawing of pictures in a program that draws none yet |
-| a level bar, when a widget names the look | about 0.9 KB more |
-| a ring scale, when a widget names the look | about 3.8 KB more |
-| soft edges of a ring scale, when its look names them | about 1.7 KB more |
-| a spinner, when a widget names the look | about 3.4 KB more; 0.9 KB beside a ring scale |
-| a checkbox or radio buttons, when a widget names the look | about 1.9 KB more for a checkbox, 1.7 KB for radio buttons; both, 2.1 KB |
-| the frame of the focus, once in a program that names the look of a button, a dropdown, a radio button or a checkbox | about 0.5 KB more |
-| a field's blinking caret, in a program with a field | about 0.4 KB more |
-| a frame of nine pictures, when a look names it | about 2.4 KB more |
-| a scrolling box, when a widget names the look | about 5.8 KB more |
-| pictures of RGB565 and the frame of nine pictures on a display of 18 or 24 bits, when the program names their strips | about 1.4 KB more |
-| the hatch of a display of one bit, with a driver of DGX for one | about 0.3 KB more |
+
+Each other part adds its code only to a program that uses it: a ring gauge about 3.8 KB, the JSON loader of pages
+about 8 KB. Every part with its size:
+[Memory and weight](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/docs/en/how-it-works.md#memory-and-weight).
 
 ## Status
 
-Version 0.1.20. The [ESP Component Registry](https://components.espressif.com/components/jef-sure/dgx-ui) has it as
-`jef-sure/dgx-ui`, at 0.1.20: the registry gets a version when a stretch of work is finished. Its API is fixed since 0.1.0: one that would break a program is 0.2, and 0.1 only mends and adds. What it has is listed under [What is in it](#what-is-in-it), where LVGL comes in under
-[With LVGL](#with-lvgl).
+Version 0.1.20, in the [ESP Component Registry](https://components.espressif.com/components/jef-sure/dgx-ui) as
+`jef-sure/dgx-ui`. The API is stable since 0.1.0: a change that would break a program goes into 0.2, and 0.1 releases
+only fix and add.
 
 ## License
 
-MIT, see [LICENSE](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/LICENSE). The font of the icons, `icons/`, is Material
-Symbols of Google under the Apache License 2.0: [icons/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/icons/README.md).
+MIT, see [LICENSE](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/LICENSE). The icon font in `icons/` is Material Symbols by Google, under the
+Apache License 2.0: [icons/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/icons/README.md).

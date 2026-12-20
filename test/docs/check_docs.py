@@ -29,10 +29,15 @@ PRELUDE = {
     'getting-started': '',
     'how-it-works': '#include "dgx_ui_paint.h"\n#include "dgx_ui_post.h"\n#include "dgx_ui_text.h"\n#include "dgx_ui_ticker.h"\n#include "esp_timer.h"\n#include "freertos/task.h"\n',
     'cookbook': None,  # the page's first block is its includes
+    'tk': None,        # its program includes what the build makes: stand-ins of them below
 }
+# what the build of the program of tk.md makes, and boards gives: the names its main.c reads
+TK_MADE = {'dgx_assets.h': '#include <stddef.h>\n#include <stdint.h>\nextern const uint8_t dgx_asset_thermostat[];\nextern const size_t dgx_asset_thermostat_size;\n',
+           'thermostat_look.h': '#include "dgx_ui_appearance.h"\nextern const dgx_ui_appearance_t thermostat_look_appearance;\n',
+           'boards_dgx_ui.h': '#include "dgx_ui_run.h"\nbool board_dgx_ui_run(const dgx_ui_run_t *run);\n'}
 pages = [('README', 'README.md'), ('README', 'README-ru.md')]
 for lang in ('en', 'ru'):
-    for name in ('getting-started', 'how-it-works', 'cookbook', 'api'):
+    for name in ('getting-started', 'how-it-works', 'cookbook', 'api', 'tk'):
         pages.append((name, f'docs/{lang}/{name}.md'))
 headers = ''.join(open(os.path.join(repo, 'include', h)).read() for h in sorted(os.listdir(os.path.join(repo, 'include'))))
 known = set(re.findall(r'\b(?:dgx_ui_[a-z0-9_]+|DGX_UI_[A-Z0-9_]+)\b', headers))
@@ -257,12 +262,17 @@ for kind, rel in pages:
         out = os.path.join(build, rel.replace('/', '_') + '.c')
         open(out, 'w').write(src)
         made_dir, made_said = made_of(text, rel) if kind == 'cookbook' else (None, [])
+        if kind == 'tk':
+            made_dir = os.path.join(build, 'tk_made')
+            os.makedirs(made_dir, exist_ok=True)
+            for name, made in TK_MADE.items():
+                open(os.path.join(made_dir, name), 'w').write(made)
         r = subprocess.run(CC + ([f'-I{made_dir}'] if made_dir else []) + [out], capture_output=True, text=True)
         msgs = ['dgx_ui_c: ' + line for line in made_said] + [l for l in r.stderr.splitlines() if 'error' in l or 'warning' in l]
         print(f'{"ok  " if r.returncode == 0 and not msgs else "FAIL"} {rel}: {len(blocks)} blocks of C' + ''.join('\n     ' + m[-200:] for m in msgs[:12]))
         ok &= r.returncode == 0 and not msgs
     # 2. the names
-    plain = re.sub(r'\(#[^)]*\)', '()', text)  # anchors of links are not names
+    plain = re.sub(r'\([^)\s#]*#[^)]*\)', '()', text)  # anchors of links, to this page or another, are not names
     used = set(re.findall(r'\b(?:dgx_ui_[a-z0-9_]+|DGX_UI_[A-Z0-9_]+)\b', plain))
     unknown = sorted(n for n in used - known if not n.endswith('_') and n not in ('dgx_ui_', 'DGX_UI_'))
     if unknown:

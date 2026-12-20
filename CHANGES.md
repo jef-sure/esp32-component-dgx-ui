@@ -1,5 +1,14 @@
 # Changes
 
+## Unreleased
+
+- A program in Tcl builds for the computer too: `dgx_ui_run.h` with `CONFIG_DGX_ENABLE_TCL` stopped the build for the
+  linux target of ESP-IDF.
+- The page "Pages in Tcl" (`docs/en/tk.md`, `docs/ru/tk.md`): a thermostat in Tcl, the commands, a second page, a
+  page of the builder worked by a script.
+- README in common terms and shorter: the quick start comes first, with the stack `app_main` needs; the chips and
+  displays, and dgx-ui beside LVGL. The full list of features and the size of every part are in How it works.
+
 ## 0.1.20 - 2026-12-20
 
 - Pages in Tcl: with DGX's `DGX_ENABLE_TCL`, `dgx_ui_tcl.h` gives the Tcl of DGX commands as Tk's, `row`, `column`,
