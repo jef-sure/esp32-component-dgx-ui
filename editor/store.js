@@ -71,6 +71,11 @@ function dgxUiExampleImages(lines, files) {
     return found;
 }
 
+// the same of a program in Tcl: a procedure told of the widget's events, its value the last of its words, and a variable
+function dgxUiTclStub(table, name) {
+    return table === 'on_event' ? `proc ${name} {args} {\n}\n` : `set ${name} 0\n`;
+}
+
 function dgxUiStub(table, name) {
     if (table === 'look') return `/* the look of the program's own the page names: a box until its draw is yours */\nconst dgx_ui_look_t ${name} = {.draw = dgx_ui_draw_box, .fill = DGX_UI_PAPER};\n`;
     if (table === 'on_event') return `void ${name}(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)\n{\n}\n`;
@@ -114,7 +119,12 @@ const dgxUiBuilderStore = (() => {
     // the kinds that may draw nothing until the person gives them more: shown on the panel by a stand-in
     const STAND_INS = ['box', 'picture', 'icon', 'own'];
     const CALLS = { dgx_ui_tree: ['PREFIX', 'NAMES', 'APPEARANCE'], dgx_ui_names: ['PREFIX', 'APPEARANCE'], dgx_ui_appearance: ['PREFIX', 'NAMES'],
-                    dgx_image_needs_file: [], dgx_ui_program: [] };
+                    dgx_image_needs_file: [], dgx_ui_program: [], dgx_ui_tcl_program: ['LOOK', 'PAGE'] };
+    // the appearance dgx-ui brings, of a program in Tcl whose line names none: read from the project's copy, never written
+    const BROUGHT_LOOKS = ['managed_components/jef-sure__dgx-ui/looks/default_look.json', 'components/jef-sure__dgx-ui/looks/default_look.json'];
+    // the fonts dgx_ui_tcl_program() needs of itself, those its appearance's styles name and no line of the CMakeLists does,
+    // as project_include.cmake makes them: DejaVu Sans of 4 bits at these sizes in points, else 16, with these letters
+    const TCL_FONT_SIZES = { text: 16, small: 13, mid: 26, large: 40 }, TCL_LETTERS = '0123456789 .,:-+%°';
     const IMAGES_INDEX = 'dgx_images-files.txt';
     // the bytes a picture of a file costs in RAM on a 32-bit chip, as the made C keeps it: its dgx_ui_picture_t, and for a
     // file of 1, 4 or 8 bits a dgx_image_t of DGX too (include/dgx_ui_picture_file.h)
@@ -237,8 +247,22 @@ const dgxUiBuilderStore = (() => {
         const listed = textOf(await host.read(lists));
         if (listed === null || !REGISTER.test(cmakeWithoutComments(listed))) throw new Error(`${lists}: not a component's, no idf_component_register()`);
         if ((await host.read(path)) !== null) throw new Error(`${path}: a file there already`);
-        const call = pageCall(name, names, look), end = listed.includes('\r\n') ? '\r\n' : '\n';
-        const after = listed + (listed === '' || listed.endsWith('\n') ? '' : end) + call + end;
+        let call = pageCall(name, names, look), end = listed.includes('\r\n') ? '\r\n' : '\n';
+        let after = listed + (listed === '' || listed.endsWith('\n') ? '' : end) + call + end;
+        // a program in Tcl: the page one more of its line's PAGE, as tools/dgx_ui_serve.py new_page() puts it
+        const tcl = /(?<![A-Za-z0-9_])dgx_ui_tcl_program[ \t]*\(([^)]*)\)/i.exec(cmakeWithoutComments(listed));
+        if (tcl) {
+            const words = cmakeWords(tcl[1]) ?? [], page = words.indexOf('PAGE');
+            if (page >= 0 && words.indexOf('LOOK', page) > page) { // PAGE not the last: the line written anew
+                const look = words[words.indexOf('LOOK') + 1], pages = [];
+                for (let k = page + 1; k < words.length && words[k] !== 'LOOK'; ++k) pages.push(words[k]);
+                for (let k = words.indexOf('LOOK') + 2; k < words.length; ++k) pages.push(words[k]);
+                call = `dgx_ui_tcl_program(${words[0]}${look ? ` LOOK ${look}` : ''} PAGE ${[...pages, `${name}.json`].join(' ')})`;
+            } else {
+                call = `${listed.slice(tcl.index, tcl.index + tcl[0].length - 1).trimEnd()}${page >= 0 ? '' : ' PAGE'} ${name}.json)`;
+            }
+            after = listed.slice(0, tcl.index) + call + listed.slice(tcl.index + tcl[0].length);
+        }
         await host.write(path, text);
         await host.write(lists, after);
         return { path, from: `${lists}:${after.split('\n').length - 1}`, call };
@@ -321,6 +345,26 @@ const dgxUiBuilderStore = (() => {
                 const outside = words.find((word) => joinPath(directory, word) === null);
                 if (outside) said('{0}: not a file of the project', [outside]);
                 else for (const word of words) calls.push({ call: name, file: joinPath(directory, word), from: `${file}:${line}` });
+                continue;
+            }
+            // a program in Tcl: its script, the appearance LOOK names, the pages PAGE names
+            if (name === 'dgx_ui_tcl_program') {
+                const found = { call: name, file: joinPath(directory, words[0]), look: null, pages: [], from: `${file}:${line}` };
+                let into = null, wrong = found.file === null ? ['{0}: not a file of the project', [words[0]]] : null;
+                for (const word of words.slice(1)) {
+                    if (wrong) break;
+                    if (CALLS[name].includes(word)) {
+                        into = word;
+                        continue;
+                    }
+                    const path = joinPath(directory, word);
+                    if (!into) wrong = ['"{0}": a word the call does not take', [word]];
+                    else if (path === null) wrong = ['{0}: not a file of the project', [word]];
+                    else if (into === 'LOOK') found.look = path, into = null;
+                    else found.pages.push(path);
+                }
+                if (wrong) said(...wrong);
+                else calls.push(found);
                 continue;
             }
             const found = { call: name, file: joinPath(directory, words[0]), from: `${file}:${line}` };
@@ -762,6 +806,34 @@ const dgxUiBuilderStore = (() => {
             if (!project.appearances.some((one) => one.path === call.file))
                 project.appearances.push({ path: call.file, names: call.names ?? null, from: call.from, prefix: call.prefix ?? null });
         }
+        // a program in Tcl: its appearance, LOOK's or the one dgx-ui brings; its pages on it, their script the line's
+        for (const call of calls.filter((one) => one.call === 'dgx_ui_tcl_program')) {
+            let look = call.look;
+            for (const path of look ? [] : BROUGHT_LOOKS) {
+                if ((await host.read(path)) === null) continue;
+                look = path;
+                break;
+            }
+            if (look && !project.appearances.some((one) => one.path === look))
+                project.appearances.push({ path: look, names: null, from: call.from, prefix: null, brought: !call.look });
+            for (const page of call.pages)
+                if (!project.pages.some((one) => one.path === page)) project.pages.push({ path: page, names: null, appearance: look ?? null, from: call.from, script: call.file });
+            // its scale of points and its fonts, when the CMakeLists says none of them
+            project.scale ??= { fit: [320, 240], fraction: true };
+            let styles = {};
+            try {
+                styles = look ? JSON.parse(textOf(await host.read(look)) ?? '{}')?.styles ?? {} : {};
+            } catch { /* an appearance that does not read: its fonts unknown */ }
+            const fonts = Object.values(styles).flatMap((style) => (Array.isArray(style?.fonts) ? style.fonts : []))
+                .map((variant) => (typeof variant === 'string' ? variant : variant && !variant.hand ? variant.font : null))
+                .filter((font) => typeof font === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(font));
+            for (const font of [...new Set(fonts)]) {
+                if (project.fontNeeds.some((need) => need.name === font)) continue;
+                project.fontNeeds.push({ name: font, from: null, implied: call.from, folder: call.from.split('/CMakeLists.txt:')[0], size: TCL_FONT_SIZES[font] ?? 16,
+                                         unit: 'pt', bits: 4, postscript: 'DejaVuSans', dgx: null, texts: [], pageTexts: [font], icons: [], letters: TCL_LETTERS,
+                                         except: '', other: false, made: 'now', percent: null });
+            }
+        }
         for (const call of calls.filter((one) => one.call === 'dgx_image_needs_file'))
             if (!project.needsFiles.includes(call.file)) project.needsFiles.push(call.file);
         for (const call of calls.filter((one) => one.call === 'dgx_ui_names'))
@@ -902,6 +974,7 @@ const dgxUiBuilderStore = (() => {
             startRefused: [], // the files of the person's that keep the example looked at from being started
             code: null, // the program's files: {main: {path, state}, sources: [{path, whose}]}; null: a host that says none
             lacks: [], // the names of the open page that its own source lacks, which the person adds
+            scriptHash: null, // the hash of the script of a page of Tcl as it was read for its lacks
             pasteText: null, // the main source of the last start, to paste: the person's main source runs no page of the builder's
             fontForm: null, // Add a font open in place of the pane beside the panel: {name, postscript, size: {value, unit}, bits, letters, filter}
             agentWhys: [], // the whys of the agent's edits, the last ten: said at the foot where the dialog is the hosting page's
@@ -930,6 +1003,12 @@ const dgxUiBuilderStore = (() => {
             programNames() {
                 this.version;
                 const tables = this.tables ?? {}, names = [];
+                if (this.page?.script) { // a page of a program in Tcl: its procedures and variables, the script's
+                    for (const table of ['on_event', 'value'])
+                        for (const name of Array.isArray(tables[table]) ? tables[table] : [])
+                            if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !(table === 'on_event' && ['back', 'page', 'command'].includes(name))) names.push({ table, name });
+                    return names;
+                }
                 for (const table of ['on_event', 'take', 'value'])
                     for (const name of Array.isArray(tables[table]) ? tables[table] : [])
                         if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !(table === 'on_event' && ['back', 'page', 'command'].includes(name))) names.push({ table, name });
@@ -948,8 +1027,17 @@ const dgxUiBuilderStore = (() => {
             pageSource() {
                 const folder = this.page?.from?.split('/CMakeLists.txt:')[0];
                 if (!folder || !this.current) return null;
+                if (this.page.script) return { path: this.page.script, folder, whose: 'script', tcl: true };
                 const path = `${folder}/${this.current.split('/').pop().replace(/\.json$/, '')}.c`;
                 return { path, folder, whose: this.code?.sources.find((one) => one.path === path)?.whose ?? null };
+            },
+            // the open page is drawn on the appearance dgx-ui brings, which the builder reads and does not edit
+            lookBrought() {
+                return !!this.project?.appearances.find((one) => one.path === this.page?.appearance)?.brought;
+            },
+            // what the script lacks can be added: a host that adds it, the server's
+            canAddToScript() {
+                return typeof this.raw.host?.scriptAdd === 'function' && !!this.scriptHash;
             },
             // what the person adds by hand: the stubs the page's source lacks, and the main source's lines to paste
             handWork() {
@@ -964,6 +1052,7 @@ const dgxUiBuilderStore = (() => {
             },
             // the stubs the page's source lacks, as the person adds them
             lacksText() {
+                if (this.pageSource?.tcl) return this.programNames.filter((one) => this.lacks.includes(one.name)).map((one) => dgxUiTclStub(one.table, one.name)).join('');
                 return this.programNames.filter((one) => this.lacks.includes(one.name)).map((one) => dgxUiStub(one.table, one.name)).join('\n');
             },
             // whether the example looked at can be started: a host that starts one, and a screen it was made for
@@ -1376,12 +1465,61 @@ const dgxUiBuilderStore = (() => {
             // the names of the open page that no .c of its folder holds, as the server searches them
             async checkLacks() {
                 const host = this.raw.host, source = this.pageSource, names = this.programNames.map((one) => one.name);
+                if (source?.tcl) { // the script read here: a name of the page lacks when it stands as no whole word in it, its
+                    // comments left out (a line that begins with #, and what follows ;#), as dgx_ui_texts.py reads them
+                    const bytes = await host?.read(source.path);
+                    const text = (textOf(bytes) ?? '').split('\n').filter((line) => !line.trimStart().startsWith('#')).map((line) => line.split(';#')[0]).join('\n');
+                    this.scriptHash = bytes ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('') : null;
+                    this.lacks = bytes ? names.filter((name) => !new RegExp(`(?<![A-Za-z0-9_])${name}(?![A-Za-z0-9_])`).test(text)) : [];
+                    return;
+                }
                 if (typeof host?.codeLacks !== 'function' || !source || !names.length) return void (this.lacks = []);
                 try {
                     this.lacks = await host.codeLacks(source.folder, names);
                 } catch {
                     this.lacks = [];
                 }
+            },
+
+            // the appearance dgx-ui brings made the program's own, by the server: look.json beside the line of the open page, LOOK in
+            // the line; the project read again, the page on its new appearance
+            async makeOwnLook() {
+                const host = this.raw.host, folder = this.page?.from?.split('/CMakeLists.txt:')[0];
+                if (typeof host?.ownLook !== 'function' || !folder) {
+                    this.say('{0}: the server of the builder makes it, tools/dgx_ui_serve.py', ['look.json'], true);
+                    return false;
+                }
+                let made;
+                try {
+                    made = await host.ownLook(folder);
+                } catch (error) {
+                    this.say('{0}: not made: {1}', [`${folder}/look.json`, String(error?.message ?? error)], true);
+                    return false;
+                }
+                this.say('{0} made, and {1}', [made.path, made.call]);
+                this.wrote(made);
+                await this.readAgain(this.current);
+                return true;
+            },
+
+            // what the script of a page of Tcl lacks, added by the server before the line that loads the page; refused when the
+            // script changed since it was read
+            async addToScript() {
+                const host = this.raw.host, source = this.pageSource;
+                if (typeof host?.scriptAdd !== 'function' || !source?.tcl || !this.lacks.length) return false;
+                const names = [...this.lacks];
+                let made;
+                try {
+                    made = await host.scriptAdd(source.path, this.scriptHash, this.lacksText);
+                } catch (error) {
+                    this.say('{0} not added to {1}: {2}', [names.join(', '), source.path, String(error?.message ?? error)], true);
+                    await this.checkLacks();
+                    return false;
+                }
+                this.say('Added {0} to {1}.', [names.join(', '), source.path]);
+                this.wrote(made);
+                await this.checkLacks();
+                return true;
             },
 
             // the program's part of a page that came from no example: <folder>/<page>.c of the stubs of its names, its line
@@ -1564,6 +1702,8 @@ const dgxUiBuilderStore = (() => {
                 this.choose(plan.path);
                 this.say('{0} made, and {1} at the end of {2}', [plan.path, made.call, plan.lists]);
                 this.wrote(made);
+                // a page of a program in Tcl: its line read again, the page on its appearance with its script
+                if (/^dgx_ui_tcl_program/i.test(made.call ?? '')) await this.readAgain(plan.path);
                 return true;
             },
 

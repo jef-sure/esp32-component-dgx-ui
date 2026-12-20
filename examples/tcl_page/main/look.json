@@ -1,0 +1,16 @@
+{
+  "dgx-ui": 1,
+  "name": "look",
+  "colors": {"paper": "#12161e", "ink": "#e8e8de", "fill": "#2c3c56", "border": "#44556a", "accent": "#f0a03c", "dim": "#9aa7b8"},
+  "styles": {
+    "text": {"fonts": ["text"], "flags": ["middle"]},
+    "centre": {"fonts": ["text"], "align": "center", "flags": ["middle"]},
+    "small": {"fonts": ["small"], "align": "center"},
+    "mid": {"fonts": ["mid"], "align": "center"}
+  },
+  "looks": {
+    "wanted": {"draw": "text", "params": {"ink": "accent", "paper": null}},
+    "dial": {"draw": "ring_dial", "params": {"fill": "accent", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
+    "switch": {"draw": "switch", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border"}}
+  }
+}

@@ -16,6 +16,12 @@
 - A font of a look's parameters may be `null` where the look takes none: a chart's labels.
 - README in common terms and shorter: the quick start comes first, with the stack `app_main` needs; the chips and
   displays, and dgx-ui beside LVGL. The full list of features and the size of every part are in How it works.
+- A program in Tcl from one script: `dgx_ui_tcl_program()` makes its appearance (`looks/default_look.json` without
+  LOOK) and its fonts, and `#include "dgx_ui_tcl_main.h"` is its whole `main.c`.
+- Three examples of it: `tcl_hello` (the script alone), `tcl_look` (an appearance of its own), `tcl_page` (a page of
+  the builder with its logic in Tcl).
+- The builder reads a program in Tcl and adds what its script lacks, empty procedures and variables, before the line
+  that loads the page; the appearance dgx-ui brings it copies into the project to be edited.
 - Fixed: `dgx_ui_texts()` knew only the pages of `dgx_ui_tree()`: a program in Tcl whose page is given to
   `dgx_ui_tcl_page()` alone stopped the build. Its page gives its texts too.
 

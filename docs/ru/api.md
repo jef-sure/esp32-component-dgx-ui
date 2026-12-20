@@ -16,6 +16,7 @@
 | [`dgx_ui_ticker.h`](#dgx_ui_tickerh) | сообщение раз в столько-то миллисекунд |
 | [`dgx_ui_run.h`](#dgx_ui_runh) | готовый цикл программы одного дерева: её страница, внешний вид, касание, тикеры |
 | [`dgx_ui_tcl.h`](#dgx_ui_tclh) | страницы на Tcl из DGX: команды dgx-ui, как Tk пишет свои виджеты, страница из JSON, взятая скриптом |
+| [`dgx_ui_tcl_main.h`](#dgx_ui_tcl_mainh) | весь main.c программы на Tcl из `dgx_ui_tcl_program()` |
 | [`dgx_ui_paint.h`](#dgx_ui_painth) | отрисовка, облики и их параметры |
 | [`dgx_ui_chart.h`](#dgx_ui_charth) | график с осями и легендой: его ряды, значения и облик |
 | [`dgx_ui_dropdown.h`](#dgx_ui_dropdownh) | раскрытый выпадающий список: его строки во всплывающем окне |
@@ -1011,6 +1012,20 @@ void app_main(void)
     dgx_ui_run(&(dgx_ui_run_t){.scr = scr, .appearance = &day_appearance, .page = home_add}); /* never returns here */
 }
 ```
+
+## dgx_ui_tcl_main.h
+
+`main.c` программы на Tcl, которую собирает `dgx_ui_tcl_program()` из CMake, — одна строка:
+
+    #include "dgx_ui_tcl_main.h"
+
+Она определяет `app_main()`: цикл dgx-ui, который выполняет модуль программы. Функция называет его части четырьмя
+определениями компилятора: `DGX_UI_TCL_LOOK` — оформление, сделанное в C (`<файл>_appearance`); `DGX_UI_TCL_LOOK_HEADER`
+— его заголовок; `DGX_UI_TCL_MODULE` и `DGX_UI_TCL_MODULE_SIZE` — модуль, `dgx_asset_<первый файл>`, и его размер. Если в
+проекте есть jef-sure/boards, цикл запускается через `board_dgx_ui_run()` на дисплее и тачскрине выбранной платы; если
+нет — через `dgx_ui_run()` на экране, который даёт функция программы `dgx_screen_t *display_init(void)` (`display.c`,
+его пишет построитель). Файл, который включает заголовок без этих четырёх определений, останавливает сборку с
+объяснением.
 
 ## dgx_ui_tcl.h
 
@@ -2529,6 +2544,7 @@ dgx_ui_tcl_page(<page> [APPEARANCE <appearance>])
 | ----- | ------------- |
 | `dgx_ui_tree()` | Дерево описания константами и `int <prefix>_add(dgx_ui_t *ui, int parent)`: дерево добавлено под `parent`, -1 — корнем дерева; возвращает индекс верхнего виджета или -1, если в дереве не хватило места, и тогда добавленное убрано. Два файла, названные по `PREFIX`, а без него по файлу описания: `sound.json` даёт `sound.c` и `sound.h`. Приставка C — `PREFIX`, а без него имя дерева, `"name"` описания. |
 | `dgx_ui_tcl_page()` | Страница — процедурой Tcl для команд [dgx_ui_tcl.h](#dgx_ui_tclh): её делает при настройке `tools/dgx_ui_tcl_page.py` в `<build>/dgx_ui_tcl/<name>.tcl`, `<name>` — имя файла страницы, путь — в переменной `<name>_tcl_page`: `page`, затем каждый виджет с меткой берётся по своему пути (`.room` из `"room"`), его значение связано с глобальной переменной того же имени, его обработчик — процедура того же имени, `"ctx"` перед значением. Даётся первым в `dgx_tcl_need()`, чтобы процедура была определена, когда её зовёт скрипт программы: `dgx_tcl_need(${thermostat_tcl_page} code.tcl)` делает `dgx_asset_thermostat`. Оформление отличает регулятор (`ring_dial`, `scale`) от кольца (`progressbar`). Значения графика называются `page` пустыми, а процедура в комментарии говорит, как скрипт берёт график, `chart .graph -id graph -count <places>`: сколько в них мест, знает только программа |
+| `dgx_ui_tcl_program()` | Программа на Tcl: `dgx_ui_tcl_program(<скрипт> [LOOK <оформление>] [PAGE <страница>...])` после `idf_component_register(SRCS "main.c")`, а main.c — одна строка `#include "dgx_ui_tcl_main.h"`. Оформление делается в C: то, что названо в LOOK, иначе `looks/default_look.json` из dgx-ui; каждая страница — процедура, как её делает `dgx_ui_tcl_page()`, компилируется перед скриптом в один модуль, названный по первому файлу; в конце CMakeLists каждый шрифт, который называют стили оформления и не запрашивает ни один `dgx_ui_texts()`, запрашивается в DejaVu Sans в 4 бита (`text` 16pt, `small` 13pt, `mid` 26pt, `large` 40pt, любой другой 16pt) с текстами страниц и строками скрипта; `dgx_fonts_scale(FIT 320 240 FRACTION)` и `dgx_fonts_files()`, если их нет в CMakeLists. `app_main()` из `dgx_ui_tcl_main.h` запускает модуль через `board_dgx_ui_run()` из jef-sure/boards, а без boards — через `dgx_ui_run()` на экране, который даёт функция программы `display_init()`. Без `CONFIG_DGX_ENABLE_TCL` настройка проекта останавливается с объяснением |
 | `dgx_ui_names()` | Таблицы `dgx_ui_load.h` из файла имён, `const dgx_ui_load_names_t <prefix>_names`, объявлена в `<prefix>.h`. Приставка и имя файлов — `PREFIX`, а без него имя самого файла имён: `vocab.txt` даёт `vocab_names`. |
 | `dgx_ui_appearance()` | Внешний вид из `dgx_ui_appearance.h` константами: `const dgx_ui_appearance_t <prefix>_appearance`, его облики `<prefix>_look[]` и стили `<prefix>_style[]` — всё константы во флеше, и константа `<prefix>_color_<name>` для каждого цвета, чьё имя — имя C. Файлы называются по `PREFIX`, иначе по файлу внешнего вида; C — по `PREFIX`, иначе по его `"name"`. С `NAMES` его функции рисования, шрифты и почерки — строки `draw`, `font` и `hand` файла имён, а облики и стили файла стоят после его собственных. |
 | `APPEARANCE` | У `dgx_ui_tree()`: дерево делается на внешнем виде, его облики и стили стоят раньше обликов и стилей файла имён, так что виджет, у которого облик не указан, берёт облик внешнего вида по слову своего вида. У `dgx_ui_names()`: таблицы загрузчика с обликами и стилями внешнего вида впереди, а если в файле есть строки `draw`, `font` или `hand` — ещё и `const dgx_ui_appearance_names_t <prefix>_appearance_names`. Внешний вид сначала отдают `dgx_ui_appearance()`, в том же компоненте или в том, который этому компоненту нужен. Файл, сделанный на внешнем виде, хранит его штамп и с другим не компилируется. |

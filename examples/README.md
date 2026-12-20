@@ -15,3 +15,4 @@
 | [weather](weather) | a page of the builder's pool: the temperature, the humidity and the CO2 of a sensor of the board; it needs the sensor calls of boards, not released yet, and stays out of the package until then |
 | [tcl_hello](tcl_hello) | a program in Tcl alone: the thermostat as one script, on the appearance dgx-ui brings |
 | [tcl_look](tcl_look) | the same script on colours, styles and a font of its own, which the builder edits |
+| [tcl_page](tcl_page) | a page of the builder's pool in Tcl: the thermostat's page drawn in the builder, its logic a script |

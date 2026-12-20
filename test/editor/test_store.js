@@ -46,7 +46,7 @@ const bytes = (text) => encoder.encode(text);
 
 /* a context as a page's: the scripts of index.html in their order */
 function page() {
-    const sandbox = { console, TextEncoder, TextDecoder, WebAssembly, atob, setTimeout, clearTimeout, queueMicrotask, Promise, URL,
+    const sandbox = { console, TextEncoder, TextDecoder, WebAssembly, atob, crypto: require('crypto').webcrypto, setTimeout, clearTimeout, queueMicrotask, Promise, URL,
                       navigator: { userAgent: '' } };
     sandbox.window = sandbox;
     vm.createContext(sandbox);
@@ -146,6 +146,55 @@ const boxOf = (store, widgetPath) => {
         check(one.notUnderstood.find((said) => said.line === 20).why === 'the call has no end', 'a call with no end');
         const top = calls('CMakeLists.txt', 'dgx_ui_tree(main/a.json)\ndgx_ui_tree(./b/../c.json)');
         check(same(top.calls.map((call) => call.file), ['main/a.json', 'c.json']), 'paths of the top CMakeLists: ' + JSON.stringify(top.calls));
+    }
+
+    /* ---- a program in Tcl: dgx_ui_tcl_program(), its pages, its appearance, what its script lacks ---- */
+    {
+        const { run } = page();
+        const read = run(`dgxUiBuilderStore.cmakeCalls('main/CMakeLists.txt', ${JSON.stringify(['idf_component_register(SRCS "main.c")',
+            'dgx_ui_tcl_program(app.tcl LOOK look.json PAGE app.json more.json)', 'dgx_ui_tcl_program(x.tcl PAGES y.json)'].join('\n'))})`);
+        const found = read.calls.map((call) => [call.call, call.file, call.look, call.pages]);
+        check(same(found, [['dgx_ui_tcl_program', 'main/app.tcl', 'main/look.json', ['main/app.json', 'main/more.json']]]), 'the line of Tcl read: ' + JSON.stringify(found));
+        check(read.notUnderstood.length === 1 && read.notUnderstood[0].values[0] === 'PAGES', 'a word it does not take: ' + JSON.stringify(read.notUnderstood));
+        const bytes = (text) => new Uint8Array(Buffer.from(text));
+        const brought = 'managed_components/jef-sure__dgx-ui/looks/default_look.json';
+        const files = {
+            'main/CMakeLists.txt': bytes('idf_component_register(SRCS "main.c")\ndgx_ui_tcl_program(app.tcl PAGE app.json)\n'),
+            'main/app.tcl': bytes('# the program: volume_changed is told of the slider\nset volume 0 ;# volume_changed too\napp\n'),
+            'main/app.json': bytes(JSON.stringify({ 'dgx-ui': 1, name: 'app', tree: { kind: 'box', children: [
+                { kind: 'slider', id: 'volume', value: 'volume', on_event: 'volume_changed', max: 10, want: ['100%', 12] }] } })),
+            [brought]: bytes(fs.readFileSync(path.join(ROOT, 'looks', 'default_look.json'))),
+        };
+        const added = [];
+        const { store } = await storeOf(files, 'tcl', false, { scriptAdd: async (where, hash, text) => (added.push([where, hash, text]), { undo: 'w1' }) });
+        const pages = store.project.pages.map((one) => [one.path, one.names, one.appearance, one.from, one.script]);
+        check(same(pages, [['main/app.json', null, brought, 'main/CMakeLists.txt:2', 'main/app.tcl']]), 'its page, on the appearance dgx-ui brings: ' + JSON.stringify(pages));
+        check(store.project.appearances.some((one) => one.path === brought && one.brought), 'the appearance dgx-ui brings, told as such');
+        const implied = store.project.fontNeeds.map((need) => [need.name, need.size, need.unit, need.bits, need.postscript, need.implied]);
+        check(same(implied, [['text', 16, 'pt', 4, 'DejaVuSans', 'main/CMakeLists.txt:2'], ['small', 13, 'pt', 4, 'DejaVuSans', 'main/CMakeLists.txt:2'],
+                             ['mid', 26, 'pt', 4, 'DejaVuSans', 'main/CMakeLists.txt:2'], ['large', 40, 'pt', 4, 'DejaVuSans', 'main/CMakeLists.txt:2']]),
+              'the fonts it needs of itself, as project_include.cmake makes them: ' + JSON.stringify(implied));
+        check(same(store.project.scale, { fit: [320, 240], fraction: true }), 'its scale of points: ' + JSON.stringify(store.project.scale));
+        store.choose('main/app.json'), paint(store);
+        check(store.verdicts.page.code === 0 && store.verdicts.appearance?.code === 0, 'the page taken on it: ' + JSON.stringify([store.verdicts.page, store.verdicts.appearance]));
+        check(same(store.programNames.map((one) => one.name).sort(), ['volume', 'volume_changed']), 'what the page names of the script: ' + JSON.stringify(store.programNames));
+        check(store.pageSource?.path === 'main/app.tcl' && store.pageSource.tcl, 'its source, the script: ' + JSON.stringify(store.pageSource));
+        await store.checkLacks();
+        check(same(store.lacks, ['volume_changed']), 'what the script lacks: ' + JSON.stringify(store.lacks));
+        check(store.lacksText === 'proc volume_changed {args} {\n}\n', 'as a procedure of Tcl: ' + JSON.stringify(store.lacksText));
+        await store.addToScript();
+        check(added.length === 1 && added[0][0] === 'main/app.tcl' && /^[0-9a-f]{64}$/.test(added[0][1]) && added[0][2] === 'proc volume_changed {args} {\n}\n',
+              'added through the host, with the hash of the script read: ' + JSON.stringify(added));
+        // a new page by a host that writes the files: PAGE in the line, also when LOOK comes after the pages
+        for (const [line, expected] of [['dgx_ui_tcl_program(app.tcl PAGE app.json)', 'dgx_ui_tcl_program(app.tcl PAGE app.json more.json)'],
+                                        ['dgx_ui_tcl_program(app.tcl PAGE app.json LOOK look.json)', 'dgx_ui_tcl_program(app.tcl LOOK look.json PAGE app.json more.json)']]) {
+            const own = { ...files, 'main/CMakeLists.txt': bytes(`idf_component_register(SRCS "main.c")\n${line}\n`), 'main/look.json': files[brought] };
+            const { store: other } = await storeOf(own, 'tcl-new', true);
+            check(await other.newPage('more', 'main'), 'a new page of Tcl made: ' + JSON.stringify(other.said.at(-1)));
+            const lists = new TextDecoder().decode(own['main/CMakeLists.txt']);
+            check(lists.includes(expected) && !lists.includes('dgx_ui_tree'), `the page in the line: ${JSON.stringify(lists)}`);
+            check(other.page?.path === 'main/more.json' && other.page.script === 'main/app.tcl', 'the new page, its script the line\'s: ' + JSON.stringify(other.page));
+        }
     }
 
     /* ---- a project of the disk: test/hook/project ---- */

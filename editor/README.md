@@ -21,7 +21,9 @@ The builder reads the project's own declarations:
 
 - `main/CMakeLists.txt` and `components/*/CMakeLists.txt`: every `dgx_ui_tree()` is a page with its `NAMES` and
   `APPEARANCE`, every `dgx_ui_names()` a names file, every `dgx_ui_appearance()` an appearance with its own `NAMES`,
-  read as `dgx_ui_c` reads them ([project_include.cmake](../docs/en/api.md#project_includecmake)).
+  read as `dgx_ui_c` reads them ([project_include.cmake](../docs/en/api.md#project_includecmake)). A line
+  `dgx_ui_tcl_program()` is a program in Tcl: each of its `PAGE` a page on its `LOOK`, or on the appearance dgx-ui
+  brings, read from the project's copy of dgx-ui and not edited, and the fonts that line needs of itself.
   A call the builder cannot read as it stands is listed as not understood, with its file and line, and never
   guessed: one with a variable, a list or a bracket argument, one within `if()` or another block, a path outside the
   project.
@@ -89,6 +91,13 @@ at its end, and the foot says so. A source of the person's is never written: wha
 
 A page of no source of its own offers "Make main/<page>.c": its made header and a stub of each name the page asks the
 program to define, a handler, a value, a look of the program's own, and its `dgx_ui_program()` line.
+
+A page of a program in Tcl has the script of its line as its source: "The script awaits" lists the procedures and
+variables the page names and the script lacks, its comments left out of the search, and "Add what is missing" writes
+them empty before the line that loads the page, else after the comments the script begins with, nothing in it changed.
+The server refuses it for a script changed since it was read, and Undo takes it back. On the tab Appearance the
+appearance dgx-ui brings is read only; "Make it this program's" copies it beside the line as `look.json` and puts
+`LOOK look.json` in the line. A new page of a program in Tcl goes into its line as one more `PAGE`.
 
 The server keeps the sources it wrote in `.dgx-ui/written.json` of the project, each by the hash of its text: the one
 folder of a dot it writes. A clone of the project with no such list takes every source for the person's.
@@ -224,8 +233,9 @@ takes a free one and says so, and there the zoom and the language the browser ke
   [size](#the-size-of-a-font) in a font's need, and the comment that says its percent; an
   [example's](#a-page-from-an-example) files, its lines at the end of its component's `CMakeLists.txt`, and the main
   source while it is as the project was made; [a program's part](#the-programs-part), `<page>.c` with its
-  `dgx_ui_program()` line, and stubs at the end of a source it wrote and nobody changed: the only changes of a CMakeLists
-  it makes. Never a file or folder whose name begins with a dot but its list of the sources it wrote,
+  `dgx_ui_program()` line, and stubs at the end of a source it wrote and nobody changed; of a program in Tcl, empty
+  procedures and variables added to its script, `PAGE` and `LOOK` in its line and the copy `look.json`: the only changes
+  of a CMakeLists it makes. Never a file or folder whose name begins with a dot but its list of the sources it wrote,
   `.dgx-ui/written.json`, nor, but for those
   lines, `CMakeLists.txt`, `CMakeCache.txt`, `CMake*.json`, `requirements.txt`, `sdkconfig*` or `dependencies.lock`, in any case of letters;
   nothing under `build/`, `managed_components/` or another folder of a build; nothing outside the project, links

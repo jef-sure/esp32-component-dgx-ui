@@ -81,6 +81,13 @@ const dgxUiBuilderMount = (() => {
     // the two numbers of a pair, by what they are
     const PAIR_WORDS = { at: ['↔ across', '↕ down'], want: ['↔ wide', '↕ tall'] };
     // what each property does, in a line: the title of its name, and a line under it while it is being edited
+    // the same of a page of a program in Tcl, where the script takes up its widgets
+    const TCL_FIELD_HINTS = { id: 'the name the script takes the widget up by, with a dot before it: .volume of volume',
+                              on_event: 'the script\'s procedure told of the widget\'s events, its value the last word',
+                              value: 'the script\'s variable that holds the widget\'s number',
+                              take: 'a function of C: a program in Tcl has none',
+                              ctx: 'the words the procedure is given before the value',
+                              data: 'the values of the chart: the script takes it up by chart -id and pushes them' };
     const FIELD_HINTS = { kind: 'what the widget is: a box, a label, a button and so on',
                           id: 'the name the program finds the widget by',
                           flags: 'how the widget lays out what is in it, and how it answers a finger',
@@ -160,6 +167,12 @@ const dgxUiBuilderMount = (() => {
         noAppearance: 'No appearance: the texts take the style the program gives in C. An appearance holds the colours, the styles with ' +
                       'their fonts, and the looks; the program then packs its colours (docs: dgx_ui_appearance.h).',
         noAppearanceShort: 'No appearance yet: the colours of the page, and the fonts of its texts. Make one:',
+        lookBrought: 'A program in Tcl whose line dgx_ui_tcl_program() names no LOOK is drawn on the appearance dgx-ui brings, ' +
+                     'looks/default_look.json of its copy in the project. Making it this program\'s copies it beside the line as look.json ' +
+                     'and puts LOOK look.json in the line; from then on the builder edits it.',
+        scriptAwaits: 'What the page names and the script defines: a procedure for each handler, told of the widget\'s events with ' +
+                      'its value the last of its words, and a variable for each value. Added empty, before the line that loads the page; ' +
+                      'nothing the script has is changed.',
         fontFirst: 'Add a font first: the style text of the appearance then takes it.',
         appearanceByHand: 'This page has no appearance, and its call in the CMakeLists is not one the builder can add it to: the line ' +
                           'dgx_ui_appearance() and APPEARANCE in the page\'s call are written by hand.',
@@ -228,7 +241,7 @@ const dgxUiBuilderMount = (() => {
         const kindName = (kind) => (KIND_WORDS[kind] ? t(KIND_WORDS[kind]) : kind);
         const lookName = (look) => (LOOK_WORDS[look] ? t(LOOK_WORDS[look]) : look);
         const fieldName = (key) => (FIELD_WORDS[key] ? t(FIELD_WORDS[key]) : key);
-        const fieldHint = (key) => (FIELD_HINTS[key] ? t(FIELD_HINTS[key]) : '');
+        const fieldHint = (key) => (store.page?.script && TCL_FIELD_HINTS[key] ? t(TCL_FIELD_HINTS[key]) : FIELD_HINTS[key] ? t(FIELD_HINTS[key]) : '');
         const flagName = (word) => (FLAG_WORDS[word] ? t(FLAG_WORDS[word]) : word);
         const flagHint = (word) => (FLAG_HINTS[word] ? `${word}: ${t(FLAG_HINTS[word])}` : word);
         // a note of the preview in the person's words, the page it is of before it; one not known as the preview said it
@@ -352,13 +365,13 @@ const dgxUiBuilderMount = (() => {
                 <details open class="fonts">
                     <summary>{{ t('Fonts') }} <span class="note">{{ store.project.fontNeeds.length }}</span></summary>
                     <p v-if="!store.project.fontNeeds.length" class="note">{{ t(LONG_TEXTS.noFontsYet) }}</p>
-                    <div v-for="need in store.project.fontNeeds" :key="need.name" class="font-need" :title="t('made by {0}', need.from)">
+                    <div v-for="need in store.project.fontNeeds" :key="need.name" class="font-need" :title="t('made by {0}', need.from ?? need.implied)">
                         <span class="font-name">{{ need.name }}</span>
                         <span class="note">{{ need.postscript === ICONS_FACE ? 'Material Symbols Rounded, ' + t('icons of dgx-ui') : need.postscript ?? need.dgx ?? '' }}{{ need.size ? ' ' + need.size + (need.unit ?? '') : '' }}{{ need.percent ? ' (' + sizeSaid(need) + ')' : '' }}{{ need.bits > 1 ? ', ' + need.bits + ' ' + t('bits') : '' }}</span>
                         <span :class="fontState(need).state === 'refused' ? 'wrong' : 'note'">{{ fontState(need).state === 'made' ? t('on the panel')
                             : fontState(need).state === 'making' ? t('being made…') : fontState(need).state === 'build' ? t('made by a build')
                             : fontState(need).state === 'empty' ? t('nothing to draw in it yet') : t('not made') }}</span>
-                        <button v-if="store.canSizeFont && need.made === 'now' && sizing !== need.name" class="size-button" @click="startSizing(need)">{{ t('Size…') }}</button>
+                        <button v-if="store.canSizeFont && need.made === 'now' && !need.implied && sizing !== need.name" class="size-button" @click="startSizing(need)">{{ t('Size…') }}</button>
                         <button v-if="store.canAddFont && need.from" class="remove-font" :title="t('its lines taken out of {0}', need.from.split(':')[0])"
                                 @click="store.removeFont(need.name)">{{ t('Remove') }}</button>
                         <div v-if="fontState(need).said" class="wrong said-font">{{ fontState(need).said }}</div>
@@ -1781,7 +1794,20 @@ const dgxUiBuilderMount = (() => {
                         <p>{{ t('Names file') }}: <code>{{ store.page.names ?? t('none, by the rule') }}</code></p>
                         <p>{{ t('Appearance') }}: <code>{{ store.page.appearance ?? t('none') }}</code></p>
                     </template>
-                    <template v-if="store.code && store.page.from">
+                    <template v-if="store.page.script">
+                        <div class="group-heading">{{ t('The program’s code') }}</div>
+                        <div class="code-file">
+                            <code>{{ store.page.script }}</code> <span class="whose">{{ t('Yours') }}</span>
+                            <template v-if="store.lacks.length">
+                                <p class="note" :title="t(LONG_TEXTS.scriptAwaits)">{{ t('The script awaits:') }}</p>
+                                <pre class="writes lacks">{{ store.lacksText }}</pre>
+                                <p class="note"><button v-if="store.canAddToScript" @click="store.addToScript()">{{ t('Add what is missing') }}</button>
+                                    {{ t('Before the line that loads the page.') }}</p>
+                            </template>
+                            <p v-else class="note">{{ t('The script has every procedure and variable the page names.') }}</p>
+                        </div>
+                    </template>
+                    <template v-else-if="store.code && store.page.from">
                         <div class="group-heading">{{ t('The program’s code') }}</div>
                         <div v-if="store.code.main.path" class="code-file">
                             <code>{{ store.code.main.path }}</code> <span class="whose">{{ store.code.main.state === 'ours' ? t('The builder’s') : store.code.main.state === 'pristine' ? t('As the project was made') : t('Yours') }}</span>
@@ -1819,6 +1845,10 @@ const dgxUiBuilderMount = (() => {
                     </template>
                 </div>
                 <template v-else-if="store.page && store.tab === 'appearance'">
+                    <div v-if="store.page.appearance && store.lookBrought" class="files">
+                        <p class="note" :title="t(LONG_TEXTS.lookBrought)">{{ t('The appearance dgx-ui brings: it is read, not edited.') }}</p>
+                        <button @click="store.makeOwnLook()">{{ t('Make it this program’s') }}</button>
+                    </div>
                     <template v-if="store.page.appearance">
                         <p class="as-text"><button @click="store.showText('appearance')">{{ t('Edit as text') }}</button></p>
                         <appearance-pane></appearance-pane>

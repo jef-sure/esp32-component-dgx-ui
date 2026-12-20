@@ -15,6 +15,7 @@ things in words of their own; their usual names are in [The words of these pages
 | [`dgx_ui_ticker.h`](#dgx_ui_tickerh) | a message every so many milliseconds |
 | [`dgx_ui_run.h`](#dgx_ui_runh) | the loop of a program of one tree, ready: its page, its appearance, the touch, its tickers |
 | [`dgx_ui_tcl.h`](#dgx_ui_tclh) | pages in the Tcl of DGX: the commands of dgx-ui as Tk writes its widgets, a page of JSON taken up |
+| [`dgx_ui_tcl_main.h`](#dgx_ui_tcl_mainh) | the whole main.c of a program in Tcl of `dgx_ui_tcl_program()` |
 | [`dgx_ui_paint.h`](#dgx_ui_painth) | the painter, the looks and their parameters |
 | [`dgx_ui_chart.h`](#dgx_ui_charth) | a chart with axes and a legend: its series, its values, its look |
 | [`dgx_ui_dropdown.h`](#dgx_ui_dropdownh) | the list of a dropdown, opened as a popup |
@@ -1002,6 +1003,19 @@ void app_main(void)
     dgx_ui_run(&(dgx_ui_run_t){.scr = scr, .appearance = &day_appearance, .page = home_add}); /* never returns here */
 }
 ```
+
+## dgx_ui_tcl_main.h
+
+The `main.c` of a program in Tcl that `dgx_ui_tcl_program()` of CMake builds is this one line:
+
+    #include "dgx_ui_tcl_main.h"
+
+It defines `app_main()`: the loop of dgx-ui running the program's module. The function names its parts by four
+definitions of the compiler: `DGX_UI_TCL_LOOK`, the appearance made C (`<file>_appearance`); `DGX_UI_TCL_LOOK_HEADER`,
+its header; `DGX_UI_TCL_MODULE` and `DGX_UI_TCL_MODULE_SIZE`, the module, `dgx_asset_<first file>` and its size. With
+jef-sure/boards in the project the loop runs by `board_dgx_ui_run()`, on the display and the touch of the board chosen;
+without it, by `dgx_ui_run()` on the screen `dgx_screen_t *display_init(void)` of the program's gives (`display.c`,
+which the builder writes). A file that includes it with none of the four stops the build and says why.
 
 ## dgx_ui_tcl.h
 
@@ -2508,6 +2522,7 @@ dgx_ui_tcl_page(<page> [APPEARANCE <appearance>])
 | ---- | ------------- |
 | `dgx_ui_tree()` | The description's tree as constants, and `int <prefix>_add(dgx_ui_t *ui, int parent)`: the tree added under `parent`, -1 as the tree's root; the index of its top widget, or -1 when the tree had no room for it and what was added is removed. Two files, named by `PREFIX`, else by the description's file: `sound.json` gives `sound.c` and `sound.h`. The prefix of the C is `PREFIX`, else the tree's name, `"name"` of the description. |
 | `dgx_ui_tcl_page()` | A page as a procedure of Tcl for the commands of [dgx_ui_tcl.h](#dgx_ui_tclh), made at the configure by `tools/dgx_ui_tcl_page.py` into `<build>/dgx_ui_tcl/<name>.tcl`, `<name>` the page's file's, its path in the variable `<name>_tcl_page`: `page`, then each widget of an id taken up by its path (`.room` of `"room"`), its value bound to the global variable of that name, its handler run as the procedure of that name, its `"ctx"` before the value. Given first to `dgx_tcl_need()`, so that the procedure is defined when the program's script calls it: `dgx_tcl_need(${thermostat_tcl_page} code.tcl)` makes `dgx_asset_thermostat`. The appearance tells a dial (`ring_dial`, a `scale`) from a ring (a `progressbar`). A chart's values are named to `page`, empty, and the procedure says in a comment how the script takes the chart up, `chart .graph -id graph -count <places>`: only the program knows how many places they are |
+| `dgx_ui_tcl_program()` | A program in Tcl: `dgx_ui_tcl_program(<script> [LOOK <appearance>] [PAGE <page>...])` after `idf_component_register(SRCS "main.c")`, the main.c one line `#include "dgx_ui_tcl_main.h"`. The appearance made C, LOOK's or else `looks/default_look.json` of dgx-ui; each page a procedure as `dgx_ui_tcl_page()` makes it, compiled before the script into one module, named by its first file; at the end of the CMakeLists, every font the appearance's styles name and no `dgx_ui_texts()` asks for needed in DejaVu Sans of 4 bits (`text` 16pt, `small` 13pt, `mid` 26pt, `large` 40pt, any other 16pt) with the texts of the pages and the lines of the script; `dgx_fonts_scale(FIT 320 240 FRACTION)` and `dgx_fonts_files()` when the CMakeLists has none. `app_main()` of `dgx_ui_tcl_main.h` runs the module by `board_dgx_ui_run()` of jef-sure/boards, or without boards by `dgx_ui_run()` on the screen `display_init()` of the program's gives. Without `CONFIG_DGX_ENABLE_TCL` the configure stops and says so |
 | `dgx_ui_names()` | The tables of `dgx_ui_load.h` of a names file, `const dgx_ui_load_names_t <prefix>_names`, declared by `<prefix>.h`. The prefix, and the files' name, is `PREFIX`, else the names file's own name: `vocab.txt` gives `vocab_names`. |
 | `dgx_ui_appearance()` | An appearance of `dgx_ui_appearance.h` as constants: `const dgx_ui_appearance_t <prefix>_appearance`, its looks `<prefix>_look[]` and styles `<prefix>_style[]`, all constants in flash, and a constant `<prefix>_color_<name>` for each colour whose name is a name of C. The files are named by `PREFIX`, else by the appearance's file; the C by `PREFIX`, else by its `"name"`. With `NAMES` its draws, fonts and hands are the file's `draw`, `font` and `hand` lines, and the file's looks and styles stand after its own. |
 | `APPEARANCE` | For `dgx_ui_tree()`: the tree made on the appearance, its looks and styles standing before those of the names file, so a widget that names no look takes the appearance's of its kind's word. For `dgx_ui_names()`: the loader's tables with the appearance's looks and styles first, and `const dgx_ui_appearance_names_t <prefix>_appearance_names` when the file has `draw`, `font` or `hand` lines. The appearance is given to `dgx_ui_appearance()` first, in the same component or in one it requires. A file made on an appearance holds its stamp and does not compile against another. |

@@ -76,10 +76,16 @@ NEVER_UNDER = ("build", "managed_components")
 
 # the calls whose files the builder edits, the CMakeLists it reads them in (components/<name>/ too), the words of
 # theirs that are no file, and the folders whose pages it does not look for
-CALLS = re.compile(r"(?<![A-Za-z0-9_])(dgx_ui_tree|dgx_ui_appearance|dgx_ui_names|dgx_image_needs_file|dgx_ui_program)[ \t]*\(", re.IGNORECASE)
+CALLS = re.compile(r"(?<![A-Za-z0-9_])(dgx_ui_tree|dgx_ui_appearance|dgx_ui_names|dgx_image_needs_file|dgx_ui_program|dgx_ui_tcl_program)[ \t]*\(",
+                   re.IGNORECASE)
 NEEDS_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_image_needs_file[ \t]*\(", re.IGNORECASE)
 CALL_LISTS = ("CMakeLists.txt", "main/CMakeLists.txt")
-CALL_KEYWORDS = ("PREFIX", "NAMES", "APPEARANCE", "HEADERS")
+CALL_KEYWORDS = ("PREFIX", "NAMES", "APPEARANCE", "HEADERS", "LOOK", "PAGE")
+# a program in Tcl, dgx_ui_tcl_program(<script> [LOOK <appearance>] [PAGE <page>...]): its script read, and written only
+# by what it lacks added (script_add()); the appearance dgx-ui brings, when the line names none, read from the project's
+# copy of dgx-ui, never written
+TCL_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_ui_tcl_program[ \t]*\(", re.IGNORECASE)
+DEFAULT_LOOKS = ("managed_components/jef-sure__dgx-ui/looks/default_look.json", "components/jef-sure__dgx-ui/looks/default_look.json")
 NOT_SEARCHED = ("node_modules", "managed_components", "dist", "vendor")
 
 # what the builder reads besides what a call names and the pages and appearances there: the preset, the board's entry
@@ -479,7 +485,9 @@ def reading(root, rel, real):
     if written in {*CALL_LISTS, "CMakePresets.json"} or re.fullmatch(r"components/[^/]+/CMakeLists\.txt", written):
         return None, False
     named = called_files(root)
-    if written in named and name.endswith(WRITTEN_SUFFIXES):
+    if written in named and name.endswith((*WRITTEN_SUFFIXES, ".tcl")):
+        return None, False
+    if written in DEFAULT_LOOKS:
         return None, False
     if any(pattern.fullmatch(written) for pattern in BOARD_FILES) or font_listed(root, written) or image_listed(root, written):
         return None, False
@@ -815,13 +823,17 @@ def written_by(path, asked):
     if path == "/project/code/add":
         rel = asked.get("path")
         return [rel, WRITTEN] if isinstance(rel, str) and not rel.startswith("/") and ".." not in rel.split("/") else []
+    if path == "/project/script/add":
+        rel = asked.get("path")
+        return [rel] if isinstance(rel, str) and not rel.startswith("/") and ".." not in rel.split("/") else []
     folder = asked.get("folder")
     if path in ("/project/font-size", "/project/font-remove"):
         lists = asked.get("lists")
         folder = lists[:-len("/CMakeLists.txt")] if isinstance(lists, str) and lists.endswith("/CMakeLists.txt") else None
     if not isinstance(folder, str) or not PAGE_FOLDER.fullmatch(folder):
         return []
-    rels = [f"{folder}/CMakeLists.txt"] + ([f"{folder}/images.txt"] if path == "/project/images" else [])
+    rels = [f"{folder}/CMakeLists.txt"] + ([f"{folder}/images.txt"] if path == "/project/images" else []) + \
+        ([f"{folder}/look.json"] if path == "/project/look" else [])
     if path == "/project/program":
         page = asked.get("page")
         return rels + [WRITTEN] + ([f"{folder}/{page}.c"] if isinstance(page, str) and PAGE_NAME.fullmatch(page) else [])
@@ -829,6 +841,114 @@ def written_by(path, asked):
     if path in ("/project/page", "/project/appearance", "/project/names") and isinstance(name, str) and PAGE_NAME.fullmatch(name):
         rels.append(f"{folder}/{name}.txt" if path == "/project/names" else f"{folder}/{name}.json")
     return rels
+
+
+def tcl_pages(words):
+    """The pages of the words of a line dgx_ui_tcl_program(): those after PAGE, up to another keyword."""
+    pages, taking = [], False
+    for word in words[1:]:
+        if word in ("PAGE", "LOOK"):
+            taking = word == "PAGE"
+        elif taking:
+            pages.append(word)
+    return pages
+
+
+def tcl_line(listed):
+    """The line dgx_ui_tcl_program() of a CMakeLists: (where its call begins, where it ends past its ")", its words), or
+    None for none."""
+    clean = without_comments(listed)
+    call = TCL_CALL.search(clean)
+    end = call_end(clean, call.end()) if call else -1
+    return (call.start(), end + 1, call_words(clean, call.end())) if call and end >= 0 else None
+
+
+def tcl_scripts(root):
+    """The scripts of the project's lines dgx_ui_tcl_program(), {path: the names of the procedures of its pages}."""
+    found = {}
+    for rel, text in project_lists(root).items():
+        for call in TCL_CALL.finditer(text):
+            words = call_words(text, call.end())
+            if words and not words[0].startswith("/"):
+                path = posixpath.normpath(posixpath.join(posixpath.dirname(rel), words[0]))
+                if not path.startswith("../"):
+                    found[path] = [posixpath.splitext(posixpath.basename(page))[0] for page in tcl_pages(words)]
+    return found
+
+
+# what the builder adds to a script: procedures with no body and variables set to 0, each of a name of Tcl, and lines of
+# comment; nothing else
+SCRIPT_ADDED = re.compile(r"(?:(?:# [^\n]*|proc [A-Za-z_][A-Za-z0-9_]* \{args\} \{\n\}|set [A-Za-z_][A-Za-z0-9_]* 0|)\n)+")
+
+
+def script_add(root, asked):
+    """What a script of a program in Tcl lacks, {"path", "hash", "text"}, added as the builder's Add what is missing asks:
+    put before the line that loads a page of its line, a line of the page's name alone, else after the comments the
+    script begins with, and never anything taken out or changed. Refused for a file changed since the builder read it,
+    whose hash is not the one given; for a script no line names; for a text of other than empty procedures, variables
+    and comments. ({}, None), or (None, what is wrong)."""
+    rel, hash_given, text = (asked.get("path"), asked.get("hash"), asked.get("text")) if isinstance(asked, dict) else (None, None, None)
+    scripts = tcl_scripts(root)
+    if not isinstance(rel, str) or rel not in scripts or not os.path.isfile(os.path.join(root, rel)):
+        return None, "a script a dgx_ui_tcl_program() line names"
+    if problem_of(root, rel) is not None or not inside(root, os.path.realpath(os.path.join(root, rel))):
+        return None, f"{rel}: not a file of the project the builder reads"
+    if not isinstance(text, str) or len(text.encode()) > LONGEST_BODY or not SCRIPT_ADDED.fullmatch(text):
+        return None, "procedures with no body, variables set to 0 and comments"
+    with open(os.path.join(root, rel), "rb") as source:
+        there = source.read()
+    if not isinstance(hash_given, str) or hashlib.sha256(there).hexdigest() != hash_given:
+        return None, f"{rel}: changed since the builder read it: read it again"
+    script = there.decode("utf-8", "replace")
+    end = "\r\n" if "\r\n" in script else "\n"
+    rows = script.splitlines(keepends=True)
+    pages = set(scripts[rel])
+    at = next((k for k, row in enumerate(rows) if row.strip() in pages), None)
+    if at is None:  # after the comments it begins with
+        at = 0
+        while at < len(rows) and rows[at].lstrip().startswith("#"):
+            at += 1
+    added = text.replace("\n", end) + end
+    after = "".join(rows[:at]) + added + "".join(rows[at:])
+    write_file(root, rel, after.encode())
+    return {}, None
+
+
+def own_look(root, asked):
+    """The appearance dgx-ui brings made the program's own, as the builder's Make it this program's asks it: {"folder"},
+    the copy of the project's dgx-ui written as <folder>/look.json, and LOOK look.json put in the folder's line
+    dgx_ui_tcl_program(), which named none. ({"path", "call"}, None), or (None, what is wrong), nothing written."""
+    folder = asked.get("folder") if isinstance(asked, dict) else None
+    lists, listed, problem = component_lists(root, folder)
+    if problem:
+        return None, problem
+    tcl = tcl_line(listed)
+    if not tcl:
+        return None, f"{lists}: no line dgx_ui_tcl_program()"
+    start, end, words = tcl
+    if "LOOK" in words:
+        return None, f"{lists}: its line names an appearance of its own already"
+    brought = next((path for path in DEFAULT_LOOKS if os.path.isfile(os.path.join(root, path))), None)
+    if not brought:
+        return None, "the project has no copy of dgx-ui to take its appearance from: build it once"
+    rel = f"{folder}/look.json"
+    problem = problem_of(root, rel, writing=True, adding=True)
+    if problem:
+        return None, problem
+    with open(os.path.join(root, brought), "rb") as source:
+        look = source.read(LONGEST_BODY)
+    clean = without_comments(listed)
+    script_end = clean.index(words[0], clean.index("(", start)) + len(words[0])
+    call_text = listed[start:end]
+    at = script_end - start
+    call = call_text[:at] + " LOOK look.json" + call_text[at:]
+    write_file(root, rel, look)
+    try:
+        write_file(root, lists, (listed[:start] + call + listed[end:]).encode())
+    except OSError:
+        os.remove(os.path.join(root, rel))
+        raise
+    return {"path": rel, "call": call}, None
 
 
 def new_page(root, asked):
@@ -868,6 +988,15 @@ def new_page(root, asked):
         return None, problem
     call = page_call(name, words.get("names"), words.get("appearance"))
     after = with_lines(listed, [call])
+    tcl = tcl_line(listed)
+    if tcl:  # a program in Tcl: the page one more of its line's PAGE, its appearance the line's
+        start, end, words_of = tcl
+        if "PAGE" in words_of and "LOOK" in words_of[words_of.index("PAGE"):]:  # PAGE not the last: the line written anew
+            look = words_of[words_of.index("LOOK") + 1] if words_of.index("LOOK") + 1 < len(words_of) else None
+            call = f"dgx_ui_tcl_program({words_of[0]}{f' LOOK {look}' if look else ''} PAGE {' '.join([*tcl_pages(words_of), f'{name}.json'])})"
+        else:
+            call = f"{listed[start:end - 1].rstrip()}{'' if 'PAGE' in words_of else ' PAGE'} {name}.json)"
+        after = listed[:start] + call + listed[end:]
     write_file(root, rel, text.encode())
     try:
         write_file(root, lists, after.encode())
@@ -1621,6 +1750,11 @@ def examples_of(pool):
         if not isinstance(said, dict) or said.get("dgx-ui-example") != 1:
             continue
         pages = [words[0] for words in (call_words(lists, call.end()) for call in TREE_CALL.finditer(lists)) if words]
+        tcl = TCL_CALL.search(lists)
+        if tcl:  # a program in Tcl: the pages of its line; one of none has nothing the panel shows, and is no example of the pool
+            pages = tcl_pages(call_words(lists, tcl.end()))
+            if not pages:
+                continue
         found.append({**said, "key": key, "pages": pages})
     return sorted(found, key=lambda one: (one.get("order") if isinstance(one.get("order"), (int, float)) else 1e9, one["key"]))
 
@@ -1735,7 +1869,25 @@ def example_plan(root, pool, asked):
     there = {line.strip() for line in without_comments(listed).split("\n")}
     added = [line for line in lines if without_comments(line).strip() not in there]
     return {"files": files, "lists": lists, "listed": listed, "after": with_lines(listed, added) if added else listed, "added": added,
-            "main": main_state(root), "main_text": main_text}, None
+            "main": main_state(root), "main_text": main_text, "sdkconfig": sdkconfig_lacked(root, example_folder(pool, key))}, None
+
+
+# the lines of an example's sdkconfig.defaults a program in Tcl needs: the builder writes no sdkconfig, so the project's
+# lacking one is given to paste
+SDKCONFIG_NEEDED = ("CONFIG_DGX_ENABLE_TCL=y",)
+
+
+def sdkconfig_lacked(root, folder):
+    """The lines of SDKCONFIG_NEEDED the example's sdkconfig.defaults has and the project's has not, one text, or None."""
+    def lines_of(path):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as source:
+                return {line.strip() for line in source.read(LONGEST_BODY).splitlines()}
+        except OSError:
+            return set()
+    asked, there = lines_of(os.path.join(folder, "sdkconfig.defaults")), lines_of(os.path.join(root, "sdkconfig.defaults"))
+    lacked = [line for line in SDKCONFIG_NEEDED if line in asked and line not in there]
+    return "\n".join(lacked) or None
 
 
 def example_rels(root, pool, asked):
@@ -1776,7 +1928,8 @@ def start_example(root, pool, asked):
     else:
         did, paste = "left", plan["main_text"]
     keep_written(root, kept)
-    return {"written": written_now, "left": left, "lines": plan["added"], "main": {"path": main["path"], "did": did}, "paste": paste}, None
+    return {"written": written_now, "left": left, "lines": plan["added"], "main": {"path": main["path"], "did": did}, "paste": paste,
+            "sdkconfig": plan["sdkconfig"]}, None
 
 
 PROGRAM_CALL = re.compile(r"(?<![A-Za-z0-9_])dgx_ui_program[ \t]*\(", re.IGNORECASE)
@@ -2054,7 +2207,7 @@ class Calls:
             return self.answer(request, 403, {"error": "a write from another page"})
         if path not in ("/project/file", "/project/binary", "/project/image", "/project/page", "/project/fonts", "/project/font",
                         "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names", "/project/images", "/project/example",
-                        "/project/code/lacks", "/project/code/add", "/project/program", "/project/undo"):
+                        "/project/code/lacks", "/project/code/add", "/project/program", "/project/script/add", "/project/look", "/project/undo"):
             return self.answer(request, 404)
         length = request.headers.get("Content-Length", "")
         if not length.isdigit():
@@ -2077,7 +2230,7 @@ class Calls:
                 return self.answer(request, 400, {"error": problem})
             return self.answer(request, 200, {"dgxi": base64.b64encode(made).decode(), "length": len(made)})
         if path in ("/project/page", "/project/fonts", "/project/font", "/project/font-size", "/project/font-remove", "/project/appearance", "/project/names",
-                    "/project/images", "/project/example", "/project/code/lacks", "/project/code/add", "/project/program"):
+                    "/project/images", "/project/example", "/project/code/lacks", "/project/code/add", "/project/program", "/project/script/add", "/project/look"):
             try:
                 asked = json.loads(data)
             except ValueError:
@@ -2085,7 +2238,8 @@ class Calls:
             act = {"/project/page": new_page, "/project/fonts": make_fonts, "/project/font": new_font, "/project/font-size": set_font_size, "/project/font-remove": remove_font,
                    "/project/appearance": new_appearance, "/project/names": new_names, "/project/images": new_images,
                    "/project/example": lambda root, asked: start_example(root, self.examples, asked),
-                   "/project/code/lacks": code_lacks, "/project/code/add": code_add, "/project/program": new_program}[path]
+                   "/project/code/lacks": code_lacks, "/project/code/add": code_add, "/project/program": new_program,
+                   "/project/script/add": script_add, "/project/look": own_look}[path]
             rels = example_rels(root, self.examples, asked) if path == "/project/example" else written_by(path, asked)
             try:
                 if rels is None:

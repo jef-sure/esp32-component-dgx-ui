@@ -17,4 +17,4 @@ idf.py build && build/host_cyd_s028r/tcl_look.elf
   `big`: the lines `dgx_ui_texts()` and `dgx_font_need()` the builder writes when a font is made larger. A font of the
   appearance with no line of its own is made at 16pt, `text`, `small`, `mid` and `large` at the sizes of the appearance
   dgx-ui brings.
-- Next: tcl_page, a page drawn in the builder with its logic in Tcl.
+- Next: [tcl_page](../tcl_page), a page drawn in the builder with its logic in Tcl.

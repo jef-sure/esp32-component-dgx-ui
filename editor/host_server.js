@@ -154,6 +154,19 @@ async function dgxUiServerHost(token, prefix = '') {
             if (!response.ok) throw await refused(response);
             return response.json();
         },
+        // what a script of a program in Tcl lacks, added before the line that loads its page; refused for a script changed
+        // since it was read, whose hash is not the one given; {undo}
+        async scriptAdd(path, hash, text) {
+            const response = await call('/project/script/add', { method: 'POST', body: JSON.stringify({ path, hash, text }), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
+        // the appearance dgx-ui brings made the program's own: <folder>/look.json, and LOOK look.json in its line; {path, call, undo}
+        async ownLook(folder) {
+            const response = await call('/project/look', { method: 'POST', body: JSON.stringify({ folder }), headers: { 'Content-Type': 'application/json' } });
+            if (!response.ok) throw await refused(response);
+            return response.json();
+        },
         // the program's part of a page, {folder, page, text}: <folder>/<page>.c and its line; {path, call, undo}
         async addProgram(asked) {
             const response = await call('/project/program', { method: 'POST', body: JSON.stringify(asked), headers: { 'Content-Type': 'application/json' } });

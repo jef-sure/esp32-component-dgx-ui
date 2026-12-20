@@ -1,0 +1,25 @@
+{
+  "dgx-ui": 1,
+  "name": "app",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "pad": 12,
+    "gap": 8,
+    "children": [
+      {"kind": "own", "id": "dial", "look": "dial", "value": "wanted", "min": 100, "max": 300, "step": 5, "flags": ["column", "rest"], "pad": 6, "on_event": "wanted_changed", "children": [
+        {"kind": "box", "flags": ["rest"]},
+        {"kind": "label", "style": "small", "text": "Room"},
+        {"kind": "label", "id": "room", "style": "mid", "text": "21.5°", "text_size": 8},
+        {"kind": "label", "style": "small", "text": "wanted"},
+        {"kind": "label", "id": "wanted_text", "look": "wanted", "style": "centre", "text": "22.0°", "text_size": 16},
+        {"kind": "box", "flags": ["rest"]}
+      ]},
+      {"kind": "box", "flags": ["row"], "gap": 4, "want": [0, 40], "children": [
+        {"kind": "label", "id": "state", "style": "text", "text": "Heating", "text_size": 12, "flags": ["rest", "stretch"]},
+        {"kind": "label", "text": "Heat", "want": [44, 0], "flags": ["stretch"]},
+        {"kind": "switch", "id": "heat", "value": "heat", "max": 1, "want": [72, 40]}
+      ]}
+    ]
+  }
+}

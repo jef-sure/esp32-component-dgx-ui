@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 11,
+  "name": "Tcl: a page of the builder",
+  "say": "The thermostat's page drawn in the builder, its logic a script of Tcl.",
+  "code": "main/app.tcl: the variables wanted and heat, the procedure wanted_changed, and a loop of a second that writes the room's temperature.",
+  "least": [320, 240]
+}

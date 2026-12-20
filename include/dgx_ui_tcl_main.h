@@ -24,16 +24,9 @@
 
 #if __has_include("boards_dgx_ui.h")
 #include "boards_dgx_ui.h"
-#define DGX_UI_TCL_RUN(run) board_dgx_ui_run(run)
 #else
 #include "dgx_ui_run.h"
 dgx_screen_t *display_init(void); /* the program's: its display, display.c of the builder */
-static bool   dgx_ui_tcl_run_on_display(dgx_ui_run_t *run)
-{
-    run->scr = display_init();
-    return run->scr && dgx_ui_run(run);
-}
-#define DGX_UI_TCL_RUN(run) dgx_ui_tcl_run_on_display(run)
 #endif
 
 void app_main(void)
@@ -42,5 +35,10 @@ void app_main(void)
                         .unit16      = DGX_FONTS_SCALE16,
                         .module      = DGX_UI_TCL_MODULE,
                         .module_size = DGX_UI_TCL_MODULE_SIZE};
-    DGX_UI_TCL_RUN(&run);
+#if __has_include("boards_dgx_ui.h")
+    board_dgx_ui_run(&run);
+#else
+    run.scr = display_init();
+    if (run.scr) dgx_ui_run(&run);
+#endif
 }

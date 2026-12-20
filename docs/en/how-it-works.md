@@ -125,6 +125,7 @@ What the [README](../../README.md#features) says in short, in full. What each pa
 | `dgx_ui_ticker.h` | a message every so many milliseconds | no |
 | `dgx_ui_run.h` | the loop of a program of one tree, ready | no |
 | `dgx_ui_tcl.h` | pages in the Tcl of DGX, as Tk writes its widgets; only with DGX's `DGX_ENABLE_TCL` | no |
+| `dgx_ui_tcl_main.h` | the whole main.c of a program in Tcl of `dgx_ui_tcl_program()` | no |
 | `dgx_ui_paint.h` | the painter and the looks: all that draws the widgets | yes |
 | `dgx_ui_chart.h` | a chart with axes and a legend: series of the program's values, drawn by the charts of DGX | yes, through its look |
 | `dgx_ui_dropdown.h` | the list of a dropdown, opened as a popup | no |

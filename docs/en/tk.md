@@ -76,7 +76,44 @@ of the example thermostat, which is the same page made in the builder.
 
 ## Build it
 
-dgx-ui builds its commands of Tcl only when DGX's interpreter is on. In `sdkconfig.defaults`:
+The quickest start is the example [tcl_hello](../../examples/tcl_hello), a whole project whose one file to edit is
+`main/app.tcl`, the thermostat above:
+
+```sh
+compote project create-from-example -p my_thermostat jef-sure/dgx-ui:tcl_hello
+```
+
+Its `main/main.c` is one line, `#include "dgx_ui_tcl_main.h"`, and its `main/CMakeLists.txt` two:
+
+```cmake
+idf_component_register(SRCS "main.c")
+dgx_ui_tcl_program(app.tcl)
+```
+
+`dgx_ui_tcl_program(<script> [LOOK <appearance>] [PAGE <page>...])`:
+
+- compiles the script against the commands of DGX and of dgx-ui: `scale -lok dial` stops the build with the file and
+  the line;
+- makes the appearance LOOK names, or else the one dgx-ui brings, `looks/default_look.json`: dark colours, the
+  styles `text`, `centre`, `small`, `mid` and `large`, and the looks `accent`, `dim`, `card`, `button`, `choice`,
+  `dropdown`, `switch`, `slider`, `dial`, `level` and `chart`;
+- makes the fonts the appearance's styles name, with the letters of the script's lines and of its pages: DejaVu Sans
+  of 4 bits, `text` at 16pt, `small` 13pt, `mid` 26pt, `large` 40pt, any other 16pt. A font with a line
+  `dgx_font_need()` of its own in the CMakeLists, as the builder writes one, is made by that line;
+- declares the scale of points, `dgx_fonts_scale(FIT 320 240 FRACTION)`, and the fonts as files, when the CMakeLists
+  declares neither;
+- names the appearance and the module to `main.c`. Its `app_main()` runs the loop of dgx-ui on the display and the
+  touch of the board by jef-sure/boards, or, in a project without boards, on the screen `display_init()` of the
+  program's gives.
+
+The example's `sdkconfig.defaults` holds the three lines below; without `CONFIG_DGX_ENABLE_TCL=y` the build stops at
+`dgx_ui_tcl_program()` and says so. The series goes on with [tcl_look](../../examples/tcl_look), the same script on an
+appearance of its own, and [tcl_page](../../examples/tcl_page), a page drawn in the builder with its logic in Tcl.
+
+### By hand
+
+A program that does more in C before the loop writes its `app_main()` itself. dgx-ui builds its commands of Tcl only
+when DGX's interpreter is on. In `sdkconfig.defaults`:
 
 ```
 CONFIG_DGX_ENABLE_TCL=y
@@ -287,6 +324,13 @@ thermostat                                     ;# the page loaded, its widgets o
 
 So the look of a page is drawn in the builder, and its logic is written in Tcl in place of C. The calls
 `page` and `-id` that the procedure makes are in [the API](api.md#dgx_ui_tclh).
+
+`dgx_ui_tcl_program()` does the two lines above by one word, `PAGE`, as the example
+[tcl_page](../../examples/tcl_page) does: `dgx_ui_tcl_program(app.tcl LOOK look.json PAGE app.json)`. The builder
+reads that line: its tab Page lists what the page names and the script lacks, a procedure for each handler and a
+variable for each value, and Add what is missing writes them empty before the line that loads the page, never changing
+what the script has. A new page of the builder goes into the same line as one more `PAGE`; the appearance dgx-ui
+brings becomes the program's own, to be edited, by Make it this program's on the tab Appearance.
 
 A chart of the page is left to the script, as only the script knows how many places its values have; the procedure
 says so in a comment. After the procedure, the script takes it up and pushes its values:
