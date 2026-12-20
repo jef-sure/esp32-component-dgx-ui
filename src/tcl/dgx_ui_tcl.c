@@ -64,6 +64,9 @@ static const uint8_t chart_options[]            = {PLACE, FACE, O_COUNT, O_SERIE
 static const uint8_t chart_configure_options[]  = {PLACE, FACE, O_STEP, O_FROM, O_TO};
 #define COUNT(table) ((int)(sizeof(table) / sizeof *(table)))
 
+/* the most places of a chart's series, -count */
+enum { CHART_MOST_PLACES = 4096 };
+
 /* what a call said, its options by name; given has a bit 1 << O_* for each it gave */
 typedef struct {
     uint32_t         given;
@@ -77,6 +80,9 @@ typedef struct {
     int32_t          step;         ///< a chart's -step
     void            *chart;        ///< a chart's block made, the widget's once it is made
     dgx_ui_chart_t  *charted;      ///< the chart in that block
+    bool             taking_chart; ///< chart -id: a page's chart taken up, its values given count places
+    int32_t          count;        ///< a chart's -count
+    int              mode;         ///< a chart's -mode, DGX_CHART_SHIFT or DGX_CHART_SWEEP
     const dgx_ui_look_t *default_look; ///< the look of a widget that names none, before its kind's word
 } said_t;
 
@@ -357,6 +363,10 @@ static void drop(dgx_ui_tcl_widget_t *w)
     if (w->page) dgx_ui_free(w->page), free(w->page);
     free(w->text);
     free(w->path);
+    if (w->chart && w->widget.own) { /* a chart's values let go: a page's chart, whose data stays, holds none again */
+        dgx_ui_chart_data_t *data = ((const dgx_ui_chart_t *)w->widget.own)->data;
+        if (data) memset(data->values, 0, sizeof data->values), data->count = 0;
+    }
     free(w->chart);
     free(w);
 }
@@ -372,6 +382,7 @@ struct dgx_ui_tcl_page_t {
     const char       **ids;      /* its ids' names, and where the load wrote their widgets */
     int               *index;
     int                id_count;
+    dgx_ui_chart_data_t *charts; /* the values of its charts, "data": empty till chart -id gives them their places */
 };
 
 /* a handler of a page: the widget's -command answers, taken up by -id; one not taken up does nothing */
@@ -400,10 +411,11 @@ static int words_of(dgx_tcl_str_t text, char *copy, const char **names)
 
 static void page_free(dgx_ui_tcl_page_t *page)
 {
-    free(page->memory), free(page->names), free(page->values), free(page->ids), free(page->index), free(page);
+    free(page->memory), free(page->names), free(page->values), free(page->ids), free(page->index), free(page->charts), free(page);
 }
 
-dgx_tcl_status_t dgx_ui_tcl_page(dgx_tcl_call_t *call, dgx_tcl_str_t json, dgx_tcl_str_t values, dgx_tcl_str_t ids, dgx_tcl_str_t handlers)
+dgx_tcl_status_t dgx_ui_tcl_page(dgx_tcl_call_t *call, dgx_tcl_str_t json, dgx_tcl_str_t values, dgx_tcl_str_t ids, dgx_tcl_str_t handlers,
+                                 dgx_tcl_str_t charts)
 {
     dgx_ui_tcl_t              *set = call->ctx;
     const dgx_ui_appearance_t *a   = set->appearance;
@@ -417,9 +429,12 @@ dgx_tcl_status_t dgx_ui_tcl_page(dgx_tcl_call_t *call, dgx_tcl_str_t json, dgx_t
         else parent = box->node;
     }
     /* the names, copied: the values' places, the ids' indices, the handlers answered by their widgets */
-    const size_t       text = values.len + 1 + ids.len + 1 + handlers.len + 1;
+    const size_t       text = values.len + 1 + ids.len + 1 + handlers.len + 1 + charts.len + 1;
     dgx_ui_tcl_page_t *page = calloc(1, sizeof *page);
     const int          value_count = words_of(values, NULL, NULL), id_count = words_of(ids, NULL, NULL), handler_count = words_of(handlers, NULL, NULL);
+    const int          chart_count = words_of(charts, NULL, NULL);
+    const char       **chart_names = calloc((size_t)chart_count + 1, sizeof *chart_names);
+    dgx_ui_context_name_t *chart_table = calloc((size_t)chart_count + 1, sizeof *chart_table);
     const char       **value_names   = calloc((size_t)value_count + 1, sizeof *value_names);
     const char       **handler_names = calloc((size_t)handler_count + 1, sizeof *handler_names);
     dgx_ui_value_name_t    *value_table   = calloc((size_t)value_count + 1, sizeof *value_table);
@@ -430,20 +445,23 @@ dgx_tcl_status_t dgx_ui_tcl_page(dgx_tcl_call_t *call, dgx_tcl_str_t json, dgx_t
         page->values = calloc((size_t)value_count + 1, sizeof *page->values);
         page->ids    = calloc((size_t)id_count + 1, sizeof *page->ids);
         page->index  = calloc((size_t)id_count + 1, sizeof *page->index);
+        page->charts = calloc((size_t)chart_count + 1, sizeof *page->charts);
     }
     dgx_tcl_status_t status = DGX_TCL_OK;
-    if (!page || !page->names || !page->values || !page->ids || !page->index || !value_names || !handler_names || !value_table || !handler_table ||
-        !id_table) {
+    if (!page || !page->names || !page->values || !page->ids || !page->index || !page->charts || !value_names || !handler_names || !value_table ||
+        !handler_table || !id_table || !chart_names || !chart_table) {
         status = dgx_tcl_error(call, DGX_TCL_LIT("no memory for a page"));
         goto out;
     }
     char *at = page->names;
     words_of(values, at, value_names), at += values.len + 1;
     words_of(ids, at, page->ids), at += ids.len + 1;
-    words_of(handlers, at, handler_names);
+    words_of(handlers, at, handler_names), at += handlers.len + 1;
+    words_of(charts, at, chart_names);
     for (int k = 0; k < value_count; ++k) value_table[k] = (dgx_ui_value_name_t){value_names[k], &page->values[k]};
     for (int k = 0; k < handler_count; ++k) handler_table[k] = (dgx_ui_on_event_name_t){handler_names[k], unanswered, DGX_UI_CTX_NUMBER};
     for (int k = 0; k < id_count; ++k) page->index[k] = -1, id_table[k] = (dgx_ui_id_name_t){page->ids[k], &page->index[k]};
+    for (int k = 0; k < chart_count; ++k) chart_table[k] = (dgx_ui_context_name_t){chart_names[k], &page->charts[k], false};
     page->id_count = id_count, page->ui = tree;
     const dgx_ui_load_names_t names = {.looks         = a ? a->looks : NULL,
                                        .look_count    = a ? a->look_count : 0,
@@ -456,7 +474,9 @@ dgx_tcl_status_t dgx_ui_tcl_page(dgx_tcl_call_t *call, dgx_tcl_str_t json, dgx_t
                                        .ids           = id_table,
                                        .id_count      = id_count,
                                        .pictures      = set->pictures,
-                                       .picture_count = set->picture_count};
+                                       .picture_count = set->picture_count,
+                                       .contexts      = chart_table,
+                                       .context_count = chart_count};
     dgx_ui_load_need_t  need;
     dgx_ui_load_error_t err;
     if (!dgx_ui_load_need(json.text, json.len, &names, &need, &err)) {
@@ -474,7 +494,7 @@ dgx_tcl_status_t dgx_ui_tcl_page(dgx_tcl_call_t *call, dgx_tcl_str_t json, dgx_t
     page->next = set->pages, set->pages = page, page = NULL;
 out:
     if (page) page_free(page);
-    free(value_names), free(handler_names), free(value_table), free(handler_table), free(id_table);
+    free(value_names), free(handler_names), free(value_table), free(handler_table), free(id_table), free(chart_names), free(chart_table);
     return status;
 }
 
@@ -500,6 +520,11 @@ static dgx_tcl_status_t taken_up(dgx_tcl_call_t *call, int kind, dgx_tcl_str_t p
     const bool dial = kind == DGX_UI_SLIDER && from->kind == DGX_UI_OWN && from->look && from->look->behavior;
     if (from->kind != kind && !dial && !(kind == DGX_UI_BOX && from->kind == DGX_UI_FRAME))
         return dgx_tcl_errorf(call, "the widget of the id \"%s\" is of another kind", s->id.text);
+    /* a chart of a page, "data" and "series", taken up by chart alone, and chart takes up nothing else */
+    const bool page_chart = from->kind == DGX_UI_OWN && from->own && from->look && from->look->draw == dgx_ui_draw_chart;
+    if (page_chart != s->taking_chart)
+        return dgx_tcl_errorf(call, page_chart ? "the widget of the id \"%s\" is a chart: chart takes it up" : "the widget of the id \"%s\" is no chart",
+                              s->id.text);
     for (const dgx_ui_tcl_widget_t *x = set->all; x; x = x->next)
         if (x->ui == tree && x->node == node) return dgx_tcl_errorf(call, "the widget of the id \"%s\" is taken up already", s->id.text);
     dgx_ui_tcl_widget_t *w = calloc(1, sizeof *w);
@@ -508,6 +533,21 @@ static dgx_tcl_status_t taken_up(dgx_tcl_call_t *call, int kind, dgx_tcl_str_t p
     if (from->text) w->box = *from->text, w->widget.text = &w->box; /* its text box the record's, the page's bytes till it grows */
     w->widget.on_event = told, w->widget.ctx = w;
     w->set = set, w->ui = tree, w->node = (int16_t)node, w->next = set->all, set->all = w;
+    if (page_chart) { /* its values given their places: count of each series of the page, empty */
+        const dgx_ui_chart_t *chart = from->own;
+        dgx_ui_chart_data_t  *data  = chart->data;
+        if (!data) return drop(w), dgx_tcl_errorf(call, "the chart of the id \"%s\" has no values: name its \"data\" in page", s->id.text);
+        if (data->count) return drop(w), dgx_tcl_errorf(call, "the values of the chart of the id \"%s\" are taken already", s->id.text);
+        if (s->count < 1 || s->count > CHART_MOST_PLACES) return drop(w), dgx_tcl_errorf(call, "-count: 1 to %d places", CHART_MOST_PLACES);
+        int32_t *places = malloc((size_t)chart->series_count * (size_t)s->count * sizeof *places);
+        if (!places) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+        for (int k = 0; k < chart->series_count; ++k) {
+            data->values[k] = places + (size_t)k * (size_t)s->count;
+            for (int32_t at = 0; at < s->count; ++at) data->values[k][at] = DGX_CHART_GAP;
+        }
+        data->count = (uint16_t)s->count, data->mode = (uint8_t)s->mode, w->chart = places;
+        dgx_ui_chart_changed(data, 0, data->count);
+    }
     w->taking = true;
     const dgx_tcl_status_t applied = apply(call, w, s);
     w->taking = false;
@@ -868,7 +908,6 @@ typedef struct {
     dgx_ui_chart_series_t series[DGX_UI_CHART_MOST];
 } chart_block_t;
 
-enum { CHART_MOST_PLACES = 4096 };
 static const char *const series_options[] = {"-name", "-kind", "-area", "-right", "-hidden", "-decimals", "-unit"};
 static const char *const series_kinds[]   = {"line", "curve", "bars"};
 
@@ -955,11 +994,16 @@ dgx_tcl_status_t dgx_ui_tcl_chart(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_
 {
     said_t s = {.given = spread(given, chart_options, COUNT(chart_options)), .step = step, .from = from, .to = to};
     SAID_PLACE(s);
-    if (said(&s, O_ID)) return dgx_tcl_error(call, DGX_TCL_LIT("-id: a chart is made by its script, with its values"));
+    s.mode = mode == DGX_UI_TCL_MODE_SWEEP ? DGX_CHART_SWEEP : DGX_CHART_SHIFT, s.count = count;
+    if (said(&s, O_ID)) { /* a page's chart: its series the page's, its values given -count places */
+        if (said(&s, O_SERIES)) return dgx_tcl_error(call, DGX_TCL_LIT("-series: a chart taken up by -id has its page's series"));
+        s.taking_chart = true;
+        return make(call, DGX_UI_OWN, 0, path, &s, NULL);
+    }
     if (!said(&s, O_SERIES)) return dgx_tcl_error(call, DGX_TCL_LIT("a chart needs its -series"));
     chart_block_t *b = chart_made(call, count, series);
     if (!b) return DGX_TCL_ERROR;
-    b->data.mode   = mode == DGX_UI_TCL_MODE_SWEEP ? DGX_CHART_SWEEP : DGX_CHART_SHIFT;
+    b->data.mode   = (uint8_t)s.mode;
     s.chart        = b, s.charted = &b->chart;
     s.default_look = look_named(((dgx_ui_tcl_t *)call->ctx)->appearance, "chart", 5);
     if (!s.default_look) s.default_look = &dgx_ui_look_chart;
@@ -975,28 +1019,37 @@ dgx_tcl_status_t dgx_ui_tcl_chart_configure(dgx_tcl_call_t *call, dgx_ui_tcl_wid
     return apply(call, self, &s);
 }
 
+/* the chart of a widget of the command chart, made by the script or taken up of a page */
+static const dgx_ui_chart_t *chart_of(const dgx_ui_tcl_widget_t *w)
+{
+    return w->chart ? w->widget.own : NULL;
+}
+
 dgx_tcl_status_t dgx_ui_tcl_chart_push(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_list_t values)
 {
-    chart_block_t *b = self->chart;
-    const size_t   n = dgx_tcl_list_count(values);
-    if (n != b->chart.series_count) return dgx_tcl_errorf(call, "push: %d values for %d series", (int)n, (int)b->chart.series_count);
+    const dgx_ui_chart_t *c = chart_of(self);
+    if (!c) return dgx_tcl_error(call, DGX_TCL_LIT("no chart"));
+    const size_t n = dgx_tcl_list_count(values);
+    if (n != c->series_count) return dgx_tcl_errorf(call, "push: %d values for %d series", (int)n, (int)c->series_count);
     int32_t now[DGX_UI_CHART_MOST] = {DGX_CHART_GAP, DGX_CHART_GAP, DGX_CHART_GAP, DGX_CHART_GAP};
     for (size_t k = 0; k < n; ++k) {
         dgx_tcl_str_t text;
         if (dgx_tcl_value_str(call, dgx_tcl_list_item(values, k), &text) != DGX_TCL_OK) return DGX_TCL_ERROR;
         if (text.len && dgx_tcl_list_int(call, values, k, &now[k]) != DGX_TCL_OK) return DGX_TCL_ERROR; /* {}: none there */
     }
-    dgx_ui_chart_push(&b->data, now);
+    dgx_ui_chart_push(c->data, now);
     return DGX_TCL_OK;
 }
 
 dgx_tcl_status_t dgx_ui_tcl_chart_clear(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self)
 {
-    chart_block_t *b = self->chart;
-    for (int k = 0; k < b->chart.series_count; ++k)
-        for (int at = 0; at < b->data.count; ++at) b->data.values[k][at] = DGX_CHART_GAP;
-    b->data.first = b->data.next = 0, b->data.shifted = 0;
-    dgx_ui_chart_changed(&b->data, 0, b->data.count);
+    const dgx_ui_chart_t *c = chart_of(self);
+    if (!c) return dgx_tcl_error(call, DGX_TCL_LIT("no chart"));
+    dgx_ui_chart_data_t *data = c->data;
+    for (int k = 0; k < c->series_count; ++k)
+        for (int at = 0; at < data->count; ++at) data->values[k][at] = DGX_CHART_GAP;
+    data->first = data->next = 0, data->shifted = 0;
+    dgx_ui_chart_changed(data, 0, data->count);
     return DGX_TCL_OK;
 }
 

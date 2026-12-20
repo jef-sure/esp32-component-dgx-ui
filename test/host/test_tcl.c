@@ -457,6 +457,37 @@ static void dashboard(void)
     end(&b);
 }
 
+/* the dashboard whose page in Tcl is the JSON's itself, loaded by dgx-ui (page) and its widgets taken up (-id), its chart
+   by chart -id with its values' sixty places: the same pixels at every second, past the end of the sweep. Then what
+   chart -id refuses */
+static void dashboard_json(void)
+{
+    static const dgx_ui_value_name_t    values[]   = {{"voltage_level", &dash_voltage_level}, {"current_level", &dash_current_level}, {"today_level", &dash_today_level}};
+    static const dgx_ui_on_event_name_t handlers[] = {{"dashboard_tick", dashboard_tick, DGX_UI_CTX_OWN}};
+    static const dgx_ui_context_name_t  contexts[] = {{"power", &dash_power, false}};
+    static const dgx_ui_id_name_t       ids[]      = {{"power", &dash_power_text}, {"voltage", &dash_voltage_text}, {"current", &dash_current_text},
+                                                      {"today", &dash_today_text}, {"graph", &dash_graph}};
+    /* the program of C begun again, as the first run of the dashboard left it */
+    dash_watts = 1800, dash_rising = 1, dash_volts = 2300, dash_today_mwh = 0, dash_voltage_level = dash_current_level = dash_today_level = 0;
+    for (int k = 0; k < 60; ++k) dash_power_tenths[k] = DGX_CHART_GAP;
+    dash_power = (dgx_ui_chart_data_t){.values = {dash_power_tenths}, .count = 60, .mode = DGX_CHART_SWEEP};
+    static both_t b;
+    if (!begin_of(&b, "dashboard", "dashboard_json", (dgx_ui_load_names_t){.values = values, .value_count = 3, .handlers = handlers, .handler_count = 1,
+                                                                          .contexts = contexts, .context_count = 1, .ids = ids, .id_count = 5})) {
+        ++check_failures;
+        return;
+    }
+    CHECK(dgx_tcl_step(&b.tcl, 0, 100000) == 1000);
+    int inked;
+    CHECK(differ(&b, 0, &inked) == 0 && inked > 2000 && script_errors == 0);
+    for (uint32_t ms = 1000; ms <= 64000; ms += 1000) {
+        dgx_ui_time(&b.json_ui, ms);
+        CHECK(dgx_tcl_step(&b.tcl, ms, 100000) == 1000);
+        if (ms % 7000 == 0 || ms > 58000) CHECK(differ(&b, ms, NULL) == 0 && script_errors == 0);
+    }
+    end(&b);
+}
+
 /* ---- the menu, its tiles of pictures and the page Light ---- */
 
 /* the tiles' pictures stood in: 1 bit, 8 x 8, a pattern of each */
@@ -545,6 +576,7 @@ int main(int argc, char **argv)
     thermostat_json();
     controls();
     dashboard();
+    dashboard_json();
     menu();
     CHECK_DONE();
 }

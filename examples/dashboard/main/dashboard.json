@@ -24,21 +24,21 @@
           {"kind": "label", "id": "voltage", "style": "large", "text": "--", "text_size": 8},
           {"kind": "label", "look": "unit", "style": "small", "text": "V"},
           {"kind": "box", "flags": ["rest"]},
-          {"kind": "own", "look": "level", "value": "voltage_level", "max": 100, "want": [0, 6]}
+          {"kind": "own", "id": "voltage_bar", "look": "level", "value": "voltage_level", "max": 100, "want": [0, 6]}
         ]},
         {"kind": "frame", "look": "card", "flags": ["column", "rest"], "pad": 6, "children": [
           {"kind": "label", "style": "small", "text": "Current"},
           {"kind": "label", "id": "current", "style": "large", "text": "--", "text_size": 8},
           {"kind": "label", "look": "unit", "style": "small", "text": "A"},
           {"kind": "box", "flags": ["rest"]},
-          {"kind": "own", "look": "level", "value": "current_level", "max": 100, "want": [0, 6]}
+          {"kind": "own", "id": "current_bar", "look": "level", "value": "current_level", "max": 100, "want": [0, 6]}
         ]},
         {"kind": "frame", "look": "card", "flags": ["column", "rest"], "pad": 6, "children": [
           {"kind": "label", "style": "small", "text": "Today"},
           {"kind": "label", "id": "today", "style": "large", "text": "--", "text_size": 8},
           {"kind": "label", "look": "unit", "style": "small", "text": "kWh"},
           {"kind": "box", "flags": ["rest"]},
-          {"kind": "own", "look": "level", "value": "today_level", "max": 100, "want": [0, 6]}
+          {"kind": "own", "id": "today_bar", "look": "level", "value": "today_level", "max": 100, "want": [0, 6]}
         ]}
       ]}
     ]

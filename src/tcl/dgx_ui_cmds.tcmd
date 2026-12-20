@@ -82,8 +82,9 @@ instance progressbar configure @place @face @holder @progressbar {given given}
 # -decimals (of the labels of its scale) and -unit; -mode how push takes values, shift (the newest at the right, the
 # others moved left) or sweep (in the place of the oldest, nothing moved); -step a line of the grid and a mark of the
 # bottom axis at every step-th place; -from and -to the left scale, found from the values when they are equal. The
-# look "chart" of the appearance unless it names another. push gives each series a value at once, a list of integers
-# in their order, {} where one has none; clear empties them all
+# look "chart" of the appearance unless it names another. -id takes up the chart of a page (page below), its series
+# the page's, its values given -count places here, no -series said. push gives each series a value at once, a list of
+# integers in their order, {} where one has none; clear empties them all
 options chart {-count int 48} {-series list} {-mode {enum shift sweep}} {-step int 0} {-from int 0} {-to int 0}
 command chart {path {new chart} {}} @place @face @chart {given given}
 instance chart configure @place @face {-step int 0} {-from int 0} {-to int 0} {given given}
@@ -102,6 +103,7 @@ command destroy {w widget}
 # a page of JSON, as the builder writes it, loaded by dgx-ui as it loads one: under the box whose body runs, else at the
 # top of the tree; its looks and styles the appearance's, its pictures the program's. Its values, ids and handlers are
 # named, each list a text of names between spaces: a value is a place the widget that takes it up by -id and
-# -variable binds; an id a widget -id takes up; a handler is answered by the -command of that widget.
+# -variable binds; an id a widget -id takes up; a handler is answered by the -command of that widget; a chart's values,
+# its "data", are empty till chart -id takes the chart up and gives them their -count.
 # dgx_ui_tcl_page() of CMake writes these calls from the page
-command page {json any} {values any {}} {ids any {}} {handlers any {}}
+command page {json any} {values any {}} {ids any {}} {handlers any {}} {charts any {}}

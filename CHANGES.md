@@ -10,7 +10,9 @@
   drawn by DGX's charts through the paint's buffer; `dgx_ui_chart_push()` draws only the columns a value takes.
 - A page names a chart by `"data"` and `"series"`; the appearance's draw `"chart"`; `dgx_ui_c` makes it C; Tcl has the
   command `chart`, with `push` and `clear`; the builder adds a chart from its palette and edits its series.
-- The Dashboard example draws its graph as a chart.
+- The Dashboard example draws its graph as a chart; its level bars have ids, so its page is taken up whole in Tcl.
+- `page` of Tcl names the values of a page's charts, and `chart -id` takes a chart up, its values given `-count` places;
+  `dgx_ui_tcl_page()` names them and says how in a comment.
 - A font of a look's parameters may be `null` where the look takes none: a chart's labels.
 - README in common terms and shorter: the quick start comes first, with the stack `app_main` needs; the chips and
   displays, and dgx-ui beside LVGL. The full list of features and the size of every part are in How it works.

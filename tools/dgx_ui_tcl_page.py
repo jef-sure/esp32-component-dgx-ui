@@ -8,8 +8,10 @@ its path the id's (".room" of "room"), its "value" bound to the global variable 
 
 The procedure is named by the page's "name", else by its file. The appearance, when given, tells a dial from a ring:
 a widget of DGX_UI_OWN whose look draws ring_dial is a scale, any other a progressbar. A handler of a label, a box or a
-progressbar, which has no -command (the ticks of "tick_ms"), is left to the script, said in a comment. A widget with a
-value or a handler and no id cannot be taken up, and is refused, as is a page that is no JSON."""
+progressbar, which has no -command (the ticks of "tick_ms"), is left to the script, said in a comment. A chart, a widget
+of "data" and "series", has its values named to page, empty: the script takes it up with chart -id and gives them their
+-count, as the comment the procedure has for it says, for only the program knows how many places they are. A widget with
+a value or a handler and no id cannot be taken up, and is refused, as is a page that is no JSON."""
 
 import json
 import os
@@ -58,7 +60,7 @@ def main():
     if not isinstance(page, dict) or "tree" not in page:
         fail(f"{page_path}: no page: no \"tree\"")
     name = re.sub(r"\W", "_", page.get("name") or os.path.splitext(os.path.basename(page_path))[0])
-    values, ids, handlers, lines = [], [], [], []
+    values, ids, handlers, charts, lines = [], [], [], [], []
 
     def add(names, word):
         if word not in names:
@@ -73,6 +75,13 @@ def main():
             add(handlers, handler)
         if word:
             add(ids, word)
+        data = widget.get("data")
+        if data:  # a chart: its values named to page, taken up by the script with their count
+            add(charts, data)
+            if word:
+                path = "." + re.sub(r"[^A-Za-z0-9_]", "_", word)
+                lines.append(f"    # {word}: a chart of the values {data}, the script's to take up: chart {path} -id {word} -count <places>")
+            return
         command = command_of(widget, looks)
         if (value or (handler and command in COMMANDED)) and not word:
             fail(f"{page_path}: a {widget.get('kind')} with a value or a handler and no id: give it an id to take it up")
@@ -98,7 +107,8 @@ def main():
     out = [f"# Made from {os.path.basename(page_path)} by dgx_ui_tcl_page.py of dgx-ui: not to be edited.",
            f"# {name}: the page loaded by dgx-ui, its widgets of ids taken up by their paths.",
            f"proc {name} {{}} {{",
-           f"    page {quoted(text)} {quoted(' '.join(values))} {quoted(' '.join(ids))} {quoted(' '.join(handlers))}"] + lines + ["}", ""]
+           f"    page {quoted(text)} {quoted(' '.join(values))} {quoted(' '.join(ids))} {quoted(' '.join(handlers))}" +
+           (f" {quoted(' '.join(charts))}" if charts else "")] + lines + ["}", ""]
     made = "\n".join(out)
     try:
         with open(out_path, encoding="utf-8") as old:

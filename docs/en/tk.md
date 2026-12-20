@@ -288,6 +288,15 @@ thermostat                                     ;# the page loaded, its widgets o
 So the look of a page is drawn in the builder, and its logic is written in Tcl in place of C. The calls
 `page` and `-id` that the procedure makes are in [the API](api.md#dgx_ui_tclh).
 
+A chart of the page is left to the script, as only the script knows how many places its values have; the procedure
+says so in a comment. After the procedure, the script takes it up and pushes its values:
+
+```tcl
+dashboard                                      ;# the page of the Dashboard example loaded
+chart .graph -id graph -count 60 -mode sweep   ;# its chart, the page's series, sixty places
+.graph push [list 18]
+```
+
 ## A program with its own interpreter
 
 A program that keeps an interpreter of its own, with commands of its own in C, gives it to the loop by `tcl` in place

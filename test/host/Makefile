@@ -285,12 +285,18 @@ $(TCL_OUT)/page/thermostat.tcl: $(ROOT)/examples/thermostat/main/thermostat.json
 $(TCL_OUT)/thermostat_json.dgxt: tcl/thermostat_json.tcl $(TCL_OUT)/page/thermostat.tcl $(ROOT)/src/tcl/dgx_ui_cmds.tcmd $(TCL_OUT)/dgx_tclc
 	$(TCL_OUT)/dgx_tclc -c $(ROOT)/src/tcl/dgx_ui_cmds.tcmd -g -o $@ $(TCL_OUT)/page/thermostat.tcl tcl/thermostat_json.tcl
 
+$(TCL_OUT)/page/dashboard.tcl: $(ROOT)/examples/dashboard/main/dashboard.json $(ROOT)/examples/dashboard/main/dashboard_look.json $(ROOT)/tools/dgx_ui_tcl_page.py
+	mkdir -p $(TCL_OUT)/page
+	python3 $(ROOT)/tools/dgx_ui_tcl_page.py $< $@ $(ROOT)/examples/dashboard/main/dashboard_look.json
+$(TCL_OUT)/dashboard_json.dgxt: tcl/dashboard_json.tcl $(TCL_OUT)/page/dashboard.tcl $(ROOT)/src/tcl/dgx_ui_cmds.tcmd $(TCL_OUT)/dgx_tclc
+	$(TCL_OUT)/dgx_tclc -c $(ROOT)/src/tcl/dgx_ui_cmds.tcmd -g -o $@ $(TCL_OUT)/page/dashboard.tcl tcl/dashboard_json.tcl
+
 $(BUILD)/test_tcl: test_tcl.c check.h $(ROOT)/src/tcl/dgx_ui_tcl.c $(ROOT)/include/dgx_ui_tcl.h $(TCL_OUT)/dgx_ui_cmds_tcl.c $(PAINT) $(wildcard $(ROOT)/include/*.h $(ROOT)/src/*.h)
 	$(CC) $(CFLAGS) -std=gnu11 $(WARN) $(CPPFLAGS) $(DGX_HOST_CPPFLAGS_TCL) $(DGX_FLAGS) -I$(TCL_OUT) -o $@ test_tcl.c $(ROOT)/src/tcl/dgx_ui_tcl.c \
 		$(TCL_OUT)/dgx_ui_cmds_tcl.c $(PAINT) $(DGX_SRCS) $(DGX_HOST_SRCS_TCL) -lm
 
 TCL_PAGES := thermostat controls_page dashboard menu
-run-test_tcl: $(BUILD)/test_tcl $(addprefix $(TCL_OUT)/,$(addsuffix .dgxt,$(TCL_PAGES))) $(TCL_OUT)/thermostat_json.dgxt $(foreach p,$(TCL_PAGES),$(ROOT)/examples/$(p)/main/$(p).json)
+run-test_tcl: $(BUILD)/test_tcl $(addprefix $(TCL_OUT)/,$(addsuffix .dgxt,$(TCL_PAGES))) $(TCL_OUT)/thermostat_json.dgxt $(TCL_OUT)/dashboard_json.dgxt $(foreach p,$(TCL_PAGES),$(ROOT)/examples/$(p)/main/$(p).json)
 	timeout 120 $(BUILD)/test_tcl $(TCL_OUT) $(ROOT)/examples
 
 # dgx_ui_c against the loader (test_generate.py): the tool built into this build by tools/dgx_ui_c.py, the one way it
