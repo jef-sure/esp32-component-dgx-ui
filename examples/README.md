@@ -13,3 +13,5 @@
 | [dashboard](dashboard) | a page of the builder's pool: four numbers at a glance, the first with a graph drawn by a look of the program's own |
 | [menu](menu) | a page of the builder's pool: six buttons of pictures, one opening a second page with no code |
 | [weather](weather) | a page of the builder's pool: the temperature, the humidity and the CO2 of a sensor of the board; it needs the sensor calls of boards, not released yet, and stays out of the package until then |
+| [tcl_hello](tcl_hello) | a program in Tcl alone: the thermostat as one script, on the appearance dgx-ui brings |
+| [tcl_look](tcl_look) | the same script on colours, styles and a font of its own, which the builder edits |

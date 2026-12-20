@@ -1,0 +1,28 @@
+{
+  "dgx-ui": 1,
+  "name": "default_look",
+  "colors": {"paper": "#12161e", "ink": "#e8e8de", "fill": "#2c3c56", "border": "#44556a", "accent": "#f0a03c", "dim": "#9aa7b8"},
+  "styles": {
+    "text": {"fonts": ["text"], "flags": ["middle"]},
+    "centre": {"fonts": ["text"], "align": "center", "flags": ["middle"]},
+    "small": {"fonts": ["small"], "align": "center"},
+    "mid": {"fonts": ["mid"], "align": "center"},
+    "large": {"fonts": ["large"], "align": "center"}
+  },
+  "looks": {
+    "accent": {"draw": "text", "params": {"ink": "accent", "paper": null}},
+    "dim": {"draw": "text", "params": {"ink": "dim", "paper": null}},
+    "card": {"draw": "frame", "fill": "paper", "params": {"border": "border", "width": 1}},
+    "button": {"draw": "button", "params": {"face": "fill", "pressed": "border", "focused": "ink", "disabled": "paper", "ink": "ink", "ink_disabled": "dim", "shadow": "paper", "depth": 0}},
+    "choice": {"draw": "choice", "params": {"face": "fill", "pressed": "border", "focused": "ink", "disabled": "paper", "ink": "ink", "ink_disabled": "dim", "shadow": "paper", "depth": 0, "chosen": "accent", "chosen_ink": "paper"}},
+    "dropdown": {"draw": "dropdown", "params": {"face": "fill", "pressed": "border", "focused": "ink", "disabled": "paper", "ink": "ink", "ink_disabled": "dim", "arrow": "dim"}},
+    "switch": {"draw": "switch", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border"}},
+    "slider": {"draw": "slider", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border", "track_h": 6}},
+    "dial": {"draw": "ring_dial", "params": {"fill": "accent", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
+    "level": {"draw": "level", "params": {"fill": "accent", "track": "fill", "from": "left"}},
+    "chart": {"draw": "chart", "params": {"paper": null, "field": "paper", "grid": "fill", "axis": "border", "ink": "dim",
+                                          "color1": "accent", "color2": "ink", "color3": "dim", "color4": "border",
+                                          "axes": ["left", "bottom"], "legend": "top", "width": 2, "area": 72, "soft": true,
+                                          "font": "small"}}
+  }
+}

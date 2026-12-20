@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 10,
+  "name": "Tcl: an appearance of its own",
+  "say": "The thermostat of Tcl on colours, styles and a font of its own, which the builder edits.",
+  "code": "main/app.tcl as before; main/look.json gives its colours and styles, and the CMakeLists the size of the font big.",
+  "least": [320, 240]
+}

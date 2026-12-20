@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 9,
+  "name": "Tcl: a thermostat",
+  "say": "The thermostat written as a script of Tcl alone, on the appearance dgx-ui brings.",
+  "code": "The whole program is main/app.tcl: its widgets, the dial's handler and a loop of a second.",
+  "least": [320, 240]
+}

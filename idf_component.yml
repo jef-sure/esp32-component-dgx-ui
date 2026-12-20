@@ -48,6 +48,7 @@ files:
     - "idf_component.yml"
     - "CMakeLists.txt"
     - "project_include.cmake"  # dgx_ui_tree() and dgx_ui_names(): descriptions made C at build time
+    - "looks/default_look.json"  # the appearance of a program of dgx_ui_tcl_program() that names none
     - "Kconfig"  # CONFIG_DGX_UI_HATCH: the hatched fill of a screen of 1 bit
     - "host/**/*.mk"  # dgx-ui built on the computer with make, beside DGX's host/dgx_host.mk
     - "src/**/*.c"
@@ -221,6 +222,25 @@ files:
     - "examples/menu/main/art/timer.png"
     - "examples/menu/main/art/settings.png"
     - "examples/menu/script.txt"
+    - "examples/tcl_hello/.gitignore"
+    - "examples/tcl_hello/CMakeLists.txt"
+    - "examples/tcl_hello/README.md"
+    - "examples/tcl_hello/example.json"
+    - "examples/tcl_hello/sdkconfig.defaults"
+    - "examples/tcl_hello/main/CMakeLists.txt"
+    - "examples/tcl_hello/main/idf_component.yml"
+    - "examples/tcl_hello/main/main.c"
+    - "examples/tcl_hello/main/app.tcl"
+    - "examples/tcl_look/.gitignore"
+    - "examples/tcl_look/CMakeLists.txt"
+    - "examples/tcl_look/README.md"
+    - "examples/tcl_look/example.json"
+    - "examples/tcl_look/sdkconfig.defaults"
+    - "examples/tcl_look/main/CMakeLists.txt"
+    - "examples/tcl_look/main/idf_component.yml"
+    - "examples/tcl_look/main/main.c"
+    - "examples/tcl_look/main/app.tcl"
+    - "examples/tcl_look/main/look.json"
     - "README.md"
     - "README-ru.md"
     - "docs/en/*.md"

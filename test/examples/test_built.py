@@ -70,8 +70,15 @@ def component_copy(work, folder, name):
     examples, documents and what was built left out. Made once in the work dir."""
     copy = pathlib.Path(work) / "components" / name
     if not copy.is_dir():
-        shutil.copytree(folder, copy, ignore=shutil.ignore_patterns(".git", "build", "build-*", "build_*", "managed_components", "test", "examples", "docs",
-                                                                     "node_modules", "dist", "*.ppm"))
+        files = shutil.ignore_patterns("*.ppm")
+        folders = shutil.ignore_patterns(".git", "build", "build-*", "build_*", "managed_components", "test", "examples", "docs", "node_modules", "dist")
+
+        def left_out(where, names):
+            """What a build left and what a program needs not: folders by their names (DGX's src/tcl/build_all.c is a
+            source, not a build), files by theirs."""
+            return files(where, names) | {name for name in folders(where, names) if os.path.isdir(os.path.join(where, name))}
+
+        shutil.copytree(folder, copy, ignore=left_out)
     return copy
 
 

@@ -4,7 +4,8 @@ test_texts.py: tools/dgx_ui_texts.py, the texts of the pages that go to a font: 
 of the appearance, to the fonts of each variant of it; a font of C given by a names file; a text of no appearance and one
 of a style of the program's to every font, every text to a font no style has; a font of icons, --icons, the icons of
 the texts alone; names and words of a description to none;
-the file written only when it changes, the stamp always; the refusals. The builder's own reading, the same rule, is held
+the lines of a script of Tcl, -s, to every font, its comments left out; the file written only when it changes, the stamp
+always; the refusals. The builder's own reading, the same rule, is held
 to it by test/editor/test_store.js.
 """
 import json
@@ -71,6 +72,14 @@ with tempfile.TemporaryDirectory(prefix="dgx-ui-texts-") as work:
     check(run("other", "-p", iconic, "-a", iconic_look) == ["\ue1ff", "21 \uf87e %", "\U000f0001", "no icon"], "without --icons, a font no style has: every text whole")
     odd = write("odd.json", {"dgx-ui": 1, "tree": {"kind": "box", "text": 5, "children": ["x", 7, {"kind": "label", "text": "a\nb", "style": 3}]}})
     check(run("timer", "-p", odd, "-a", look) == ["a", "b"], "values of other types passed by, a text of two lines kept")
+
+    # a script of Tcl, -s: its lines but the comments, to every font, whatever the styles; a font of icons, its icons alone
+    script = write("app.tcl", '# Zz a comment\n  # Yy another\nlabel .state -text "Idle°" ;# Qq after\nset wanted 220\n\nlabel -text ""\n')
+    check(run("timer", "-s", script) == ['label .state -text "Idle°"', "set wanted 220", 'label -text ""'], "-s: the lines of a script, comments left out")
+    check(run("timer", *both, "-s", script) == ["12:34", "own", 'label .state -text "Idle°"', "set wanted 220", 'label -text ""'],
+          "-s beside a page: the script's lines go to a font a style has too")
+    check(run("icons", "--icons", "-s", script) == [""], "-s with --icons: the icons alone")
+    check(run("timer", "-s", os.path.join(work, "none.tcl")).startswith("dgx_ui_texts.py:"), "-s of no file: refused")
 
     out, stamp = os.path.join(work, "out.txt"), os.path.join(work, "out.stamp")
     run("timer", *both)

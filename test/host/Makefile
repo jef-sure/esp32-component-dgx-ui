@@ -557,8 +557,9 @@ check-lists:
 	@echo "the lists of sources: whole"
 
 # the public headers read by a C++ compiler, as a program in C++ (Arduino) includes them; those of FreeRTOS's queues
-# and esp_timer, which the stubs of DGX do not have, are read by the C++ file of the ESP-IDF build check instead
-HEADERS := $(filter-out %/dgx_ui_post.h %/dgx_ui_ticker.h %/dgx_ui_run.h,$(wildcard $(ROOT)/include/*.h))
+# and esp_timer, which the stubs of DGX do not have, are read by the C++ file of the ESP-IDF build check instead.
+# dgx_ui_tcl_main.h is the main.c of a program of dgx_ui_tcl_program(), built by the examples tcl_hello and tcl_look
+HEADERS := $(filter-out %/dgx_ui_post.h %/dgx_ui_ticker.h %/dgx_ui_run.h %/dgx_ui_tcl_main.h,$(wildcard $(ROOT)/include/*.h))
 CXX_DI  := $(if $(DGX_DI),-I$(DGX_DI)/include)
 
 check-cxx: cxx_uses.cpp

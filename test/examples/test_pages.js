@@ -7,7 +7,9 @@
  * "scroll" holds is held across the screen alone, as it lies below the window when it is scrolled out; at 320 x 240 the
  * box has more than it shows, or it would not be there. A clock's time, as the page is loaded and before the program
  * sets any, reads as hours and minutes. Every file of an example that git knows is in the package, a line of "include"
- * of idf_component.yml, but those of an example HELD_OUT. With no example the check holds over nothing.
+ * of idf_component.yml, but those of an example HELD_OUT. A program in Tcl, dgx_ui_tcl_program(), has its appearance taken
+ * too, LOOK's or the one dgx-ui brings, and its pages, PAGE's, are held as the others. With no example the check holds
+ * over nothing.
  */
 'use strict';
 const fs = require('fs');
@@ -33,6 +35,16 @@ function callsOf(text) {
     const words = (call) => [...clean.matchAll(new RegExp(`(?<![A-Za-z0-9_])${call}\\s*\\(([^)]*)\\)`, 'g'))].map((one) => one[1].trim().split(/\s+/));
     const withNames = (one) => ({ file: one[0], names: one.includes('NAMES') ? one[one.indexOf('NAMES') + 1] : null });
     const fit = /(?<![A-Za-z0-9_])dgx_fonts_scale\s*\(\s*FIT\s+([0-9]+)\s+([0-9]+)\s+FRACTION\s*\)/.exec(clean);
+    // a program in Tcl: its appearance LOOK names, else the one dgx-ui brings; its pages PAGE names; FIT 320 240 FRACTION
+    // when the list declares no scale
+    const tcl = words('dgx_ui_tcl_program')[0];
+    if (tcl) {
+        const after = (word) => (tcl.includes(word) ? tcl.indexOf(word) + 1 : -1);
+        const pages = [];
+        for (let k = after('PAGE'); k > 0 && k < tcl.length && tcl[k] !== 'LOOK'; ++k) pages.push(tcl[k]);
+        const look = after('LOOK') > 0 ? tcl[after('LOOK')] : path.join(root, 'looks', 'default_look.json');
+        return { tcl: true, appearances: [{ file: look, names: null }], trees: pages.map((file) => ({ file, names: null })), frame: fit ? [+fit[1], +fit[2]] : [320, 240] };
+    }
     return { appearances: words('dgx_ui_appearance').map(withNames), trees: words('dgx_ui_tree').map(withNames), frame: fit ? [+fit[1], +fit[2]] : null };
 }
 
@@ -84,7 +96,11 @@ function packaged(manifest) {
     for (const key of keys) {
         const main = path.join(pool, key, 'main');
         const calls = callsOf(fs.readFileSync(path.join(main, 'CMakeLists.txt'), 'utf8'));
-        check(calls.trees.length > 0, `${key}: a page made by dgx_ui_tree()`);
+        check(calls.tcl || calls.trees.length > 0, `${key}: a page made by dgx_ui_tree()`);
+        if (calls.tcl) { // the appearance of a program in Tcl taken, whether a page of JSON is drawn on it or the script's
+            const look = calls.appearances[0].file;
+            check(preview.appearance(fs.readFileSync(path.resolve(main, look), 'utf8'), null).code === 0, `${key}: its appearance, ${look}, taken`);
+        }
         check(calls.frame !== null, `${key}: its page in points of a frame, dgx_fonts_scale(FIT <width> <height> FRACTION)`);
         for (const [width, height] of SCREENS) {
             const unit = calls.frame ? unitOn(calls.frame, width, height) : 1;
@@ -95,7 +111,7 @@ function packaged(manifest) {
                 preview.names(names);
                 // the appearance on its own names file, or by the rule when its call names none, as the builder loads it
                 const made = calls.appearances[0];
-                const look = made ? fs.readFileSync(path.join(main, made.file), 'utf8') : null;
+                const look = made ? fs.readFileSync(path.resolve(main, made.file), 'utf8') : null;
                 const appearance = look === null ? (preview.appearance(null), { code: 0 })
                     : preview.appearance(look, made.names ? fs.readFileSync(path.join(main, made.names), 'utf8') : null);
                 check(appearance.code === 0, `${at}: the appearance taken: ${JSON.stringify(appearance)}`);
