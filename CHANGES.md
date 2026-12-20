@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.21 - 2026-12-21
 
 - A program in Tcl builds for the computer too: `dgx_ui_run.h` with `CONFIG_DGX_ENABLE_TCL` stopped the build for the
   linux target of ESP-IDF.

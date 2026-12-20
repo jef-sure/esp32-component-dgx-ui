@@ -71,7 +71,7 @@ while 1 {
 всякий раз, когда палец сдвинул регулятор.
 
 `-look dial`, `-style small` и прочие называют облики и стили оформления страницы —
-[`thermostat_look.json`](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.20/examples/thermostat/main/thermostat_look.json)
+[`thermostat_look.json`](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/thermostat/main/thermostat_look.json)
 из примера thermostat, где та же страница сделана в построителе.
 
 ## Сборка
