@@ -108,6 +108,10 @@ def chance_appearance(rand, name, every=False):
             return "[" + ", ".join(f"[{rand.randint(-1000, 1000)}, {a_color(False)}]" for _ in range(rand.randrange(0, 4))) + "]"
         if kind == PICTURE:
             return '"card"'  # of 9; "one" of 1 is short of what "nine" needs, which the spoiled cases reach
+        if kind == FLAGS:
+            return "[" + ", ".join(f'"{w}"' for w in field["words"] if rand.random() < 0.5) + "]"
+        if kind == FONT:
+            return '"small"'  # a bitmap font of the names file: a chart's labels
         raise ValueError(kind)
 
     looks = []

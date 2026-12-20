@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "dgx_ui.h"
+#include "dgx_ui_chart.h"
 #include "dgx_ui_paint.h"
 #include "dgx_ui_text.h"
 
@@ -16,6 +17,7 @@ extern const dgx_ui_picture_t dot[1], dots[2];
 extern dgx_ui_text_style_t    text, small;
 extern const dgx_ui_look_t    mine; /* a look of the program's own */
 extern dgx_ui_t               settings;
+extern dgx_ui_chart_data_t    day; /* a chart's values */
 extern int                    title_index, slider_index, less_index, go_index;
 
 void saved(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx);

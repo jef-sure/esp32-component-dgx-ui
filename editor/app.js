@@ -28,11 +28,16 @@ const dgxUiBuilderMount = (() => {
     // the names a person reads for the words of the format: the kinds of widgets, and the looks and draws of the library;
     // a list shows the name and, after it, the word the file holds
     const KIND_WORDS = { box: 'Box', frame: 'Frame', label: 'Label', picture: 'Picture', icon: 'Icon', list: 'List', switch: 'Switch',
-                         slider: 'Slider', button: 'Button', input: 'Input field', dropdown: 'Dropdown', own: 'The program\'s own', radio: 'Radio button' };
+                         slider: 'Slider', button: 'Button', input: 'Input field', dropdown: 'Dropdown', own: 'The program\'s own', radio: 'Radio button',
+                         chart: 'Chart' };
     // the kinds of the palette, by what they are for; a kind of the format in none is put under the last
     const PALETTE = { text: ['label', 'input'], controls: ['button', 'switch', 'radio', 'slider', 'dropdown', 'list'], pictures: ['picture', 'icon'],
-                      layout: ['box', 'frame', 'own'] };
-    const PALETTE_WORDS = { text: 'Text', controls: 'Controls', pictures: 'Pictures', layout: 'Layout' };
+                      values: ['chart'], layout: ['box', 'frame', 'own'] };
+    const PALETTE_WORDS = { text: 'Text', controls: 'Controls', pictures: 'Pictures', values: 'Values', layout: 'Layout' };
+    // the elements of the palette that are no kind of their own: a kind with keys of a start, a chart an "own" of the look
+    // chart with a series and the name of its values
+    const ELEMENTS = { chart: { kind: 'own', keys: { look: 'chart', data: 'chart_values', want: ['100%', 80],
+                                                     series: [{ name: 'Values', kind: 'line' }] } } };
     // a small drawing of each kind for the palette, 28 by 20
     const KIND_ICONS = {
         label: '<text x="14" y="15" text-anchor="middle" font-size="13" fill="currentColor" font-family="system-ui">Aa</text>',
@@ -48,6 +53,7 @@ const dgxUiBuilderMount = (() => {
         box: '<rect x="4" y="3" width="20" height="14" fill="none" stroke="currentColor" stroke-dasharray="3 2"/>',
         frame: '<rect x="4" y="3" width="20" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
         own: '<text x="14" y="15" text-anchor="middle" font-size="13" fill="currentColor" font-family="ui-monospace,monospace">{ }</text>',
+        chart: '<path d="M4 3v14h21" fill="none" stroke="currentColor"/><path d="M5 14l5-5 4 3 5-7 5 4" fill="none" stroke="currentColor" stroke-width="1.5"/>',
     };
     // the tabs of the pane beside the panel: the widget selected, the page's files, its appearance, its names file
     const TAB_WORDS = { properties: 'Widget', page: 'Page', appearance: 'Appearance', names: 'Names' };
@@ -57,15 +63,16 @@ const dgxUiBuilderMount = (() => {
                          lines: 'Several lines of text', hand_lines: 'Handwriting', button: 'Button', picture_button: 'Button with a picture',
                          choice: 'Radio or switch as a button',
                          switch: 'Switch', checkbox: 'Checkbox', radio: 'Radio button', slider: 'Slider', list: 'List', dropdown: 'Dropdown',
-                         input: 'Input field', level: 'Level bar', ring: 'Ring scale', ring_dial: 'Dial', picture: 'Picture, 1 bit', indexed: 'Picture, 4 or 8 bits',
+                         input: 'Input field', level: 'Level bar', ring: 'Ring scale', ring_dial: 'Dial', chart: 'Chart', picture: 'Picture, 1 bit', indexed: 'Picture, 4 or 8 bits',
                          rgb565: 'Picture, 16 bits', soft_picture: 'Picture with soft edges', spinner: 'Spinner' };
     // the properties of a widget by their names for a person, the key of the file in the title; a key not here shows itself
     const FIELD_WORDS = { kind: 'Kind', id: 'Name for the program', flags: 'Layout and behaviour', state: 'At the start', look: 'Look',
                           style: 'Text style', text: 'Text', text_size: 'Text buffer, bytes', lines: 'Lines', value: 'Value', picture: 'Picture',
                           min: 'Least', max: 'Greatest', step: 'Step', tag: 'Tag', pad: 'Padding', gap: 'Gap', at: 'Place', want: 'Size',
-                          on_event: 'Events', tick_ms: 'Tick, ms', take: 'Messages', ctx: 'Data for the function', editor: 'Notes of the editors' };
+                          on_event: 'Events', tick_ms: 'Tick, ms', take: 'Messages', ctx: 'Data for the function', editor: 'Notes of the editors',
+                          data: 'The chart\'s values', series: 'Series' };
     // the properties grouped by what a person is doing; a key of no group goes into Other, after them
-    const FIELD_GROUPS = { content: ['text', 'style', 'lines', 'picture', 'value', 'min', 'max', 'step'], layout: ['flags', 'at', 'want', 'pad', 'gap'],
+    const FIELD_GROUPS = { content: ['text', 'style', 'lines', 'picture', 'value', 'data', 'series', 'min', 'max', 'step'], layout: ['flags', 'at', 'want', 'pad', 'gap'],
                            look: ['look', 'state'], code: ['id', 'on_event', 'tick_ms', 'take', 'ctx', 'tag', 'text_size'] };
     const GROUP_WORDS = { content: 'Content', layout: 'Layout', look: 'Look', code: 'For the program’s code', other: 'Other' };
     // what is set for the program's code, said in the heading of its folded group
@@ -96,7 +103,13 @@ const dgxUiBuilderMount = (() => {
                           tick_ms: 'every so many ms its on_event is told DGX_UI_EVENT_TICK',
                           take: 'the program\'s function the messages of the loop are given to',
                           ctx: 'what the program\'s function is given with each event',
-                          editor: 'kept by the tools that edit the page; the board reads nothing of it' };
+                          editor: 'kept by the tools that edit the page; the board reads nothing of it',
+                          data: 'the program\'s dgx_ui_chart_data_t that holds the values of the series',
+                          series: 'the lines of the chart: each its name in the legend, how it is drawn, its scale' };
+    // a series of a chart, its words as a person reads them
+    const SERIES_KIND_WORDS = { line: 'line', curve: 'curve', bars: 'bars' };
+    const SERIES_FLAG_WORDS = { area: 'area', right: 'right scale', hidden: 'hidden' };
+    const SERIES_FLAG_HINTS = { area: 'the area under the line filled', right: 'the values of the scale on the right', hidden: 'not drawn, nor counted in a scale' };
     // the words of flags and of the state, as a person reads them, the word of the file in the title
     const FLAG_WORDS = { column: 'in a column', row: 'in a row', stretch: 'to the full width', rest: 'take the rest', relative: 'from the touch',
                          drag: 'dragged', canvas: 'a canvas of its own', repeat: 'repeat while held', scroll: 'scrolled', swipe: 'swiped',
@@ -293,11 +306,12 @@ const dgxUiBuilderMount = (() => {
             watch(() => store.palette, (open) => open && (into.value = true));
             const goesInto = computed(() => canInto.value && (into.value || !canAfter.value));
             const paletteKinds = computed(() => {
-                const kinds = store.format?.kinds ?? [], placed = Object.values(PALETTE).flat();
+                const kinds = [...(store.format?.kinds ?? []), ...Object.keys(ELEMENTS).filter((one) => store.format?.kinds.includes(ELEMENTS[one].kind))];
+                const placed = Object.values(PALETTE).flat();
                 return Object.entries(PALETTE).map(([group, list], k, all) => ({ group, kinds: [...list.filter((one) => kinds.includes(one)),
                     ...(k === all.length - 1 ? kinds.filter((one) => !placed.includes(one)) : [])] }));
             });
-            const pick = (kind) => store.addChild(kind, goesInto.value ? 'into' : 'after') && (store.palette = false);
+            const pick = (kind) => store.addChild(ELEMENTS[kind]?.kind ?? kind, goesInto.value ? 'into' : 'after', ELEMENTS[kind]?.keys) && (store.palette = false);
             const onKey = (event) => {
                 if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                     event.preventDefault();
@@ -1043,6 +1057,17 @@ const dgxUiBuilderMount = (() => {
                 return text === '' ? store.removeKey(props.field.key) : store.setKey(props.field.key, text, fold());
             };
             const one = (value) => JSON.stringify(value);
+            // a chart's series: the list as the page has it, each changed as a whole list written again
+            const seriesList = computed(() => (Array.isArray(props.field.value) ? props.field.value : []));
+            const setSeries = (k, key, value) => {
+                const list = seriesList.value.map((series) => ({ ...series }));
+                if (value === '' || value === false) delete list[k][key];
+                else list[k][key] = value;
+                store.setKey('series', list, fold());
+            };
+            const setDecimals = (k, typed) => (typed === '' ? setSeries(k, 'decimals', '') : /^[0-9]$/.test(typed) && setSeries(k, 'decimals', Number(typed)));
+            const addSeries = () => store.setKey('series', [...seriesList.value, { name: '', kind: 'line' }]);
+            const removeSeries = (k) => store.setKey('series', seriesList.value.filter((_, at) => at !== k));
             const hint = computed(() => (entry.value ? `${entry.value.min} … ${entry.value.max}` + (entry.value.percent
                 ? words.t(', or {0}% … {1}%', entry.value.percent.min, entry.value.percent.max) : '') : ''));
             // the flags that work on the widget as it stands: a box's laying of what it holds, a slider's, a button's, its
@@ -1082,7 +1107,8 @@ const dgxUiBuilderMount = (() => {
             });
             return { ...words, entry, rawText, pairText, fold, unitOf, numberText, typeNumber, typePair, setUnit, names, choice, choose, typeName, one, hint, offered, flagWord, wordHint, idle,
                      NEW_NAME, NULL_NAME, ABSENT, NULL_WORDS, IMPORT_PNG, looks, absentText, textBytes, idNote, tickNote, unused, shownWrong, control, pairWord,
-                     importing, namesName, choosingIcon, iconNames, ICON_FONTS };
+                     importing, namesName, choosingIcon, iconNames, ICON_FONTS, seriesList, setSeries, setDecimals, addSeries, removeSeries,
+                     SERIES_KIND_WORDS, SERIES_FLAG_WORDS, SERIES_FLAG_HINTS };
         },
         template: `
             <div class="field" :data-key="field.key" :class="{ foreign: !entry, absent: !field.present, unused: !!unused }">
@@ -1144,6 +1170,22 @@ const dgxUiBuilderMount = (() => {
                     <input type="text" :id="control" :value="typeof field.value === 'string' ? field.value : ''" :list="'dgx-ui-builder-ids'"
                            @input="$event.target.value === '' ? store.removeKey('id') : store.setKey('id', $event.target.value, fold())">
                     <datalist id="dgx-ui-builder-ids"><option v-for="name in store.tables.id ?? []" :key="name" :value="name"></option></datalist>
+                </span>
+                <span v-else-if="entry.type === 'series'" class="series">
+                    <span v-for="(series, k) in seriesList" :key="k" class="one-series">
+                        <input type="text" :id="k === 0 ? control : undefined" :value="series.name ?? ''" :placeholder="t('its name in the legend')"
+                               @input="setSeries(k, 'name', $event.target.value)">
+                        <select :value="series.kind ?? 'line'" @change="setSeries(k, 'kind', $event.target.value)">
+                            <option v-for="word in entry.series.kinds" :key="word" :value="word">{{ t(SERIES_KIND_WORDS[word] ?? word) }}</option></select>
+                        <label v-for="word in ['area', 'right', 'hidden']" :key="word" :title="t(SERIES_FLAG_HINTS[word])">
+                            <input type="checkbox" :checked="series[word] === true" @change="setSeries(k, word, $event.target.checked)">{{ t(SERIES_FLAG_WORDS[word]) }}</label>
+                        <input type="text" class="decimals" :value="series.decimals ?? ''" :placeholder="t('decimals')"
+                               :title="t('digits after the point of the labels of its scale: 254 with 1 is 25.4')" @input="setDecimals(k, $event.target.value)">
+                        <input type="text" class="unit" :value="series.unit ?? ''" :placeholder="t('unit')" :title="t('written after every label of its scale')"
+                               @input="setSeries(k, 'unit', $event.target.value)">
+                        <button class="remove" :disabled="seriesList.length < 2" :title="t('the series removed')" @click="removeSeries(k)">×</button>
+                    </span>
+                    <button v-if="seriesList.length < entry.series.most" @click="addSeries()">+ {{ t('a series') }}</button>
                 </span>
                 <code v-else class="value">{{ field.present ? one(field.value) : '' }}</code>
                 <button v-if="field.present && field.key !== 'kind'" class="remove" :title="t('the key removed')"
@@ -1242,7 +1284,7 @@ const dgxUiBuilderMount = (() => {
                 </span>
                 <span v-else-if="field.type === 'font'" class="name">
                     <input type="text" :value="typeof value === 'string' ? value : ''" list="dgx-ui-builder-fonts"
-                           @input="store.setLook(path, $event.target.value === '' ? undefined : $event.target.value, fold())">
+                           @input="store.setLook(path, $event.target.value === '' ? (field.null ? null : undefined) : $event.target.value, fold())">
                 </span>
                 <select v-else-if="field.type === 'hand'" :value="choice" @change="choose($event.target.value)">
                     <option :value="ABSENT">—</option>

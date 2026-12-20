@@ -101,6 +101,7 @@
 #include "dgx_ui_json.h"
 #include "dgx_ui_load.h"
 #include "dgx_ui_names.h"
+#include "dgx_ui_chart.h"
 #include "dgx_ui_paint.h"
 #include "dgx_ui_text.h"
 
@@ -717,7 +718,7 @@ static void write_program(const char *directory, bool appearance_alone, bool hea
     if (!o.file) fail_out("%s: %s", path, strerror(errno));
     free(folder);
     out_head(&o, base_name(path));
-    out(&o, "#pragma once\n\n#include <stdbool.h>\n#include <stdint.h>\n\n#include \"dgx_ui.h\"\n#include \"dgx_ui_text.h\"\n");
+    out(&o, "#pragma once\n\n#include <stdbool.h>\n#include <stdint.h>\n\n#include \"dgx_ui.h\"\n#include \"dgx_ui_chart.h\"\n#include \"dgx_ui_text.h\"\n");
     const bool fonts = !headers_given && appearance_alone && !appearance_tables[A_FONT].from_file && appearance_tables[A_FONT].count;
     if (fonts) out(&o, "#if __has_include(\"dgx_fonts.h\")\n#include \"dgx_fonts.h\" /* the fonts of the project's dgx_font_need(): dgx_font_<name> */\n#endif\n");
     out(&o, "\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n");
@@ -726,10 +727,10 @@ static void write_program(const char *directory, bool appearance_alone, bool hea
         for (int table = 0; table < TABLES; ++table) {
             if (tables[table].from_file) continue;
             const bool functions = table == T_ON_EVENT || table == T_TAKE;
-            if (!functions && table != T_VALUE && table != T_STYLE && table != T_PICTURE && table != T_LOOK) continue;
+            if (!functions && table != T_VALUE && table != T_STYLE && table != T_PICTURE && table != T_LOOK && table != T_CTX) continue;
             for (int k = 0; k < tables[table].count; ++k) {
                 const entry_t *e = &tables[table].entries[k];
-                if (!e->ruled || !e->c) continue;
+                if (!e->ruled || !e->c || (table == T_CTX && !e->data)) continue; /* of the contexts, a chart's values alone */
                 const char *c = e->c[0] == '&' ? e->c + 1 : e->c;
                 if (!c_name(c, false) || strncmp(c, "dgx_ui_", 7) == 0 || (default_style && strcmp(e->c, default_style) == 0)) continue;
                 if (table == T_ON_EVENT) out(&o, "\nvoid %s(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx);", c);
@@ -737,6 +738,7 @@ static void write_program(const char *directory, bool appearance_alone, bool hea
                 else if (table == T_VALUE) out(&o, "\nextern int32_t %s;", c);
                 else if (table == T_STYLE) out(&o, "\nextern dgx_ui_text_style_t %s;", c);
                 else if (table == T_LOOK) out(&o, "\nextern const dgx_ui_look_t %s;", c);
+                else if (table == T_CTX) out(&o, "\nextern dgx_ui_chart_data_t %s;", c);
                 else out(&o, "\nextern const dgx_ui_picture_t %s[];", c);
             }
         }
@@ -793,7 +795,7 @@ static void write_c(const dgx_ui_t *ui, int root, const char *directory, const c
         if (picture_of_file(k)) picture_used[k] = any_file = true;
     }
     refuse_undrawn_pictures(ui, order, laid);
-    out(&c_file, "#include <stdint.h>\n#include <string.h>\n\n#include \"dgx_ui.h\"\n#include \"dgx_ui_load.h\"\n#include \"dgx_ui_paint.h\"\n#include \"dgx_ui_text.h\"\n");
+    out(&c_file, "#include <stdint.h>\n#include <string.h>\n\n#include \"dgx_ui.h\"\n#include \"dgx_ui_chart.h\"\n#include \"dgx_ui_load.h\"\n#include \"dgx_ui_paint.h\"\n#include \"dgx_ui_text.h\"\n");
     if (any_file) out(&c_file, "#include \"dgx_assets.h\"\n#include \"dgx_ui_picture_file.h\"\n");
     for (int k = 0; k < header_count; ++k) out(&c_file, "#include \"%s\"\n", headers[k]);
     out(&c_file, "#include \"%s\"\n", base_name(h_path));
@@ -833,7 +835,32 @@ static void write_c(const dgx_ui_t *ui, int root, const char *directory, const c
         offsets += (w->flags & DGX_UI_SCROLL) && w->value && ((uintptr_t)w->value < (uintptr_t)value_stand || (uintptr_t)w->value >= (uintptr_t)(value_stand + tables[T_VALUE].count));
     }
     if (offsets) out(&c_file, "static int32_t          %s_offsets[%d];\n", prefix, offsets);
-    offsets = 0;
+    offsets    = 0;
+    int charts = 0;
+    /* the charts: their series and the values' context, as the loader laid them ("data", "series") */
+    static const char *const series_kinds[] = {"DGX_CHART_LINE", "DGX_CHART_CURVE", "DGX_CHART_BARS"};
+    for (int at = 0, chart = 0; at < laid; ++at) {
+        const dgx_ui_widget_t *w = dgx_ui_node(ui, order[at])->widget;
+        const dgx_ui_chart_t  *c = w->own;
+        if (!c) continue;
+        out(&c_file, "static const dgx_ui_chart_series_t %s_series_%d[%d] = {\n", prefix, chart, c->series_count);
+        for (int k = 0; k < c->series_count; ++k) {
+            const dgx_ui_chart_series_t *se = &c->series[k];
+            out(&c_file, "    {.name = ");
+            if (se->name) out_string(&c_file, se->name);
+            else out(&c_file, "NULL");
+            out(&c_file, ", .kind = %s, .flags = %s%s%s%s%s%s, .decimals = %u, .unit = ", series_kinds[se->kind], se->flags & DGX_CHART_AREA ? "DGX_CHART_AREA" : "",
+                (se->flags & DGX_CHART_AREA) && (se->flags & ~DGX_CHART_AREA) ? " | " : "", se->flags & DGX_CHART_RIGHT ? "DGX_CHART_RIGHT" : "",
+                (se->flags & DGX_CHART_RIGHT) && (se->flags & DGX_CHART_HIDDEN) ? " | " : "", se->flags & DGX_CHART_HIDDEN ? "DGX_CHART_HIDDEN" : "",
+                se->flags ? "" : "0", (unsigned)se->decimals);
+            if (se->unit) out_string(&c_file, se->unit);
+            else out(&c_file, "NULL");
+            out(&c_file, "},\n");
+        }
+        out(&c_file, "};\nstatic const dgx_ui_chart_t %s_chart_%d = {.series = %s_series_%d, .series_count = %u, .data = (dgx_ui_chart_data_t *)(%s)};\n", prefix,
+            chart, prefix, chart, (unsigned)c->series_count, c_of(T_CTX, (uintptr_t)c->data, (uintptr_t)ctx_stand, 1));
+        ++chart;
+    }
     out(&c_file, "\nstatic const dgx_ui_widget_t %s_widgets[%d] = {\n", prefix, laid);
     for (int at = 0; at < laid; ++at) {
         const dgx_ui_widget_t *w = dgx_ui_node(ui, order[at])->widget;
@@ -872,6 +899,7 @@ static void write_c(const dgx_ui_t *ui, int root, const char *directory, const c
         }
         if ((w->flags & DGX_UI_SCROLL) && w->value && ((uintptr_t)w->value < (uintptr_t)value_stand || (uintptr_t)w->value >= (uintptr_t)(value_stand + tables[T_VALUE].count)))
             out(&c_file, ", .value = &%s_offsets[%d]", prefix, offsets++);
+        else if (w->own) out(&c_file, ", .value = &((dgx_ui_chart_data_t *)(%s))->version", c_of(T_CTX, (uintptr_t)((const dgx_ui_chart_t *)w->own)->data, (uintptr_t)ctx_stand, 1));
         else if (w->value) out(&c_file, ", .value = %s", c_of(T_VALUE, (uintptr_t)w->value, (uintptr_t)value_stand, sizeof *value_stand));
         if (w->picture) out(&c_file, ", .picture = %s", c_of(T_PICTURE, (uintptr_t)w->picture, (uintptr_t)picture_stand, sizeof *picture_stand));
         if (w->text) out(&c_file, ", .text = &%s_texts[%d]", prefix, text_of[at]);
@@ -883,6 +911,7 @@ static void write_c(const dgx_ui_t *ui, int root, const char *directory, const c
             if (dgx_ui_node(again, order[at])->widget->ctx != w->ctx) out(&c_file, ", .ctx = %s", c_of(T_CTX, (uintptr_t)w->ctx, (uintptr_t)ctx_stand, 1));
             else out(&c_file, ", .ctx = (void *)(intptr_t)%d", (int)(intptr_t)w->ctx);
         }
+        if (w->own) out(&c_file, ", .own = (void *)&%s_chart_%d", prefix, charts++);
         out(&c_file, "},\n");
     }
     out(&c_file, "};\nstatic const int16_t %s_parents[%d] = {", prefix, laid);
@@ -952,7 +981,7 @@ static void write_tables(const char *directory, const char *const *headers, int 
     out_head(&c_file, base_name(c_path));
     bool any_file = false;
     for (int k = 0; k < tables[T_PICTURE].count; ++k) any_file |= picture_of_file(k);
-    out(&c_file, "#include <stdbool.h>\n#include <stddef.h>\n\n#include \"dgx_ui_load.h\"\n#include \"dgx_ui_paint.h\"\n%s", for_appearance ? "#include \"dgx_ui_appearance.h\"\n" : "");
+    out(&c_file, "#include <stdbool.h>\n#include <stddef.h>\n\n#include \"dgx_ui_chart.h\"\n#include \"dgx_ui_load.h\"\n#include \"dgx_ui_paint.h\"\n%s", for_appearance ? "#include \"dgx_ui_appearance.h\"\n" : "");
     if (any_file) out(&c_file, "#include \"dgx_assets.h\"\n#include \"dgx_ui_picture_file.h\"\n");
     for (int k = 0; k < header_count; ++k) out(&c_file, "#include \"%s\"\n", headers[k]);
     out(&c_file, "#include \"%s\"\n", base_name(h_path));
@@ -1226,7 +1255,7 @@ static void write_appearance(const char *directory, const char *const *headers, 
     out(&h_file, "\n#ifdef __cplusplus\n}\n#endif\n");
 
     out_head(&c_file, base_name(c_path));
-    out(&c_file, "#include <stdbool.h>\n#include <stddef.h>\n\n#include \"dgx_colors.h\"\n#include \"dgx_draw.h\"\n#include \"dgx_ui_appearance.h\"\n");
+    out(&c_file, "#include <stdbool.h>\n#include <stddef.h>\n\n#include \"dgx_colors.h\"\n#include \"dgx_draw.h\"\n#include \"dgx_ui_appearance.h\"\n#include \"dgx_ui_chart.h\"\n");
     for (int k = 0; k < header_count; ++k) out(&c_file, "#include \"%s\"\n", headers[k]);
     out(&c_file, "#include \"%s\"\n\n", base_name(h_path));
     /* a colour of DGX's by its first name there, DGX_ORANGE(DGX_RGB_24): the same number as its hex */
@@ -1262,7 +1291,10 @@ static void write_appearance(const char *directory, const char *const *headers, 
         out(&c_file, "static const %s %s_params_%d = {", library_draws[draw->library].type, p, k);
         for (int f = 0; f < described->field_count; ++f) {
             const dgx_ui_field_t *field = &described->fields[f];
-            const int32_t         value = field->kind == DGX_UI_FIELD_BANDS || field->kind == DGX_UI_FIELD_PICTURE || field->kind == DGX_UI_FIELD_PART ? 0 : field_number(base, field);
+            const int32_t         value = field->kind == DGX_UI_FIELD_BANDS || field->kind == DGX_UI_FIELD_PICTURE || field->kind == DGX_UI_FIELD_PART ||
+                                          field->kind == DGX_UI_FIELD_FONT
+                                              ? 0
+                                              : field_number(base, field);
             out(&c_file, "%s.%s = ", f ? ", " : "", field->name);
             switch (field->kind) {
             case DGX_UI_FIELD_COLOR:
@@ -1288,6 +1320,13 @@ static void write_appearance(const char *directory, const char *const *headers, 
                     fail_out("%s: the picture %s is of a file of DGX (@%s), which an appearance made C does not read yet: the program's C in its names line",
                              appearance_path, appearance_tables[A_PICTURE].entries[took - picture_stand].name, appearance_tables[A_PICTURE].entries[took - picture_stand].asset);
                 out(&c_file, "%s", appearance_tables[A_PICTURE].entries[took - picture_stand].c);
+                break;
+            }
+            case DGX_UI_FIELD_FONT: {
+                /* the names file's expression of the font, a chart's labels; NULL when none is said */
+                const dgx_font_t *font;
+                memcpy(&font, base + field->offset, sizeof font);
+                out(&c_file, "%s", font ? appearance_tables[A_FONT].entries[font - font_stand].c : "NULL");
                 break;
             }
             case DGX_UI_FIELD_PART: {

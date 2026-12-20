@@ -8,7 +8,7 @@ of pages and of appearances, their reader of JSON, what they share, the descript
 scrolling box's behaviour beside its description),
 compiled against dgx-ui's include/ and src/ and DGX's include/ and host/stubs/, which DGX's package
 carries for its build on a computer: no source of DGX, no library but C's. The words of the library's looks, which a
-description may name with no names file, are read from include/dgx_ui_paint.h into library_looks.h; the library's
+description may name with no names file, are read from include/dgx_ui_paint.h and include/dgx_ui_chart.h into library_looks.h; the library's
 draws and the types of their parameters from src/dgx_ui_params.c and src/dgx_ui_scroll.c into library_draws.h; the
 names of DGX's colours, in their order, from DGX's include/dgx_colors.h into library_colors.h, whose values the tool
 takes from DGX's own macros.
@@ -35,8 +35,10 @@ def fail(text):
 
 def library_looks():
     """LOOK(word) for each look of the library: the names of the declarations `extern const dgx_ui_look_t ...;`"""
-    with open(os.path.join(ROOT, "include", "dgx_ui_paint.h"), encoding="utf-8") as header:
-        text = header.read()
+    text = ""
+    for name in ("dgx_ui_paint.h", "dgx_ui_chart.h"):  # the chart's look in its own header, beside its data
+        with open(os.path.join(ROOT, "include", name), encoding="utf-8") as header:
+            text += header.read()
     words = set()
     for declaration in re.findall(r"^extern const dgx_ui_look_t [^;]*;", text, re.M):
         words.update(word for word in re.findall(r"dgx_ui_look_([a-z0-9_]+)", declaration) if word != "t")

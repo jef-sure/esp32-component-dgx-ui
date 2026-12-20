@@ -16,6 +16,7 @@ things in words of their own; their usual names are in [The words of these pages
 | [`dgx_ui_run.h`](#dgx_ui_runh) | the loop of a program of one tree, ready: its page, its appearance, the touch, its tickers |
 | [`dgx_ui_tcl.h`](#dgx_ui_tclh) | pages in the Tcl of DGX: the commands of dgx-ui as Tk writes its widgets, a page of JSON taken up |
 | [`dgx_ui_paint.h`](#dgx_ui_painth) | the painter, the looks and their parameters |
+| [`dgx_ui_chart.h`](#dgx_ui_charth) | a chart with axes and a legend: its series, its values, its look |
 | [`dgx_ui_dropdown.h`](#dgx_ui_dropdownh) | the list of a dropdown, opened as a popup |
 | [`dgx_ui_transition.h`](#dgx_ui_transitionh) | pages that change by a slide or a crossfade |
 | [`dgx_ui_stats.h`](#dgx_ui_statsh) | the statistics of painting: a pass measured |
@@ -1029,6 +1030,7 @@ The page [Pages in Tcl](tk.md) tells it as a guide, from a thermostat.
 | `scale` | a slider: its `-variable` from `-from` to `-to` (0 to 100) in steps of `-resolution`, `-command` a callback with the value as its last word; `get`, `set`. With a `-look` whose look works it itself, a dial (`ring_dial`), the widget of that look, and with a body it holds widgets |
 | `radiobutton` | one of a group that shares a `-variable`: its `-value`, `-text`, `-command`; `select` |
 | `progressbar` | a value shown and never moved by the finger: its `-variable` from `-from` to `-to`, drawn by the look `level` unless `-look` names another, a ring as well; with a body it holds widgets |
+| `chart` | a chart of the script's values with axes and a legend: `-count` places in each series, `-series` a list of 1 to 4 series, each a list of `-name`, `-kind` (`line`, `curve` or `bars`), `-area`, `-right`, `-hidden`, `-decimals` and `-unit`; `-mode` `shift` or `sweep`; `-step`, `-from`, `-to` as a page's `"step"`, `"min"` and `"max"`; the look `chart` unless `-look` names another. `push` a list of a value for each series, `{}` where one has none; `clear` |
 | `toplevel` | a page of its own, its body its widgets; `wm deiconify` opens it over the program's tree, `wm withdraw` closes it |
 | `destroy` | a widget and everything in it taken away, their paths too |
 | `page` | a page of JSON, as the builder writes it, loaded by dgx-ui as it loads one, under the box whose body runs, its values, ids and handlers named |
@@ -1731,6 +1733,112 @@ program that would sleep longer gives its field a look of `blink_ms` 0. A field 
 modal popup asks for no time. A look of `"input"` in an appearance that does not say `"blink_ms"` has 0, steady, as any
 number left out.
 
+## dgx_ui_chart.h
+
+A chart with axes and a legend: series of the program's values drawn by the charts of DGX (`dgx_chart.h`), lines,
+smooth curves or bars over a grid, with the marks of the axes and the names of the series, in a widget's box. What the
+series are is constant, the page's; the values are the program's, in its RAM; the colours, the font and what is shown
+are the look's. A program that names no chart carries none of it.
+
+```c
+typedef struct dgx_ui_chart_series_t {
+    const char *name;     ///< in the legend; NULL: none there
+    uint8_t     kind;     ///< DGX_CHART_LINE, DGX_CHART_CURVE or DGX_CHART_BARS
+    uint8_t     flags;    ///< DGX_CHART_AREA, DGX_CHART_RIGHT, DGX_CHART_HIDDEN
+    uint8_t     decimals; ///< of the labels of its scale, 0 to 9
+    const char *unit;     ///< written after every label of its scale: "°", " %"; NULL none
+} dgx_ui_chart_series_t;
+```
+
+A series as the page says it. The labels of the left axis are written as the first series of the left scale says,
+those of the right axis as the first of the right scale: `decimals` digits after the point, 254 with 1 is "25.4",
+then `unit`. `DGX_UI_CHART_MOST` is 4: the most series a chart draws, each in a colour of its look, `color1` to
+`color4` in their order.
+
+```c
+typedef struct dgx_ui_chart_data_t {
+    int32_t *values[DGX_UI_CHART_MOST]; ///< the program's: an array of `count` values for each series
+    uint16_t count;                     ///< the program's: the values of each series, the places across the chart
+    uint8_t  mode;                      ///< the program's: how dgx_ui_chart_push() takes values, DGX_CHART_SHIFT or DGX_CHART_SWEEP
+    /** The program's, may be NULL: the label of a place of the bottom axis, written into buf of size bytes; NULL,
+        the number of the place counted with the values. */
+    void (*label)(int place, uint32_t shifted, char *buf, int size, void *label_ctx);
+    void *label_ctx; ///< the program's: given to label
+    /* the library's, read-only */
+    int32_t  version;         ///< moved on by every change: the widget's value
+    uint16_t first;           ///< the index of the value drawn at the left
+    uint16_t next;            ///< with DGX_CHART_SWEEP, the place the next values go to, left empty
+    uint32_t shifted;         ///< how many places the values have moved to the left
+    uint16_t changed_from;    ///< the places the last change took: the first
+    uint16_t changed_count;   ///< and how many; `count`, all of them
+    int32_t  drawn_min[2], drawn_max[2]; ///< private: the scales the chart was last drawn with
+    const void *drawn_by;     ///< private: the tree whose widget drew it last, NULL none yet
+    int16_t     drawn_at;     ///< private: and that widget
+} dgx_ui_chart_data_t;
+```
+
+The values: `values[k]` the array of series k, `count` values each, `DGX_CHART_GAP` where one is not there. The
+members after `label_ctx` are the library's. A widget shows the values by its value, `&version`, which every change
+moves on, so a change is drawn at the next pass as a value is. `DGX_UI_CHART_DATA(48, temperature, rain)` is the data
+of 48 places over the program's arrays.
+
+```c
+typedef struct dgx_ui_chart_t {
+    const dgx_ui_chart_series_t *series;       ///< drawn in this order, each over the ones before
+    uint8_t                      series_count; ///< 1 to DGX_UI_CHART_MOST
+    dgx_ui_chart_data_t         *data;         ///< the values, the program's
+} dgx_ui_chart_t;
+```
+
+A chart: a widget of `DGX_UI_OWN` with this as its `own`, `&data->version` as its value and the look of a chart. The
+widget's `min` and `max`, when `min < max`, are the left scale; otherwise it is found from the values. Its `step` is a
+line of the grid down the field and a mark of the bottom axis at every step-th value; 0 none.
+
+| Call | What it does |
+| ---- | ------------ |
+| `void dgx_ui_chart_push(dgx_ui_chart_data_t *data, const int32_t *values)` | A value for every series at once, in the task that owns the tree. With `DGX_CHART_SHIFT` the newest goes in at the right and the others move left, the oldest gone; with `DGX_CHART_SWEEP` it takes the place of the oldest, from left to right and round again, the place after it left empty. Drawn at the next pass. |
+| `void dgx_ui_chart_changed(dgx_ui_chart_data_t *data, int from, int n)` | Values the program wrote into the arrays itself, `n` places from `from`, counted from 0 at the left; `n` of `count` or more, all. Drawn at the next pass. |
+
+```c
+typedef struct dgx_ui_chart_look_t {
+    uint8_t           paper;  ///< around the field; DGX_UI_PAPER: what lies under the widget
+    uint8_t           field;  ///< the field under the series
+    uint8_t           grid;   ///< the lines of the grid; DGX_UI_PAPER: none
+    uint8_t           axis;   ///< the lines along the field and the ticks
+    uint8_t           ink;    ///< the labels and the names of the legend
+    uint8_t           color1, color2, color3, color4; ///< the series', in their order
+    uint8_t           axes;   ///< DGX_UI_CHART_AXIS_LEFT, _RIGHT, _BOTTOM
+    uint8_t           legend; ///< DGX_UI_CHART_LEGEND_NONE, _TOP or _BOTTOM
+    uint8_t           width;  ///< of a line or a curve, in pixels; 0 for 1
+    uint8_t           area;   ///< the opacity of an area under a line, 0..255; 0 for 64
+    bool              soft;   ///< soft edges of the lines and the curves
+    const dgx_font_t *font;   ///< of the labels and the legend; NULL: none written, no labels and no legend
+} dgx_ui_chart_look_t;
+```
+
+The parameters of the look, the draw `"chart"` of an appearance. The box of the widget holds, from the top, the legend
+at the top, the field with the axes beside it and below it, the legend at the bottom. `axes` is of
+`DGX_UI_CHART_AXIS_LEFT`, `DGX_UI_CHART_AXIS_RIGHT` and `DGX_UI_CHART_AXIS_BOTTOM`; `legend` one of
+`DGX_UI_CHART_LEGEND_NONE`, `DGX_UI_CHART_LEGEND_TOP` and `DGX_UI_CHART_LEGEND_BOTTOM`. An axis of a scale no series
+takes is not drawn. With no font there are no labels and no legend.
+
+| Name | What it is |
+| ---- | ---------- |
+| `dgx_ui_look_chart` | the look of a chart: of the colours 0 around the field and the field, 3 the grid and the axes, 1 the labels, the series 1, 3, 2 and 1; the axes left and bottom, no legend, no font |
+| `bool dgx_ui_draw_chart(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)` | its draw, for a look of the program's own: `{.draw = dgx_ui_draw_chart, .params = &its_parameters}` |
+| `dgx_ui_params_chart` | its parameters described, for an appearance (`dgx_ui_appearance.h`) |
+
+On a display behind a bus the chart is drawn in strips of rows through the paint's buffer, each strip sent once, every
+pixel once; with no buffer, as under `dgx_ui_run()`, or no room in it for a row, through a band of the heap of 4 KB at
+most, taken while it is drawn and given back; with no memory for that, straight, its paper first. When the values changed by
+one change since the widget drew them, only the columns they reach are drawn; any other change, or a scale that moved
+with it, draws the whole box with the marks.
+
+A page says the same with the keys `"data"`, a name of the contexts, the program's `dgx_ui_chart_data_t`, and
+`"series"`, a list of objects of `"name"`, `"kind"` (`"line"`, `"curve"` or `"bars"`), `"area"`, `"right"`,
+`"hidden"`, `"decimals"` and `"unit"`: [dgx_ui_load.h](#dgx_ui_loadh). In Tcl the command `chart`:
+[dgx_ui_tcl.h](#dgx_ui_tclh).
+
 ## dgx_ui_dropdown.h
 
 The list of a dropdown, opened as a popup. It is a source file of its own: a program that calls nothing of it
@@ -2041,6 +2149,7 @@ came before it gives any memory. A widget is an object of these keys, in any ord
 | `"on_event"`, `"take"` | names of the handlers' and the takes' tables |
 | `"ctx"` | a name of the contexts' table, or an integer for a handler whose entry says it takes a number: a stepper's 5 and -5; to the action `page` only a context marked a page |
 | `"id"` | a name the program finds the widget by; an id of the table on two widgets is an error |
+| `"data"`, `"series"` | a chart (`dgx_ui_chart.h`), both or neither, of a widget of the program's own: `"data"` a name of the contexts, the program's `dgx_ui_chart_data_t`, the widget's value its version, so no `"value"` beside it; `"series"` a list of 1 to 4 objects of `"name"` and `"unit"`, strings, `"kind"`, `"line"`, `"curve"` or `"bars"`, `"area"`, `"right"` and `"hidden"`, true or false, and `"decimals"`, 0 to 9; its look said |
 | `"tick_ms"` | every so many ms, 1 to 2147483647, the widget's `"on_event"` is told `DGX_UI_EVENT_TICK` (`dgx_ui_tick()`): a clock, a reading shown anew; for a widget of any kind |
 | `"children"` | a list of widgets, for a box, a frame and a widget of the program's own |
 | `"editor"` | an object of the tool that edits the description, as at the top: for a widget of any kind |
@@ -2189,6 +2298,7 @@ may be `null`, the colour under the widget (`DGX_UI_PAPER`); `bands` is a list o
 | `"spinner"` | `fill`; `track`; `paper`°; `width` 0…255; `arc` 1…359; `steps` 1…360; `turn_ms` 1…65535; `soft` |
 | `"nine"` | `fill`; `ink`; `pieces`: a name of the program's pictures, 9 of them at least |
 | `"scroll"` | `track`; `knob`; `focused`°; `arrows`°; `width` 0…32 |
+| `"chart"` | `paper`°; `field`; `grid`°; `axis`; `ink`; `color1`; `color2`; `color3`; `color4`; `axes`: `"left"`, `"right"`, `"bottom"`; `legend`: `"none"`, `"top"`, `"bottom"`; `width` 0…8; `area` 0…255; `soft`; `font`: a font's name, or `null`, none |
 
 **What is not said.** `"fill"` of a look is `null`, what lies under it. A number, a word and a list of flags are
 0, as a member of C left out, and `"joined"`, `"soft"`, `"points"` and `"secret"` false; `"soft"` of a ring is its

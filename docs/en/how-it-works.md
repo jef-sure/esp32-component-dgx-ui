@@ -85,6 +85,9 @@ What the [README](../../README.md#features) says in short, in full. What each pa
 - **Scales** that show a value: a level bar and a ring scale, each with bands of colour, drawn by the library in
   whole pixels, with no memory for pixels. A spinner, an arc that turns by itself for a wait, is the ring's too, and
   so is `dgx_ui_look_ring_dial`: a ring scale with - and + in its gap, its value set by a finger on the ring.
+- **Charts**: series of the program's values, lines, smooth curves or bars, over a grid, with the axes' marks and a
+  legend of the series' names ([`dgx_ui_chart.h`](api.md#dgx_ui_charth)); the series are the page's, the values the
+  program's, pushed in the task that owns the tree, and only the columns a new value takes are drawn again.
 - **Icons**: Material Symbols Rounded, filled, by their names, `DGX_UI_ICON_WIFI`; DGX makes a font of only the icons
   the pages and the program name ([`dgx_ui_icons.h`](api.md#dgx_ui_iconsh)).
 - **Controls of the program's own**: a widget drawn by the program's look becomes a control when the look names a
@@ -123,6 +126,7 @@ What the [README](../../README.md#features) says in short, in full. What each pa
 | `dgx_ui_run.h` | the loop of a program of one tree, ready | no |
 | `dgx_ui_tcl.h` | pages in the Tcl of DGX, as Tk writes its widgets; only with DGX's `DGX_ENABLE_TCL` | no |
 | `dgx_ui_paint.h` | the painter and the looks: all that draws the widgets | yes |
+| `dgx_ui_chart.h` | a chart with axes and a legend: series of the program's values, drawn by the charts of DGX | yes, through its look |
 | `dgx_ui_dropdown.h` | the list of a dropdown, opened as a popup | no |
 | `dgx_ui_transition.h` | pages that change by a slide or a crossfade: two pictures of the screen, composed by the painter and sent | yes |
 | `dgx_ui_stats.h` | the statistics of painting: a pass measured | no |
@@ -514,6 +518,7 @@ covers; a dialog or a list leaves the tree under it seen. See
 | pictures from PNG files, when a names file names one | about 2.2 KB, and 40 bytes of RAM a picture of 1, 4 or 8 bits, 20 of 16 |
 | pictures with soft edges, when a widget names their look | about 0.75 KB, and about 5 KB of DGX's drawing of pictures in a program that draws none yet |
 | a spinner, when a widget names the look | about 3.4 KB; 0.9 KB beside a ring scale |
+| a chart, when a widget names the look | about 3.1 KB, and in a program that draws no shape of DGX yet about 20 KB of DGX's charts and shapes and 5.8 KB of C's mathematics: 29 KB in all in the Dashboard example on an ESP32 |
 | a field's blinking caret, in a program with a field | about 0.4 KB |
 | a frame of nine pictures, when a look names it | about 2.4 KB |
 | a scrolling box, when a widget names the look | about 5.8 KB |

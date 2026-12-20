@@ -140,6 +140,7 @@ void app_main(void)
 | `scale` | `scale` | ползунок: его `-variable` от `-from` до `-to` (от 0 до 100) с шагом `-resolution`; с `-look`, облик которого сам управляет виджетом, `ring_dial`, — регулятор, и в его теле лежат виджеты |
 | `radiobutton` | `radiobutton` | одна из группы с общей `-variable`: её `-value`, `-text` |
 | `progressbar` | `ttk::progressbar` | значение, которое только показывается, пальцем не двигается: его `-variable` от `-from` до `-to`, полоса или, по `-look`, кольцо, и в его теле лежат виджеты |
+| `chart` | нет | график значений скрипта с осями и легендой: `-count`, `-series`, `-mode`; `push` и `clear` (ниже) |
 | `toplevel` | `toplevel` | своя страница, не видна до `wm deiconify` |
 | `destroy` | `destroy` | виджет и всё, что в нём, убраны, их пути тоже |
 | `page` | | страница JSON из построителя, загруженная так же, как dgx-ui грузит страницу |
@@ -231,6 +232,37 @@ column -pad 8 -gap 8 {
 
 Картинки, которые называет `-image`, — программы: таблица имён и картинок, её дают `pictures` и `picture_count` в
 `dgx_ui_run_t`.
+
+## График
+
+В Tk графика нет; в dgx-ui он есть, и в Tcl это команда `chart`. Скрипт задаёт ряды и добавляет их значения; график
+хранит их сам, `-count` мест в каждом ряду. Это график из примера Dashboard, мощность за последнюю минуту:
+
+```tcl
+chart .graph -rest -count 60 -mode sweep -series {{-name Power -kind line -area 1 -decimals 1}}
+
+while 1 {
+    after next 1000
+    .graph push [list [expr {$watts / 100}]]   ;# tenths of a kW, written as 1.8 by -decimals 1
+}
+```
+
+Каждый ряд — список параметров: `-name` — его имя в легенде; `-kind` — `line`, `curve` или `bars`; `-area 1` —
+закрасить область под линией; `-right 1` — шкала справа; `-hidden 1`; `-decimals` и `-unit` — как пишутся подписи его
+шкалы. Рядов до четырёх; `push` принимает список из значения для каждого, `{}` там, где значения нет. `-mode shift`
+ставит новое значение справа и сдвигает остальные влево; `-mode sweep` пишет слева направо и снова по кругу,
+оставляя пустым место после нового, и перерисовываются только столбцы рядом с новым значением. `-step 6` рисует линию
+сетки и деление нижней оси на каждом шестом месте; `-from` и `-to` закрепляют левую шкалу, иначе она находится по
+значениям. `clear` очищает всё.
+
+Цвета, оси, легенда и шрифт — дело облика, `chart` из внешнего вида:
+
+```json
+"chart": {"draw": "chart", "params": {"paper": null, "field": "paper", "grid": "fill", "axis": "border", "ink": "dim",
+                                      "color1": "accent", "color2": "ink", "color3": "dim", "color4": "border",
+                                      "axes": ["left", "bottom"], "legend": "none", "width": 2, "area": 72, "soft": true,
+                                      "font": "small"}}
+```
 
 ## Страница построителя в скрипте
 

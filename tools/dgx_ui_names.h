@@ -41,6 +41,7 @@ typedef struct entry_t {
     unsigned count;           /* a picture's pictures */
     bool     number;          /* a handler that takes a number in its ctx */
     bool     page;            /* a context that is a page's tree */
+    bool     data;            /* a context a chart names as its values, "data": the program's dgx_ui_chart_data_t */
     bool     ruled;           /* made C by the rule: its name must be of C */
     int      library;         /* a draw: its place among the library's; -1 the program's own */
     char    *described;       /* a draw: the C of its parameters' description; NULL none */

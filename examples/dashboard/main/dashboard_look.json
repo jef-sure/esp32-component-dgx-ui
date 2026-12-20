@@ -11,6 +11,10 @@
   "looks": {
     "unit": {"draw": "text", "params": {"ink": "dim", "paper": null}},
     "card": {"draw": "frame", "fill": "paper", "params": {"border": "border", "width": 1}},
-    "level": {"draw": "level", "params": {"fill": "accent", "track": "fill", "from": "left"}}
+    "level": {"draw": "level", "params": {"fill": "accent", "track": "fill", "from": "left"}},
+    "chart": {"draw": "chart", "params": {"paper": null, "field": "paper", "grid": "fill", "axis": "border", "ink": "dim",
+                                          "color1": "accent", "color2": "ink", "color3": "dim", "color4": "border",
+                                          "axes": ["left", "bottom"], "legend": "none", "width": 2, "area": 72, "soft": true,
+                                          "font": "small"}}
   }
 }

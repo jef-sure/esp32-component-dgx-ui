@@ -14,6 +14,8 @@
 
 #include "dgx_ui_load.h"
 
+#include "dgx_ui_chart.h"
+
 #include "dgx_ui_load_tables.h"
 #include "dgx_ui_read.h"
 
@@ -102,6 +104,79 @@ static void *take_bytes(load_t *L, size_t n, size_t align)
     return at;
 }
 
+/* a chart's series at the reader, [{"name": ..., "kind": "curve", ...}, ...]: checked, counted, the bytes of their
+   strings in *bytes; laid into series and strings when they are given (the second pass) */
+static bool series_list(load_t *L, int *count, size_t *bytes, dgx_ui_chart_series_t *series, char *strings)
+{
+    *count = 0, *bytes = 0;
+    if (!dgx_ui_json_expect(&L->read.json, '[')) return false;
+    if (dgx_ui_json_peek(&L->read.json) == ']') return fail(L, DGX_UI_LOAD_RANGE, L->read.json.pos, "series");
+    for (bool more = true; more;) {
+        if (*count >= DGX_UI_CHART_MOST) return fail(L, DGX_UI_LOAD_RANGE, L->read.json.pos, "series");
+        dgx_ui_chart_series_t s    = {0};
+        uint32_t              seen = 0;
+        if (!dgx_ui_json_expect(&L->read.json, '{')) return false;
+        if (dgx_ui_json_peek(&L->read.json) == '}') ++L->read.json.pos;
+        else
+            for (bool more_keys = true; more_keys;) {
+                char name[24];
+                dgx_ui_json_peek(&L->read.json);
+                const size_t here = L->read.json.pos;
+                if (!name_of(L, name) || !dgx_ui_json_expect(&L->read.json, ':')) return false;
+                int k = 0;
+                while (k < SERIES_KEY_COUNT && strcmp(series_keys[k], name) != 0) ++k;
+                if (k == SERIES_KEY_COUNT || (seen & 1u << k)) return fail(L, DGX_UI_LOAD_KEY, here, name);
+                seen |= 1u << k;
+                bool    ok = true;
+                int32_t v;
+                size_t  length = 0;
+                switch (k) {
+                case 0: /* "name" */
+                case 6: { /* "unit" */
+                    char        *at     = strings ? strings + *bytes : NULL;
+                    const size_t string = (dgx_ui_json_peek(&L->read.json), L->read.json.pos);
+                    if (!dgx_ui_json_string(&L->read.json, NULL, 0, &length)) return false;
+                    if (at) { /* read again into its place */
+                        const size_t end = L->read.json.pos;
+                        size_t       n   = 0;
+                        L->read.json.pos = string;
+                        dgx_ui_json_string(&L->read.json, at, length, &n), at[length] = 0;
+                        L->read.json.pos = end;
+                        *(k == 0 ? &s.name : &s.unit) = at;
+                    }
+                    *bytes += length + 1;
+                    break;
+                }
+                case 1: { /* "kind" */
+                    char         word[24];
+                    const size_t wat = (dgx_ui_json_peek(&L->read.json), L->read.json.pos);
+                    ok               = name_of(L, word);
+                    int place        = 0;
+                    const char *w    = series_kinds;
+                    while (ok && *w && strcmp(w, word) != 0) w += strlen(w) + 1, ++place;
+                    if (ok && !*w) return fail(L, DGX_UI_LOAD_RANGE, wat, word);
+                    s.kind = (uint8_t)place;
+                    break;
+                }
+                case 2: /* "area", "right", "hidden" */
+                case 3:
+                case 4: {
+                    const bool truth = dgx_ui_json_peek(&L->read.json) == 't';
+                    ok               = dgx_ui_json_word(&L->read.json, truth ? "true" : "false");
+                    if (truth) s.flags |= (uint8_t)(k == 2 ? DGX_CHART_AREA : k == 3 ? DGX_CHART_RIGHT : DGX_CHART_HIDDEN);
+                    break;
+                }
+                case 5: ok = dgx_ui_json_integer(&L->read.json, 0, 9, &v), s.decimals = (uint8_t)v; break;
+                }
+                if (!ok || !dgx_ui_json_next(&L->read.json, '}', &more_keys)) return false;
+            }
+        if (series) series[*count] = s;
+        ++*count;
+        if (!dgx_ui_json_next(&L->read.json, ']', &more)) return false;
+    }
+    return true;
+}
+
 /* a widget's own keys at the reader, under parent, at depth: checked, laid and added when building, the reader past its
    object; its node in *self (-1 counting), the place of its children in *children (0: none) */
 static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *children_out)
@@ -117,6 +192,8 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
     uint32_t        bits;
     int             kind = -1, look = -2, style = -1, id = -1, on = -1, picture = -1, context = -1; /* look -2: not said, -1: null */
     bool            ctx_number = false;
+    int             data = -1, series_count = 0; /* a chart's: its values, a context; its series */
+    size_t          series_at = 0, series_bytes = 0;
     char            id_name[24] = "";
     if (dgx_ui_json_peek(&L->read.json) == '}') ++L->read.json.pos;
     else
@@ -191,6 +268,8 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
             case K_LINES: ok = dgx_ui_json_integer(&L->read.json, 1, 255, &lines); break;
             case K_ID: ok = name_of(L, id_name), id = 0; break;
             case K_TICK_MS: ok = dgx_ui_json_integer(&L->read.json, 1, TICK_MOST_MS, &tick_ms); break;
+            case K_DATA: ok = (data = find(L, L->names->contexts, L->names->context_count, sizeof *L->names->contexts)) >= 0; break;
+            case K_SERIES: ok = (dgx_ui_json_peek(&L->read.json), series_at = L->read.json.pos, series_list(L, &series_count, &series_bytes, NULL, NULL)); break;
             /* the children found and passed over, the editor's object passed over, by the levels the first pass gave */
             case K_CHILDREN: ok = (dgx_ui_json_peek(&L->read.json) == '[' ? (children_at = L->read.json.pos, dgx_ui_json_skip(&L->read.json, SKIP_LEVELS - 2 * depth)) : fail(L, DGX_UI_LOAD_SYNTAX, L->read.json.pos, NULL)); break;
             case K_EDITOR: ok = dgx_ui_json_peek(&L->read.json) == '{' ? dgx_ui_json_skip(&L->read.json, SKIP_LEVELS - 2 * depth) : fail(L, DGX_UI_LOAD_SYNTAX, L->read.json.pos, NULL); break;
@@ -214,6 +293,12 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
         const int reads = kind == DGX_UI_ICON ? (w.max >= w.min ? w.max - w.min + 1 : 0) : kind == DGX_UI_SWITCH || kind == DGX_UI_RADIO ? 2 : 1;
         if (reads > count) return fail(L, DGX_UI_LOAD_RANGE, key_at[K_PICTURE], L->names->pictures[picture].name);
     }
+    /* a chart: its values and its series both said, its value the values' own; its look said, as no kind's word names it */
+    const bool charted = (seen & (1u << K_DATA | 1u << K_SERIES)) != 0;
+    if (charted && !(seen & 1u << K_DATA)) return fail(L, DGX_UI_LOAD_MISSING, key_at[K_SERIES], keys[K_DATA]);
+    if (charted && !(seen & 1u << K_SERIES)) return fail(L, DGX_UI_LOAD_MISSING, key_at[K_DATA], keys[K_SERIES]);
+    if (charted && (seen & 1u << K_VALUE)) return fail(L, DGX_UI_LOAD_FIELD, key_at[K_VALUE], keys[K_VALUE]);
+    if (charted && L->names->contexts[data].page) return fail(L, DGX_UI_LOAD_FIELD, key_at[K_DATA], keys[K_DATA]);
     /* a scrolling box: a box of a column; its offset and its step a scrolling box's alone */
     const bool scrolls = (w.flags & DGX_UI_SCROLL) != 0;
     if (scrolls && (kind != DGX_UI_BOX || !(w.flags & DGX_UI_COLUMN))) return fail(L, DGX_UI_LOAD_FIELD, key_at[K_FLAGS], "scroll");
@@ -246,6 +331,9 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
     dgx_ui_textbox_t *box  = texted ? take_bytes(L, sizeof *box, _Alignof(dgx_ui_textbox_t)) : NULL;
     char             *buf  = texted ? take_bytes(L, text_size ? (size_t)text_size : text_len + 1, 1) : NULL;
     dgx_ui_tick_t    *tick = tick_ms ? take_bytes(L, sizeof *tick, _Alignof(dgx_ui_tick_t)) : NULL; /* its tick, given once it is added */
+    dgx_ui_chart_t        *chart  = charted ? take_bytes(L, sizeof *chart, _Alignof(dgx_ui_chart_t)) : NULL;
+    dgx_ui_chart_series_t *series = charted ? take_bytes(L, (size_t)series_count * sizeof *series, _Alignof(dgx_ui_chart_series_t)) : NULL;
+    char                  *names  = charted ? take_bytes(L, series_bytes, 1) : NULL;
     ++L->nodes;
     int self = -1;
     if (L->build) {
@@ -261,6 +349,18 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
             buf[text_at ? text_len : 0] = 0;
             L->read.json.pos                 = end;
             w.text                      = box;
+        }
+        if (charted) { /* the series read again into their places, the reader put back after */
+            const size_t end = L->read.json.pos;
+            int          n;
+            size_t       bytes;
+            L->read.json.pos = series_at;
+            series_list(L, &n, &bytes, series, names);
+            L->read.json.pos = end;
+            dgx_ui_chart_data_t *values = L->names->contexts[data].ctx;
+            *chart  = (dgx_ui_chart_t){.series = series, .series_count = (uint8_t)series_count, .data = values};
+            w.own   = chart;
+            w.value = values ? &values->version : NULL;
         }
         *laid = w;
         self  = dgx_ui_add(L->ui, parent, laid);

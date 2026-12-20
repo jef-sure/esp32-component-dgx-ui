@@ -139,6 +139,7 @@ The program runs on the computer too, in a window with the display of the board:
 | `scale` | `scale` | a slider: its `-variable` from `-from` to `-to` (0 to 100) in steps of `-resolution`; with a `-look` that works itself, `ring_dial`, a dial, which holds widgets in its body |
 | `radiobutton` | `radiobutton` | one of a group that shares a `-variable`: its `-value`, `-text` |
 | `progressbar` | `ttk::progressbar` | a value shown and never moved by the finger: its `-variable` from `-from` to `-to`, a bar, or a ring by `-look`, which holds widgets in its body |
+| `chart` | none | a chart of the script's values with axes and a legend: `-count`, `-series`, `-mode`; `push` and `clear` (below) |
 | `toplevel` | `toplevel` | a page of its own, not shown till `wm deiconify` |
 | `destroy` | `destroy` | a widget and everything in it taken away, their paths too |
 | `page` | | a page of JSON of the builder, loaded as dgx-ui loads one |
@@ -230,6 +231,38 @@ column -pad 8 -gap 8 {
 
 The pictures `-image` names are the program's: a table of names and pictures, given by `pictures` and
 `picture_count` of `dgx_ui_run_t`.
+
+## A chart
+
+Tk has no chart; dgx-ui has one, and in Tcl it is the command `chart`. The script gives its series and pushes their
+values; the chart keeps them itself, `-count` places in each series. This is the graph of the Dashboard example, the
+power of the last minute:
+
+```tcl
+chart .graph -rest -count 60 -mode sweep -series {{-name Power -kind line -area 1 -decimals 1}}
+
+while 1 {
+    after next 1000
+    .graph push [list [expr {$watts / 100}]]   ;# tenths of a kW, written as 1.8 by -decimals 1
+}
+```
+
+Each series is a list of options: `-name`, its name in the legend; `-kind`, `line`, `curve` or `bars`; `-area 1`, the
+area under a line filled; `-right 1`, the scale on the right; `-hidden 1`; `-decimals` and `-unit`, how the labels of
+its scale are written. Up to four series; `push` takes a list of a value for each, `{}` where one has none. `-mode
+shift` puts the newest at the right and moves the others left; `-mode sweep` writes from the left and round again,
+leaving the place after the newest empty, and only the columns about the new value are drawn. `-step 6` draws a line
+of the grid and a mark of the bottom axis at every sixth place; `-from` and `-to` fix the left scale, which is found
+from the values otherwise. `clear` empties them all.
+
+The colours, the axes, the legend and the font are the look's, `chart` of the appearance:
+
+```json
+"chart": {"draw": "chart", "params": {"paper": null, "field": "paper", "grid": "fill", "axis": "border", "ink": "dim",
+                                      "color1": "accent", "color2": "ink", "color3": "dim", "color4": "border",
+                                      "axes": ["left", "bottom"], "legend": "none", "width": 2, "area": 72, "soft": true,
+                                      "font": "small"}}
+```
 
 ## A page of the builder in a script
 

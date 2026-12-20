@@ -80,7 +80,7 @@ enum {
     DGX_UI_FIELD_FLAGS,          ///< a list of the words, each its place's bit, a uint8_t
     DGX_UI_FIELD_BIT,            ///< true or false: the bits `high` set in the member, or not (a pen's DGX_PEN_SOFT)
     DGX_UI_FIELD_BANDS,          ///< a list of [below, colour]: a pointer to dgx_ui_band_t, its count the uint8_t at count_offset
-    DGX_UI_FIELD_FONT,           ///< a font's name, of the program's fonts
+    DGX_UI_FIELD_FONT,           ///< a font's name, of the program's fonts; when `high` is 1 null or not said too, none (a chart's labels)
     DGX_UI_FIELD_HAND,           ///< a hand's name, of the program's hands
     DGX_UI_FIELD_VARIANTS,       ///< a list of variants of a font: a pointer, the count the uint8_t at count_offset
     DGX_UI_FIELD_PICTURE,        ///< a picture's name, of the program's pictures: a pointer to them, at least `low` there
@@ -157,7 +157,7 @@ typedef struct dgx_ui_params_t {
 extern const dgx_ui_params_t dgx_ui_params_box, dgx_ui_params_frame, dgx_ui_params_text, dgx_ui_params_lines, dgx_ui_params_hand_lines,
     dgx_ui_params_button, dgx_ui_params_picture_button, dgx_ui_params_choice, dgx_ui_params_input, dgx_ui_params_switch, dgx_ui_params_slider,
     dgx_ui_params_list, dgx_ui_params_dropdown, dgx_ui_params_picture, dgx_ui_params_rgb565, dgx_ui_params_indexed,
-    dgx_ui_params_soft_picture, dgx_ui_params_radio, dgx_ui_params_checkbox, dgx_ui_params_level, dgx_ui_params_ring, dgx_ui_params_ring_dial, dgx_ui_params_spinner, dgx_ui_params_nine,
+    dgx_ui_params_soft_picture, dgx_ui_params_radio, dgx_ui_params_checkbox, dgx_ui_params_level, dgx_ui_params_ring, dgx_ui_params_ring_dial, dgx_ui_params_spinner, dgx_ui_params_chart, dgx_ui_params_nine,
     dgx_ui_params_scroll;
 extern const dgx_ui_params_t dgx_ui_params_text_style, dgx_ui_params_font_variant;
 

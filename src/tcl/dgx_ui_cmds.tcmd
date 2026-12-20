@@ -23,6 +23,7 @@ class progressbar widget
 class toplevel widget
 class scale widget
 class radiobutton widget
+class chart widget
 
 # where a widget stands in its box, and how it is drawn; -in puts it into a box named by its path, as Tk's pack -in,
 # in place of the box whose body runs: a composite of a procedure takes so a widget its caller writes. -id takes up the
@@ -75,6 +76,19 @@ instance radiobutton select
 options progressbar {-variable var} {-from int 0} {-to int 100}
 command progressbar {path {new progressbar} {}} @place @face @holder @progressbar {-row} {-column} {given given} {body body {}}
 instance progressbar configure @place @face @holder @progressbar {given given}
+
+# a chart of the script's values with axes and a legend, which Tk has not: -count places in each series; -series a list
+# of 1 to 4 series, each a list of its options, -name, -kind (line, curve or bars), -area, -right, -hidden (each 0 or 1),
+# -decimals (of the labels of its scale) and -unit; -mode how push takes values, shift (the newest at the right, the
+# others moved left) or sweep (in the place of the oldest, nothing moved); -step a line of the grid and a mark of the
+# bottom axis at every step-th place; -from and -to the left scale, found from the values when they are equal. The
+# look "chart" of the appearance unless it names another. push gives each series a value at once, a list of integers
+# in their order, {} where one has none; clear empties them all
+options chart {-count int 48} {-series list} {-mode {enum shift sweep}} {-step int 0} {-from int 0} {-to int 0}
+command chart {path {new chart} {}} @place @face @chart {given given}
+instance chart configure @place @face {-step int 0} {-from int 0} {-to int 0} {given given}
+instance chart push {values list}
+instance chart clear
 
 # a page of its own, as Tk's toplevel: its body makes its widgets, the first of them its top; not shown till
 # wm deiconify opens it over the program's tree, wm withdraw closes it, as the key back and dgx_ui_page_back() do

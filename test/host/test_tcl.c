@@ -25,6 +25,7 @@
 #include "dgx_tcl.h"
 #include "dgx_ui_appearance.h"
 #include "dgx_ui_load.h"
+#include "dgx_ui_chart.h"
 #include "dgx_ui_tcl.h"
 #include "dgx_ui_text.h"
 #include "dgx_vscreen.h"
@@ -39,9 +40,9 @@ static const char *modules_dir, *examples_dir;
 
 #define DRAW(word) DGX_UI_DRAW_NAME(word)
 static const dgx_ui_draw_name_t draws[] = {DRAW(box),    DRAW(frame), DRAW(text),   DRAW(button), DRAW(picture_button), DRAW(switch),
-                                           DRAW(slider), DRAW(radio), DRAW(choice), DRAW(ring),   DRAW(ring_dial), DRAW(level)};
-static const dgx_ui_font_name_t fonts[] = {{"text", &TerminusTTFMedium12}, {"small", &TerminusTTFMedium12}, {"thermostat_mid", &DejaVuSansBook32}};
-static const dgx_ui_appearance_names_t appearance_names = {.draws = draws, .draw_count = sizeof draws / sizeof *draws, .fonts = fonts, .font_count = 3};
+                                           DRAW(slider), DRAW(radio), DRAW(choice), DRAW(ring),   DRAW(ring_dial), DRAW(level), DRAW(chart)};
+static const dgx_ui_font_name_t fonts[] = {{"text", &TerminusTTFMedium12}, {"small", &TerminusTTFMedium12}, {"thermostat_mid", &DejaVuSansBook32}, {"dashboard_mid", &DejaVuSansBook32}, {"dashboard_large", &DejaVuSansBook32}};
+static const dgx_ui_appearance_names_t appearance_names = {.draws = draws, .draw_count = sizeof draws / sizeof *draws, .fonts = fonts, .font_count = 5};
 
 /* ---- the interpreter ---- */
 
@@ -399,6 +400,63 @@ static void controls(void)
     end(&b);
 }
 
+/* ---- the dashboard, its chart, and the code of its dashboard.c ---- */
+
+static int32_t             dash_voltage_level, dash_current_level, dash_today_level;
+static int32_t             dash_power_tenths[60];
+static dgx_ui_chart_data_t dash_power = {.values = {dash_power_tenths}, .count = 60, .mode = DGX_CHART_SWEEP};
+static int32_t             dash_watts = 1800, dash_rising = 1, dash_volts = 2300, dash_today_mwh;
+static int                 dash_power_text, dash_voltage_text, dash_current_text, dash_today_text, dash_graph;
+
+static int32_t dash_percent(int32_t value, int32_t least, int32_t most)
+{
+    return value <= least ? 0 : value >= most ? 100 : (value - least) * 100 / (most - least);
+}
+
+static void dashboard_tick(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    if (what != DGX_UI_EVENT_TICK) return;
+    dash_watts += dash_rising * 170, dash_rising = dash_watts >= 4200 ? -1 : dash_watts <= 600 ? 1 : dash_rising;
+    dash_volts = 2300 + (dash_watts % 70) - 35;
+    dash_today_mwh += dash_watts * 1000 / 3600;
+    const int32_t amps = dash_watts * 100 / dash_volts;
+    dgx_ui_text_printf(ui, dash_power_text, "%d.%02d", (int)(dash_watts / 1000), (int)(dash_watts % 1000 / 10));
+    dgx_ui_text_printf(ui, dash_voltage_text, "%d.%d", (int)(dash_volts / 10), (int)(dash_volts % 10));
+    dgx_ui_text_printf(ui, dash_current_text, "%d.%d", (int)(amps / 10), (int)(amps % 10));
+    dgx_ui_text_printf(ui, dash_today_text, "%d.%02d", (int)(dash_today_mwh / 1000000), (int)(dash_today_mwh % 1000000 / 10000));
+    dash_voltage_level = dash_percent(dash_volts, 2100, 2500), dash_current_level = dash_percent(amps, 0, 200);
+    dash_today_level   = dash_percent(dash_today_mwh / 1000, 0, 10000);
+    dgx_ui_chart_push(&dash_power, (const int32_t[]){dash_watts / 100});
+}
+
+/* the dashboard: the chart of the JSON over the program's values, the script's over its own, pushed a second at a time
+   past the end of the sweep; the same pixels at every second. Then the chart's own errors, each caught */
+static void dashboard(void)
+{
+    static const dgx_ui_value_name_t    values[]   = {{"voltage_level", &dash_voltage_level}, {"current_level", &dash_current_level}, {"today_level", &dash_today_level}};
+    static const dgx_ui_on_event_name_t handlers[] = {{"dashboard_tick", dashboard_tick, DGX_UI_CTX_OWN}};
+    static const dgx_ui_context_name_t  contexts[] = {{"power", &dash_power, false}};
+    static const dgx_ui_id_name_t       ids[]      = {{"power", &dash_power_text}, {"voltage", &dash_voltage_text}, {"current", &dash_current_text},
+                                                      {"today", &dash_today_text}, {"graph", &dash_graph}};
+    for (int k = 0; k < 60; ++k) dash_power_tenths[k] = DGX_CHART_GAP;
+    static both_t b;
+    if (!begin(&b, "dashboard", (dgx_ui_load_names_t){.values = values, .value_count = 3, .handlers = handlers, .handler_count = 1, .contexts = contexts,
+                                                       .context_count = 1, .ids = ids, .id_count = 5})) {
+        ++check_failures;
+        return;
+    }
+    CHECK(dgx_tcl_step(&b.tcl, 0, 100000) == 1000);
+    int inked;
+    CHECK(differ(&b, 0, &inked) == 0 && inked > 2000 && script_errors == 0);
+    for (uint32_t ms = 1000; ms <= 64000; ms += 1000) {
+        dgx_ui_time(&b.json_ui, ms);
+        CHECK(dgx_tcl_step(&b.tcl, ms, 100000) == 1000);
+        if (ms % 7000 == 0 || ms > 58000) CHECK(differ(&b, ms, NULL) == 0 && script_errors == 0);
+    }
+    CHECK(dash_power.next == 4 && dash_power.version > 60); /* 64 values: round the end, the next at place 4 */
+    end(&b);
+}
+
 /* ---- the menu, its tiles of pictures and the page Light ---- */
 
 /* the tiles' pictures stood in: 1 bit, 8 x 8, a pattern of each */
@@ -486,6 +544,7 @@ int main(int argc, char **argv)
     thermostat();
     thermostat_json();
     controls();
+    dashboard();
     menu();
     CHECK_DONE();
 }

@@ -43,7 +43,7 @@ assert codes[0] == "DGX_UI_LOAD_OK" and "DGX_UI_LOAD_ID" in codes, codes
 
 # the program's vocabulary, as the tables of test_generate.c have it: the table, the name, the C, a word
 LIBRARY_LOOKS = ["button", "slider", "switch", "list", "dropdown", "input", "radio", "picture", "ring", "checkbox", "level", "text",
-                 "picture_button", "box", "frame", "scroll"]
+                 "picture_button", "box", "frame", "scroll", "chart"]
 VOCABULARY = [("look", word, "&dgx_ui_look_" + word, "") for word in LIBRARY_LOOKS] + [
     ("look", "mine", "&mine", ""),
     ("value", "volume", "&volume", ""), ("value", "choice", "&choice", ""), ("value", "ticked", "&ticked", ""),
@@ -53,7 +53,7 @@ VOCABULARY = [("look", word, "&dgx_ui_look_" + word, "") for word in LIBRARY_LOO
     ("on_event", "back", "dgx_ui_action_back", ""), ("on_event", "page", "dgx_ui_action_page", ""), ("on_event", "saved", "saved", ""),
     ("on_event", "step", "step", "number"), ("on_event", "tap", "saved", ""),
     ("take", "take", "take", ""),
-    ("ctx", "settings", "&settings", "page"), ("ctx", "other", "&other", ""),
+    ("ctx", "settings", "&settings", "page"), ("ctx", "other", "&other", ""), ("ctx", "day", "&day", ""),
     ("id", "title", "title_index", ""), ("id", "slider", "slider_index", ""), ("id", "less", "less_index", ""), ("id", "go", "go_index", ""),
 ]
 IDS = ["title", "slider", "less", "go"]
@@ -109,7 +109,9 @@ EVERY = r'''{"tree": {"children": [
   {"kind": "icon", "picture": "dots", "value": "picked", "max": 1, "look": "picture"},
   {"kind": "own", "look": "ring", "value": "volume", "max": 100, "want": [30, 30], "pad": 5, "children": [{"kind": "box", "look": null}]},
   {"kind": "button", "picture": "dot", "look": "picture_button", "on_event": "page", "ctx": "settings", "id": "go", "state": ["hidden"]},
-  {"kind": "button", "text": "Save \"q\"??= \\", "on_event": "SAVED", "ctx": "other"}
+  {"kind": "button", "text": "Save \"q\"??= \\", "on_event": "SAVED", "ctx": "other"},
+  {"kind": "own", "look": "chart", "data": "day", "step": 2, "want": [0, 40], "series": [{"name": "Temp \"t\"", "kind": "curve", "area": true,
+   "decimals": 1, "unit": "°"}, {"kind": "bars", "right": true, "hidden": true}]}
 ], "kind": "box", "flags": ["column"], "pad": 2, "gap": 2}, "dgx-ui": 1}'''
 EVERY_NAMES = EVERY.replace("SMALL", "big").replace("VOLUME", "loudness").replace("DOT", "pip").replace("SAVED", "tap").replace(
     '"dgx-ui": 1}', '"dgx-ui": 1, "name": "every_names"}')

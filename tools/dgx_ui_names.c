@@ -363,12 +363,17 @@ static void collect_widget(dgx_ui_json_t *json, int depth)
         size_t length;
         if (!dgx_ui_json_string(json, key, 23, &length) || !dgx_ui_json_expect(json, ':')) return;
         key[length < 23 ? length : 23] = 0;
-        int table = 0;
+        int        table = 0;
+        const bool data  = strcmp(key, "data") == 0; /* a chart's values: a context */
         while (table < TABLES && strcmp(table_keys[table], key) != 0) ++table;
+        if (data) table = T_CTX;
         if (table < TABLES && dgx_ui_json_peek(json) == '"') {
             const size_t at = json->pos;
             if (!dgx_ui_json_string(json, name, 23, &length)) return;
-            if (length <= 23) name[length] = 0, used_add(table, name, at);
+            if (length <= 23) {
+                name[length] = 0, used_add(table, name, at);
+                if (data) entry_of(&used[T_CTX], name)->data = true;
+            }
         } else if (strcmp(key, "children") == 0 && dgx_ui_json_peek(json) == '[') {
             ++json->pos;
             if (dgx_ui_json_peek(json) == ']') ++json->pos;
@@ -423,7 +428,8 @@ void names_rule(bool default_style)
                 else entry->c = copy_of(use->name), entry->number = true;
                 break;
             case T_TAKE: entry->c = copy_of(use->name); break;
-            case T_CTX: entry->c = printed("&%s", use->name), entry->page = true; break; /* any may be a page's, as any handler a number */
+            /* any may be a page's, as any handler a number; a chart's values are none */
+            case T_CTX: entry->c = printed("&%s", use->name), entry->page = !use->data, entry->data = use->data; break;
             case T_ID: break; /* of the prefix: prefix_tables() */
             default: entry->c = printed("&%s", use->name); break;
             }

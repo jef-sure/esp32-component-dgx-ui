@@ -208,6 +208,15 @@
 .dgx-ui-builder .field.unused > :not(.key):not(.remove):not(.note) { opacity: 0.55; }
 .dgx-ui-builder .field input[type=text] { min-width: 0; }
 .dgx-ui-builder .field .pair { display: flex; flex-wrap: wrap; gap: 2px 6px; min-width: 0; }
+/* a chart's series: one block each, its name across, its kind and flags under it, its decimals and unit after them */
+.dgx-ui-builder .field .series { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.dgx-ui-builder .field .one-series { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; padding-left: 6px;
+                                     border-left: 2px solid var(--muted); }
+.dgx-ui-builder .field .one-series > input[type="text"]:first-child { flex: 1 1 100%; min-width: 0; }
+.dgx-ui-builder .field .one-series label { display: inline-flex; gap: 2px; align-items: center; white-space: nowrap; }
+.dgx-ui-builder .field .one-series .decimals { width: 4.5em; }
+.dgx-ui-builder .field .one-series .unit { width: 5em; }
+.dgx-ui-builder .field .series > button { align-self: flex-start; }
 .dgx-ui-builder .field .pair input { flex: 1 1 0; width: 0; min-width: 3.5em; }
 .dgx-ui-builder .field .percent { padding: 0 5px; }
 .dgx-ui-builder .field .pair .one { display: flex; gap: 2px; align-items: center; flex: 1 1 8.5em; min-width: 0; }

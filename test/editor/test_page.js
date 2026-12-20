@@ -736,9 +736,9 @@ const { chrome, devtools } = require('./chrome');
         check(await evaluate(`[...document.querySelectorAll('.dgx-ui-builder .widgets .node')].map((one) => one.textContent.trim()).join('|') === 'Box|Label "Text"'`),
               'the tree in words: the kinds, the text');
         check(await addText() === 'It goes: After Label', 'the palette says where: after the label selected: ' + await addText());
-        /* the palette: thirteen kinds at once; a click adds one there and closes it; the tree's buttons above the tree */
+        /* the palette: thirteen kinds and the chart at once; a click adds one there and closes it; the tree's buttons above the tree */
         await evaluate(`document.querySelector('.dgx-ui-builder .add-button').click()`);
-        await until(`document.querySelectorAll('.dgx-ui-builder .palette .kinds button').length === 13`, 'the palette: thirteen kinds');
+        await until(`document.querySelectorAll('.dgx-ui-builder .palette .kinds button').length === 14`, 'the palette: thirteen kinds and the chart');
         await evaluate(`document.querySelector('.dgx-ui-builder .palette .kinds button[data-kind="slider"]').click()`);
         await until(`${store}.tree.length === 3 && ${store}.tree[2].kind === 'slider' && !document.querySelector('.dgx-ui-builder .palette')`, 'a slider added after the label, the palette closed');
         check(await evaluate(`(() => { const tools = document.querySelector('.dgx-ui-builder .operations'), first = document.querySelector('.dgx-ui-builder .widgets .node');

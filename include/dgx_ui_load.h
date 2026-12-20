@@ -42,6 +42,10 @@
  *    an id the table has not left as it is, so that one table serves several pages; an id of the table on two widgets
  *    is an error, one the table has not may repeat;
  *  - "children": a list of widgets, added after the widget whatever its place in the object;
+ *  - "data" and "series", of a widget of "own" alone, both or neither: a chart (dgx_ui_chart.h), "data" a name of the
+ *    contexts, the program's dgx_ui_chart_data_t, the widget's value its version, so no "value" beside it; "series" a
+ *    list of 1 to DGX_UI_CHART_MOST objects of "name" and "unit", strings, "kind", "line", "curve" or "bars", "area",
+ *    "right" and "hidden", true or false, and "decimals", 0 to 9; its look said, "chart";
  *  - "editor": an object of the editor's, as at the top, for a widget of any kind.
  *  A widget's look, when "look" is not said: none for a box, a frame and a label (the core's own), else the look the
  *  looks' table names by the kind's own word ("button" for a button), its absence an error. A key unknown, a key twice,
@@ -192,7 +196,7 @@ enum {
     DGX_UI_LOAD_MEMORY,    ///< the memory smaller than the need, or not aligned as a pointer
     DGX_UI_LOAD_NODES,     ///< dgx_ui_add() refused (no memory for a block of nodes): what was begun removed
     DGX_UI_LOAD_ID,        ///< an id of the table on a second widget, or a table of more than DGX_UI_LOAD_MAX_IDS (name: the id)
-    DGX_UI_LOAD_MISSING,   ///< an appearance's: what must be said was not, a colour, a look's draw or its colour, a style's fonts (name: it)
+    DGX_UI_LOAD_MISSING,   ///< what must be said was not: an appearance's colour, a look's draw or its colour, a style's fonts; a chart's "data" or "series" (name: it)
 };
 
 /** An error: its code, where in the text (the byte), and the name or the key it is about, when there is one, its first

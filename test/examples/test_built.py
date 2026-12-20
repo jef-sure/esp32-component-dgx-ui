@@ -58,7 +58,7 @@ RESTARTS = {"settings": ((230, 156), ("accent", "accent", "ink"))}
 # ink; after < it is back on the six tiles, the point on the face of the tile Climate
 CUTS = {"menu": (4, (228, 72), "ink", "fill")}
 # examples that show time passing, run longer: the ms of their run
-RUN_MS = {"dashboard": 8000, "weather": 5000}
+RUN_MS = {"dashboard": 25000, "weather": 5000}
 # examples that read sensors of the board, run without one and with one
 SENSORS = {"weather"}
 # what ESP-IDF itself logs of a flash file it cannot open for writing

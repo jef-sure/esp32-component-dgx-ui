@@ -30,6 +30,7 @@
 #include "dgx_ui_json.h"
 #include "dgx_ui_load_tables.h"
 #include "dgx_ui_names.h"
+#include "dgx_ui_chart.h"
 #include "dgx_ui_paint.h"
 #include "dgx_ui_picture_file.h"
 #include "dgx_ui_text.h"
@@ -516,6 +517,30 @@ static void tree_free(tree_t *tree)
     *tree = (tree_t){0};
 }
 
+/* the values of a chart a page names, the program's: a block of the preview's own, kept with the tree, a slow wave for
+   each series of 48 places, every series another, so that lines, curves, bars and areas all show */
+enum { STAND_IN_PLACES = 48 };
+static void *chart_stand_in(tree_t *tree)
+{
+    typedef struct {
+        dgx_ui_chart_data_t data;
+        int32_t             values[DGX_UI_CHART_MOST][STAND_IN_PLACES];
+    } stand_in_t;
+    stand_in_t *b = zeroed(1, sizeof *b);
+    for (int k = 0; k < DGX_UI_CHART_MOST; ++k) {
+        b->data.values[k] = b->values[k];
+        for (int at = 0; at < STAND_IN_PLACES; ++at) { /* a triangle wave, rising and falling, each series a quarter on */
+            const int phase = (at + 12 * k) % 24;
+            b->values[k][at] = 200 + 40 * k + 15 * (phase < 12 ? phase : 24 - phase);
+        }
+    }
+    b->data.count = STAND_IN_PLACES;
+    tree->kept    = realloc(tree->kept, (size_t)(tree->kept_count + 1) * sizeof *tree->kept);
+    if (!tree->kept) names_no_memory();
+    tree->kept[tree->kept_count++] = b;
+    return &b->data;
+}
+
 /* the name of an opened page's tree; NULL for home */
 static const char *tree_name_of(const dgx_ui_t *ui)
 {
@@ -733,7 +758,14 @@ static void tree_names(tree_t *tree, const char *text, size_t length)
     for (int k = 0; k < tables[T_TAKE].count; ++k) takes[k] = (dgx_ui_take_name_t){NAME_OF(T_TAKE, k), take_nothing};
     tree->contexts                  = zeroed((size_t)tables[T_CTX].count, 1);
     dgx_ui_context_name_t *contexts = zeroed((size_t)tables[T_CTX].count, sizeof *contexts);
-    for (int k = 0; k < tables[T_CTX].count; ++k) contexts[k] = (dgx_ui_context_name_t){NAME_OF(T_CTX, k), &tree->contexts[k], tables[T_CTX].entries[k].page};
+    for (int k = 0; k < tables[T_CTX].count; ++k) {
+        const entry_t *used_as = entry_of(&used[T_CTX], tables[T_CTX].entries[k].name);
+        contexts[k]            = (dgx_ui_context_name_t){NAME_OF(T_CTX, k), &tree->contexts[k], tables[T_CTX].entries[k].page};
+        if (!used_as || !used_as->data) continue;
+        /* a chart's values, the program's: values of the preview's own stand in, a wave for each series */
+        contexts[k].ctx = chart_stand_in(tree), contexts[k].page = false;
+        say(&notes, "%schart %s: values of the preview's own stand in\n", note_lead, contexts[k].name);
+    }
     tree->ids        = zeroed((size_t)tables[T_ID].count, sizeof *tree->ids);
     dgx_ui_id_name_t *ids = zeroed((size_t)tables[T_ID].count, sizeof *ids);
     for (int k = 0; k < tables[T_ID].count; ++k) ids[k] = (dgx_ui_id_name_t){NAME_OF(T_ID, k), &tree->ids[k]}, tree->ids[k] = -1;
@@ -839,6 +871,8 @@ static const key_type_t key_types[KEY_COUNT] = {
     [K_LINES] = {.type = "int", .min = 1, .max = 255},
     [K_ID] = {.type = "id"},
     [K_TICK_MS] = {.type = "int", .min = 1, .max = TICK_MOST_MS},
+    [K_DATA] = {.type = "name", .table = "ctx"},
+    [K_SERIES] = {.type = "series"},
     [K_CHILDREN] = {.type = "children"},
     [K_EDITOR] = {.type = "editor"},
 };
@@ -899,6 +933,12 @@ const char *preview_format(void)
         if (k == K_FLAGS) grow(&format, ", \"word_kinds\": {\"scroll\": {\"kinds\": [\"box\"], \"flags\": [\"column\"]}}");
         if (k == K_VALUE || k == K_STEP) grow(&format, ", \"kind_flags\": {\"box\": [\"column\", \"scroll\"]}");
         if (type->percent) grow(&format, ", \"percent\": {\"min\": %ld, \"max\": 127.99}", (long)type->percent_min);
+        /* a chart's series: the keys of each and the words of its kind, at most so many */
+        if (k == K_SERIES) {
+            grow(&format, ", \"series\": {\"most\": %d, \"keys\": [", DGX_UI_CHART_MOST);
+            for (int e = 0; e < SERIES_KEY_COUNT; ++e) grow(&format, "%s\"%s\"", e ? ", " : "", series_keys[e]);
+            grow(&format, "], \"kinds\": "), grow_words(&format, series_kinds), grow(&format, ", \"decimals\": [0, 9]}");
+        }
         grow(&format, "}");
     }
     grow(&format, "]}");
@@ -986,6 +1026,7 @@ static void grow_fields(grown_t *to, const dgx_ui_params_t *described, const voi
         if (field->kind == DGX_UI_FIELD_NUMBER || field->kind == DGX_UI_FIELD_VARIANTS)
             grow(to, ", \"min\": %ld, \"max\": %ld", (long)field->low, (long)field->high);
         if (field->kind == DGX_UI_FIELD_PICTURE) grow(to, ", \"min\": %ld", (long)field->low); /* the pictures it needs */
+        if (field->kind == DGX_UI_FIELD_FONT && field->high == 1) grow(to, ", \"null\": true"); /* a font that may be none */
         if (field->kind != DGX_UI_FIELD_PART && field->words) grow(to, ", \"words\": "), grow_words(to, field->words);
         grow(to, "}");
     }
@@ -1007,6 +1048,15 @@ static void grow_fields(grown_t *to, const dgx_ui_params_t *described, const voi
             break;
         }
         case DGX_UI_FIELD_PICTURE: grow(to, "null"); break; /* the library's look names none: the program's to give */
+        case DGX_UI_FIELD_FONT: grow(to, "null"); break;    /* a font that may be none: the library's look names none */
+        case DGX_UI_FIELD_FLAGS: {
+            int place = 0;
+            grow(to, "[");
+            for (const char *word = field->words; *word; word += strlen(word) + 1, ++place)
+                if (value >> place & 1) grow(to, "%s\"%s\"", value & ((1 << place) - 1) ? ", " : "", word);
+            grow(to, "]");
+            break;
+        }
         case DGX_UI_FIELD_PART: {
             const void *part;
             memcpy(&part, (const uint8_t *)params + field->offset, sizeof part);

@@ -9,7 +9,7 @@
 const path = require('path');
 
 const DgxUiPreview = require(path.resolve(process.argv[2]));
-const OK = 0, SYNTAX = 1, KIND = 4, FIELD = 5, RANGE = 6, NAME_BAD = 7, UNKNOWN = 8;
+const OK = 0, SYNTAX = 1, KEY = 3, KIND = 4, FIELD = 5, RANGE = 6, NAME_BAD = 7, UNKNOWN = 8;
 let failures = 0, held = 0;
 
 (async () => {
@@ -35,6 +35,8 @@ let failures = 0, held = 0;
         if (needs) widget.flags = needs;
         if (key === 'style' || key === 'lines') widget.text = 'x';
         if (key === 'ctx' && typeof value === 'number') widget.on_event = 'go';
+        if (key === 'data') widget.series = [{}];  /* a chart's values and series, each with the other */
+        if (key === 'series') widget.data = 'a_name';
         widget[key] = value;
         return widget;
     };
@@ -44,7 +46,7 @@ let failures = 0, held = 0;
                                           ['+5%', [SYNTAX]], ['05%', [SYNTAX]], ['%', [SYNTAX]]];
     const kinds = format.kinds;
     const byKey = Object.fromEntries(format.keys.map(entry => [entry.key, entry]));
-    if (kinds.length !== 13 || format.keys.length !== 25 || format.version !== 1) console.error('  the format\'s shape'), ++failures;
+    if (kinds.length !== 13 || format.keys.length !== 27 || format.version !== 1) console.error('  the format\'s shape'), ++failures;
 
     for (const entry of format.keys) {
         for (const kind of entry.kinds) {
@@ -110,16 +112,29 @@ let failures = 0, held = 0;
                 expect(of(kind, entry.key, {}), [OK], at), expect(of(kind, entry.key, {any: [1e3, 2.5]}), [OK], at);
                 expect(of(kind, entry.key, []), [SYNTAX], at);
                 break;
+            case 'series': {
+                const every = {name: 'Temp', kind: 'bars', area: true, right: true, hidden: false, decimals: entry.series.decimals[1], unit: '°'};
+                expect(of(kind, entry.key, [{}]), [OK], at), expect(of(kind, entry.key, [every]), [OK], at);
+                for (const word of entry.series.kinds) expect(of(kind, entry.key, [{kind: word}]), [OK], at);
+                expect(of(kind, entry.key, Array(entry.series.most).fill({})), [OK], at);
+                expect(of(kind, entry.key, Array(entry.series.most + 1).fill({})), [RANGE], at), expect(of(kind, entry.key, []), [RANGE], at);
+                expect(of(kind, entry.key, [{kind: 'pie'}]), [RANGE], at), expect(of(kind, entry.key, [{decimals: entry.series.decimals[1] + 1}]), [RANGE], at);
+                expect(of(kind, entry.key, [{nothing: 1}]), [KEY], at), expect(of(kind, entry.key, [{name: 5}]), [SYNTAX], at);
+                expect(of(kind, entry.key, {}), [SYNTAX], at);
+                if (!entry.series.keys.every((key) => key in every)) console.error('  series: a key the test does not try'), ++failures;
+                break;
+            }
             default:
                 console.error(`  ${entry.key}: a type the test does not know, ${entry.type}`), ++failures;
             }
         }
         /* in a kind it means nothing for: refused as a field of no meaning, by its name or by the one it needs beside it */
         const value = {kind: 'box', words: [], int: entry.min ?? 0, pair: [0, 0], name: 'a_name', text: 'x', id: 'an_id', children: [],
-                       editor: {}}[entry.type];
+                       editor: {}, series: [{}]}[entry.type];
         for (const kind of kinds.filter(kind => !entry.kinds.includes(kind))) {
             const said = expect(of(kind, entry.key, value), [FIELD], `${entry.key} of ${kind}, of no meaning`);
-            if (said.code === FIELD && said.name !== entry.key && said.name !== 'text')
+            /* a chart's series refused by its values, said beside them, the first of the two */
+            if (said.code === FIELD && said.name !== entry.key && said.name !== 'text' && !(entry.key === 'series' && said.name === 'data'))
                 console.error(`  ${entry.key} of ${kind}: refused by "${said.name}"`), ++failures;
         }
     }

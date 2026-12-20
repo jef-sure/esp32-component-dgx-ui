@@ -8,7 +8,7 @@ display. A widget takes 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM and 60 byte
 to a program.
 
 - Widgets: labels, buttons, switches, checkboxes, radio buttons, sliders, +/- steppers, lists, dropdowns, text fields
-  with an on-screen keyboard, gauges and a dial, images, icons, handwritten text.
+  with an on-screen keyboard, gauges and a dial, charts with axes and a legend, images, icons, handwritten text.
 - Layout in rows and columns, in logical pixels or percent; a page scales to the size of the display. Scrolling
   containers, popups, a stack of pages with "back" and slide transitions.
 - Input from touch, the board's buttons, a rotary encoder or a gamepad, with keyboard focus.
@@ -193,6 +193,8 @@ in JSON "a description". The table of these words is in
   text fields with a blinking cursor and the on-screen keyboard of DGX-DI. `DGX_UI_BUTTON("Save", &style, CMD_SAVE)`
   is a button in one line that sends a command.
 - **Gauges**: a level bar, a ring gauge with colour bands, a ring dial set by a finger on the ring, a spinner.
+- **Charts** with axes and a legend: up to four series of the program's values as lines, smooth curves or bars, on a
+  scale of their own or a second one on the right; a new value draws only the columns it takes.
 - **Text**: one line or several with word wrap; the first font of a list that fits; ellipsis or scrolling for a text
   too long; letters that appear one by one; handwritten text written stroke by stroke.
 - **Images and icons**: 1, 4, 8 and 16 bits, from PNG files converted at build time, anti-aliased icons, a nine-patch
@@ -223,7 +225,7 @@ The full list, with what each part costs:
 dgx-ui keeps no picture of the screen in RAM: widgets draw straight to the display. The library costs about 10 KB of
 code and 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM per widget, so it fits a chip without PSRAM, such as the ESP32 of the CYD. LVGL renders
 into a buffer, usually a tenth of the screen, and keeps its widgets in a memory pool of 64 KB by default; in return it
-has tables, charts with axes and legends, and editing of long texts.
+has tables and editing of long texts.
 [DGX-LVGL](https://github.com/jef-sure/esp32-component-dgx-lvgl) puts LVGL on the same displays of DGX.
 
 ## Size

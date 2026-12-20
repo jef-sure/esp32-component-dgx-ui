@@ -299,7 +299,13 @@ static bool field_value(appearance_load_t *A, const dgx_ui_field_t *field, uint8
     }
     case DGX_UI_FIELD_FONT:
     case DGX_UI_FIELD_HAND: {
-        const bool  font  = field->kind == DGX_UI_FIELD_FONT;
+        const bool font = field->kind == DGX_UI_FIELD_FONT;
+        if (font && field->high == 1 && dgx_ui_json_peek(json) == 'n') { /* a font that may be none, a chart's: null */
+            const void *none = NULL;
+            if (!dgx_ui_json_word(json, "null")) return false;
+            if (base) memcpy(base + field->offset, &none, sizeof none);
+            return true;
+        }
         const int   entry = font ? dgx_ui_read_find(&A->read, A->names->fonts, A->names->font_count, sizeof *A->names->fonts)
                                  : dgx_ui_read_find(&A->read, A->names->hands, A->names->hand_count, sizeof *A->names->hands);
         const void *laid  = entry < 0 ? NULL : font ? (const void *)A->names->fonts[entry].font : (const void *)A->names->hands[entry].hand;
@@ -338,7 +344,8 @@ static bool fields_said(appearance_load_t *A, const dgx_ui_params_t *described, 
     for (int k = 0; k < count; ++k) {
         const dgx_ui_field_t *field = &described->fields[k];
         /* a colour, a font, a style's variants and pictures must be said: one forgotten would draw nothing, with no word */
-        if (!(said & 1u << k) && (field->kind <= DGX_UI_FIELD_COLOR_OR_UNDER || field->kind == DGX_UI_FIELD_FONT || field->kind == DGX_UI_FIELD_VARIANTS ||
+        if (!(said & 1u << k) && (field->kind <= DGX_UI_FIELD_COLOR_OR_UNDER || (field->kind == DGX_UI_FIELD_FONT && field->high != 1) ||
+                                  field->kind == DGX_UI_FIELD_VARIANTS ||
                                   field->kind == DGX_UI_FIELD_PICTURE))
             return fail(A, DGX_UI_LOAD_MISSING, object, field->name);
         if (field->kind == DGX_UI_FIELD_BIT && base) put_number(base, field, number_at(base, field) | (bits & field->high));

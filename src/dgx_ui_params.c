@@ -11,6 +11,7 @@
 
 #include "dgx_draw.h"
 #include "dgx_ui_appearance.h"
+#include "dgx_ui_chart.h"
 
 #define COLOR(type, member)       DGX_UI_COLOR_FIELD(type, member)
 #define UNDER(type, member)       DGX_UI_COLOR_OR_UNDER_FIELD(type, member)
@@ -76,6 +77,22 @@ static const dgx_ui_field_t spinner_fields[] = {COLOR(dgx_ui_spinner_look_t, fil
                                                 DGX_UI_NUMBER_FIELD(dgx_ui_spinner_look_t, turn_ms, 1, UINT16_MAX),
                                                 DGX_UI_PART_FIELD(dgx_ui_spinner_look_t, soft, PART(dgx_ui_ring_soft))};
 
+static const dgx_ui_field_t chart_fields[]   = {UNDER(dgx_ui_chart_look_t, paper),
+                                                COLOR(dgx_ui_chart_look_t, field),
+                                                UNDER(dgx_ui_chart_look_t, grid),
+                                                COLOR(dgx_ui_chart_look_t, axis),
+                                                COLOR(dgx_ui_chart_look_t, ink),
+                                                COLOR(dgx_ui_chart_look_t, color1),
+                                                COLOR(dgx_ui_chart_look_t, color2),
+                                                COLOR(dgx_ui_chart_look_t, color3),
+                                                COLOR(dgx_ui_chart_look_t, color4),
+                                                DGX_UI_FIELD_OF(dgx_ui_chart_look_t, axes, DGX_UI_FIELD_FLAGS, 0, 0, "left\0right\0bottom\0"),
+                                                DGX_UI_WORD_FIELD(dgx_ui_chart_look_t, legend, "none\0top\0bottom\0"),
+                                                DGX_UI_NUMBER_FIELD(dgx_ui_chart_look_t, width, 0, 8),
+                                                BYTE(dgx_ui_chart_look_t, area),
+                                                DGX_UI_BOOL_FIELD(dgx_ui_chart_look_t, soft),
+                                                DGX_UI_FIELD_OF(dgx_ui_chart_look_t, font, DGX_UI_FIELD_FONT, 0, 1, NULL)}; /* high 1: null may be said, no labels */
+
 static const dgx_ui_field_t nine_fields[]    = {COLOR(dgx_ui_nine_look_t, fill), COLOR(dgx_ui_nine_look_t, ink),
                                                 DGX_UI_PICTURE_FIELD(dgx_ui_nine_look_t, pieces, 9)};
 
@@ -106,6 +123,7 @@ extern const dgx_ui_behavior_t dgx_ui_ring_dial_behavior __attribute__((weak));
 const dgx_ui_params_t dgx_ui_params_ring           = DGX_UI_PARAMS_WITH_SHAPE(dgx_ui_ring_look_t, 1u << DGX_UI_OWN, ring_fields, &dgx_ui_shape_ring);
 const dgx_ui_params_t dgx_ui_params_ring_dial           = DGX_UI_PARAMS_WITH_BEHAVIOR_SHAPE(dgx_ui_ring_look_t, 1u << DGX_UI_OWN, ring_fields, &dgx_ui_ring_dial_behavior, &dgx_ui_shape_ring_dial);
 const dgx_ui_params_t dgx_ui_params_spinner        = DGX_UI_PARAMS_WITH_SHAPE(dgx_ui_spinner_look_t, 1u << DGX_UI_OWN, spinner_fields, &dgx_ui_shape_spinner);
+const dgx_ui_params_t dgx_ui_params_chart          = DGX_UI_PARAMS(dgx_ui_chart_look_t, 1u << DGX_UI_OWN, chart_fields);
 const dgx_ui_params_t dgx_ui_params_nine           = DGX_UI_PARAMS(dgx_ui_nine_look_t, 1u << DGX_UI_BOX | 1u << DGX_UI_FRAME, nine_fields);
 
 /* a style and a variant of a font: "fonts" the style's variants, "soft" the pen's DGX_PEN_SOFT, named by the format */

@@ -17,6 +17,7 @@
 #include "check.h"
 #include "dgx_draw.h"
 #include "dgx_image.h"
+#include "dgx_ui_chart.h"
 #include "dgx_ui_load.h"
 #include "dgx_ui_paint.h"
 #include "dgx_ui_text.h"
@@ -34,6 +35,8 @@ void       *__wrap_calloc(size_t count, size_t size)
 
 /* the program's objects, as generate_program.h declares them */
 int32_t                       volume, choice = 2, ticked, picked, other;
+static int32_t                temperature[6], rain[6];
+dgx_ui_chart_data_t           day = DGX_UI_CHART_DATA(6, temperature, rain);
 static const uint8_t          dot_bits[5] = {0x70, 0xf8, 0xf8, 0xf8, 0x70};
 static const dgx_image_t      dot_image   = {.width = 5, .height = 5, .format = DGX_IMAGE_1BPP, .data = dot_bits};
 const dgx_ui_picture_t        dot[1]      = {{.image = &dot_image}}, dots[2] = {{.image = &dot_image}, {.image = &dot_image}};
@@ -56,13 +59,13 @@ static const dgx_ui_look_name_t looks[] = {
     DGX_UI_LOOK_NAME(button), DGX_UI_LOOK_NAME(slider),   DGX_UI_LOOK_NAME(switch),         DGX_UI_LOOK_NAME(list),  DGX_UI_LOOK_NAME(dropdown),
     DGX_UI_LOOK_NAME(input),  DGX_UI_LOOK_NAME(radio),    DGX_UI_LOOK_NAME(picture),        DGX_UI_LOOK_NAME(ring),  DGX_UI_LOOK_NAME(checkbox),
     DGX_UI_LOOK_NAME(level),  DGX_UI_LOOK_NAME(text),     DGX_UI_LOOK_NAME(picture_button), DGX_UI_LOOK_NAME(box),   DGX_UI_LOOK_NAME(frame),
-    DGX_UI_LOOK_NAME(scroll), {"mine", &mine}};
+    DGX_UI_LOOK_NAME(scroll), DGX_UI_LOOK_NAME(chart), {"mine", &mine}};
 static const dgx_ui_value_name_t   values[]   = {{"volume", &volume}, {"choice", &choice}, {"ticked", &ticked}, {"picked", &picked}, {"loudness", &volume}};
 static const dgx_ui_picture_name_t pictures[] = {{"dot", dot, 1}, {"dots", dots, 2}, {"pip", dot, 1}};
 static const dgx_ui_style_name_t   styles[]   = {{"text", &text}, {"small", &small}, {"big", &small}};
 static const dgx_ui_on_event_name_t      handlers[] = {DGX_UI_ACTION_NAME(back), DGX_UI_ACTION_NAME(page), {"saved", saved, false}, {"step", step, true}, {"tap", saved, false}};
 static const dgx_ui_take_name_t    takes[]    = {{"take", take}};
-static const dgx_ui_context_name_t contexts[] = {{"settings", &settings, true}, {"other", &other, false}};
+static const dgx_ui_context_name_t contexts[] = {{"settings", &settings, true}, {"other", &other, false}, {"day", &day, false}};
 static const dgx_ui_id_name_t           ids[]      = {{"title", &title_index}, {"slider", &slider_index}, {"less", &less_index}, {"go", &go_index}};
 enum { ID_COUNT = sizeof ids / sizeof *ids };
 #define COUNT(table) (uint16_t)(sizeof table / sizeof *table)
@@ -120,6 +123,19 @@ static bool named_place(const int32_t *place)
     return false;
 }
 
+/* two charts the same: the same values, their series alike, field by field, the strings by their text */
+static bool same_chart(const dgx_ui_chart_t *a, const dgx_ui_chart_t *b)
+{
+    if (!a || !b) return a == b;
+    if (a->data != b->data || a->series_count != b->series_count) return false;
+    for (int k = 0; k < a->series_count; ++k) {
+        const dgx_ui_chart_series_t *x = &a->series[k], *y = &b->series[k];
+        if (x->kind != y->kind || x->flags != y->flags || x->decimals != y->decimals || !x->name != !y->name || !x->unit != !y->unit) return false;
+        if ((x->name && strcmp(x->name, y->name)) || (x->unit && strcmp(x->unit, y->unit))) return false;
+    }
+    return true;
+}
+
 static bool same_widget(const dgx_ui_widget_t *loaded, const dgx_ui_widget_t *made, const dgx_ui_text_style_t *default_style)
 {
     const dgx_ui_widget_t *a = loaded, *b = made;
@@ -127,7 +143,7 @@ static bool same_widget(const dgx_ui_widget_t *loaded, const dgx_ui_widget_t *ma
     const bool own_offsets = (a->flags & DGX_UI_SCROLL) && a->value && b->value && !named_place(a->value) && !named_place(b->value) && !*a->value && !*b->value;
     if (a->kind != b->kind || a->flags != b->flags || a->pad != b->pad || a->gap != b->gap || a->at_x != b->at_x || a->at_y != b->at_y || a->want_w != b->want_w ||
         a->want_h != b->want_h || a->min != b->min || a->max != b->max || a->step != b->step || a->tag != b->tag || a->state.bits != b->state.bits || (a->value != b->value && !own_offsets) ||
-        a->picture != b->picture || a->look != b->look || a->take != b->take || a->on_event != b->on_event || a->ctx != b->ctx || a->own != b->own || !a->text != !b->text)
+        a->picture != b->picture || a->look != b->look || a->take != b->take || a->on_event != b->on_event || a->ctx != b->ctx || !same_chart(a->own, b->own) || !a->text != !b->text)
         return false;
     if (!a->text) return true;
     const bool same_style = a->text->style == b->text->style || (default_style && b->text->style == default_style && a->text->style == styles[0].style);

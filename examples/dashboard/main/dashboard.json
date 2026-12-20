@@ -15,7 +15,8 @@
           {"kind": "label", "id": "power", "style": "mid", "text": "--", "text_size": 8},
           {"kind": "label", "look": "unit", "style": "small", "text": "kW"}
         ]},
-        {"kind": "own", "id": "graph", "look": "trace", "value": "graph_columns", "flags": ["rest"]}
+        {"kind": "own", "id": "graph", "look": "chart", "data": "power", "flags": ["rest"],
+         "series": [{"name": "Power", "kind": "line", "area": true, "decimals": 1}]}
       ]},
       {"kind": "box", "flags": ["row", "rest"], "gap": 4, "children": [
         {"kind": "frame", "look": "card", "flags": ["column", "rest"], "pad": 6, "children": [

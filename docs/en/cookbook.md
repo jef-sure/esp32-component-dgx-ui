@@ -59,6 +59,7 @@ and the loop of the task that owns the tree, is written in [Getting started](get
 - [A widget of your own that the finger and the keys work](#a-widget-of-your-own-that-the-finger-and-the-keys-work)
 - [A picture that stays between passes](#a-picture-that-stays-between-passes)
 - [A graph that sweeps](#a-graph-that-sweeps)
+- [A chart with axes and a legend](#a-chart-with-axes-and-a-legend)
 - [A ring scale with widgets inside](#a-ring-scale-with-widgets-inside)
 - [A display of 18 or 24 bits](#a-display-of-18-or-24-bits)
 - [A monochrome screen](#a-monochrome-screen)
@@ -3373,7 +3374,63 @@ static void trace_add(int ppm)
 - **What it keeps** is a byte a column, the program's own array. Drawn whole, the look draws from it.
 - **The rule it keeps** is that of every look: with `paint->whole` all of its box is written, each pixel once.
 - A canvas is the better way when the picture costs much to draw again or is drawn by a soft pen; this one when the
-  picture is rebuilt as cheaply as here. Graphs with axes and legends are for DGX-LVGL.
+  picture is rebuilt as cheaply as here. A chart with axes and a legend is the next recipe.
+
+## A chart with axes and a legend
+
+![A day of weather: the temperature as a curve over a filled area, the rain as bars on a scale of its own, three axes and a legend](../images/chart.png)
+
+A chart of series of values, with axes and a legend, is the library's: `dgx_ui_chart.h`, drawn by the charts of DGX.
+The parts of it are split as everywhere else. What the series are, their names, kinds and scales, is constant, as a
+page says it. The values are the program's arrays. The colours, the axes, the legend and the font are the look's.
+
+```c
+#include "dgx_ui_chart.h"
+
+enum { HALF_HOURS = 48 };
+static int32_t forecast_temperature[HALF_HOURS], forecast_rain[HALF_HOURS]; /* tenths of a degree, of a millimetre */
+
+/* the label of a place of the bottom axis: the hour of that half hour, counted with the values pushed */
+static void forecast_hour(int place, uint32_t shifted, char *buf, int size, void *ctx)
+{
+    snprintf(buf, (size_t)size, "%d:00", (int)((place + shifted) / 2 % 24));
+}
+
+static dgx_ui_chart_data_t forecast_values = {.values = {forecast_temperature, forecast_rain}, .count = HALF_HOURS, .label = forecast_hour};
+
+/* the page's part: what the series are */
+static const dgx_ui_chart_series_t forecast_series[] = {
+    {.name = "Temperature", .kind = DGX_CHART_CURVE, .flags = DGX_CHART_AREA, .decimals = 1, .unit = "°"},
+    {.name = "Rain", .kind = DGX_CHART_BARS, .flags = DGX_CHART_RIGHT, .decimals = 1}};
+static const dgx_ui_chart_t forecast_chart = {.series = forecast_series, .series_count = 2, .data = &forecast_values};
+
+/* the look's part: the colours, the axes, the legend at the top, the labels in the font caption */
+static const dgx_ui_chart_look_t forecast_params = {
+    .paper = DGX_UI_PAPER, .field = PAPER, .grid = FILL, .axis = DIM, .ink = INK, .color1 = ACCENT_DOWN, .color2 = BORDER, .color3 = DIM,
+    .color4 = INK, .axes = DGX_UI_CHART_AXIS_LEFT | DGX_UI_CHART_AXIS_RIGHT | DGX_UI_CHART_AXIS_BOTTOM, .legend = DGX_UI_CHART_LEGEND_TOP,
+    .width = 2, .area = 64, .soft = true, .font = &dgx_font_caption};
+static const dgx_ui_look_t forecast_look = {.draw = dgx_ui_draw_chart, .params = &forecast_params, .fill = DGX_UI_PAPER};
+
+/* a line of the grid and a mark of the hours every six hours, twelve places */
+static const dgx_ui_widget_t forecast_w = {
+    .kind = DGX_UI_OWN, .want_h = 100, .step = 12, .value = &forecast_values.version, .own = (void *)&forecast_chart, .look = &forecast_look};
+
+/* every half hour, in the task that owns the tree: the newest at the right, the oldest gone; the next pass draws it */
+static void forecast_add(int32_t tenths_degree, int32_t tenths_mm)
+{
+    dgx_ui_chart_push(&forecast_values, (const int32_t[]){tenths_degree, tenths_mm});
+}
+```
+
+- **A value pushed** goes in at the right, and the others move left. The values are a ring: nothing is copied, the
+  chart remembers where it begins. `forecast_values.mode = DGX_CHART_SWEEP` writes from the left and round again
+  instead, and then only the columns about the new value are drawn.
+- **The scales** are found from the values, round steps of about 40 pixels; the rain on the right has its own. With
+  an area or bars a scale takes zero in. The widget's `min` and `max` fix the left one.
+- **What goes to the display**: on a display behind a bus the chart is drawn in strips through the paint's buffer,
+  every pixel once. A scale that moves with a value draws the whole box, its labels too.
+- **In a page** it is a widget of `"own"` with `"look": "chart"`, `"data": "forecast_values"` and `"series"`; in Tcl
+  the command `chart`, [Pages in Tcl](tk.md#a-chart).
 
 ## A ring scale with widgets inside
 

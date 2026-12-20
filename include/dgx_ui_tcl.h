@@ -65,6 +65,7 @@ typedef struct dgx_ui_tcl_widget_t {
     dgx_ui_tcl_binding_t       *binding;  ///< -variable; NULL when none
     dgx_tcl_value_t             command;  ///< -command, a script or a callback kept; the empty string when none
     char                       *path;     ///< its path, NULL when it has none
+    void                       *chart;    ///< a chart's values, series and names, one block; NULL for any other
     dgx_ui_tcl_t               *set;
     dgx_ui_t                   *ui;       ///< the tree it is in: the program's, or a toplevel's
     dgx_ui_t                   *page;     ///< a toplevel's own tree, a page opened over the program's; NULL for a widget

@@ -6,6 +6,12 @@
   linux target of ESP-IDF.
 - The page "Pages in Tcl" (`docs/en/tk.md`, `docs/ru/tk.md`): a thermostat in Tcl, the commands, a second page, a
   page of the builder worked by a script.
+- Charts with axes and a legend, `dgx_ui_chart.h`: up to four series of the program's values as lines, curves or bars,
+  drawn by DGX's charts through the paint's buffer; `dgx_ui_chart_push()` draws only the columns a value takes.
+- A page names a chart by `"data"` and `"series"`; the appearance's draw `"chart"`; `dgx_ui_c` makes it C; Tcl has the
+  command `chart`, with `push` and `clear`; the builder adds a chart from its palette and edits its series.
+- The Dashboard example draws its graph as a chart.
+- A font of a look's parameters may be `null` where the look takes none: a chart's labels.
 - README in common terms and shorter: the quick start comes first, with the stack `app_main` needs; the chips and
   displays, and dgx-ui beside LVGL. The full list of features and the size of every part are in How it works.
 

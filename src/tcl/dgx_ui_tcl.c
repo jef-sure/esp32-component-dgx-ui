@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "dgx_ui_chart.h"
 #include "dgx_ui_cmds_tcl.h"
 #include "dgx_ui_load.h"
 #include "../dgx_ui_priv.h" /* dgx_ui_node_rw(): a node of a page pointed at the widget that takes it up */
@@ -43,6 +44,10 @@ enum {
     O_IMAGE,
     O_IN,
     O_ID,
+    O_COUNT,
+    O_SERIES,
+    O_MODE,
+    O_STEP,
 };
 #define PLACE  O_WIDTH, O_HEIGHT, O_REST, O_STRETCH, O_HIDDEN, O_DISABLED, O_IN, O_ID
 #define FACE   O_STYLE, O_LOOK
@@ -55,6 +60,8 @@ static const uint8_t checkbutton_options[]      = {PLACE, FACE, O_VARIABLE, O_CO
 static const uint8_t progressbar_options[]      = {PLACE, FACE, HOLDER, O_VARIABLE, O_FROM, O_TO, O_ROW, O_COLUMN};
 static const uint8_t scale_options[]            = {PLACE, FACE, HOLDER, O_VARIABLE, O_FROM, O_TO, O_RESOLUTION, O_COMMAND, O_ROW, O_COLUMN};
 static const uint8_t radiobutton_options[]      = {PLACE, FACE, O_TEXT, O_VARIABLE, O_VALUE, O_COMMAND};
+static const uint8_t chart_options[]            = {PLACE, FACE, O_COUNT, O_SERIES, O_MODE, O_STEP, O_FROM, O_TO};
+static const uint8_t chart_configure_options[]  = {PLACE, FACE, O_STEP, O_FROM, O_TO};
 #define COUNT(table) ((int)(sizeof(table) / sizeof *(table)))
 
 /* what a call said, its options by name; given has a bit 1 << O_* for each it gave */
@@ -67,6 +74,10 @@ typedef struct {
     dgx_tcl_value_t  command;    ///< a script's, or a callback's when calls_back
     dgx_ui_tcl_widget_t *in;     ///< -in: the box to make it in
     bool             calls_back;
+    int32_t          step;         ///< a chart's -step
+    void            *chart;        ///< a chart's block made, the widget's once it is made
+    dgx_ui_chart_t  *charted;      ///< the chart in that block
+    const dgx_ui_look_t *default_look; ///< the look of a widget that names none, before its kind's word
 } said_t;
 
 /* a command's bits of given, in the order of its options, made bits of O_* */
@@ -308,6 +319,7 @@ static dgx_tcl_status_t apply(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w, cons
     /* a slider's step, a radio's number: the one field */
     if (said(s, O_RESOLUTION)) v->step = clip16(s->resolution);
     if (said(s, O_VALUE)) v->step = clip16(s->number);
+    if (said(s, O_STEP)) v->step = clip16(s->step < 0 ? 0 : s->step);
     if (said(s, O_COMMAND)) {
         if (w->commanded) dgx_tcl_value_release(set->tcl, &w->command);
         w->command    = dgx_tcl_value_keep(set->tcl, s->command);
@@ -345,6 +357,7 @@ static void drop(dgx_ui_tcl_widget_t *w)
     if (w->page) dgx_ui_free(w->page), free(w->page);
     free(w->text);
     free(w->path);
+    free(w->chart);
     free(w);
 }
 
@@ -490,7 +503,7 @@ static dgx_tcl_status_t taken_up(dgx_tcl_call_t *call, int kind, dgx_tcl_str_t p
     for (const dgx_ui_tcl_widget_t *x = set->all; x; x = x->next)
         if (x->ui == tree && x->node == node) return dgx_tcl_errorf(call, "the widget of the id \"%s\" is taken up already", s->id.text);
     dgx_ui_tcl_widget_t *w = calloc(1, sizeof *w);
-    if (!w) return dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+    if (!w) return free(s->chart), dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
     w->widget = *from;
     if (from->text) w->box = *from->text, w->widget.text = &w->box; /* its text box the record's, the page's bytes till it grows */
     w->widget.on_event = told, w->widget.ctx = w;
@@ -554,7 +567,11 @@ static dgx_tcl_status_t make(dgx_tcl_call_t *call, int kind, uint32_t flags, dgx
     /* a text box for the kinds of a text; a button of a picture has none till it is given a text */
     const bool texted = kind == DGX_UI_LABEL || kind == DGX_UI_RADIO || (kind == DGX_UI_BUTTON && !said(s, O_IMAGE));
     if (texted && !textbox(w)) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+    if (s->chart) { /* a chart's values and series, the widget's from now */
+        w->chart = s->chart, w->widget.own = s->charted, w->widget.value = &s->charted->data->version;
+    }
     if (apply(call, w, s) != DGX_TCL_OK) return drop(w), DGX_TCL_ERROR;
+    if (!w->widget.look && s->default_look) w->widget.look = s->default_look;
     /* the look of its kind when it names none, as a page's description takes it */
     if (!w->widget.look && (w->widget.flags & DGX_UI_SCROLL || kind_word(kind))) {
         const char *word = w->widget.flags & DGX_UI_SCROLL ? "scroll" : kind_word(kind);
@@ -839,6 +856,148 @@ dgx_tcl_status_t dgx_ui_tcl_radiobutton_select(dgx_tcl_call_t *call, dgx_ui_tcl_
 {
     if (!self->binding) return dgx_tcl_error(call, DGX_TCL_LIT("the radiobutton has no -variable"));
     return dgx_tcl_var_set_int(call->tcl, self->binding->var, self->widget.step);
+}
+
+/* ---- charts ---- */
+
+/* a chart's block: its values, its chart and its series; after it the values of each series, then their names and
+   units, each ended by 0 */
+typedef struct {
+    dgx_ui_chart_data_t   data;
+    dgx_ui_chart_t        chart;
+    dgx_ui_chart_series_t series[DGX_UI_CHART_MOST];
+} chart_block_t;
+
+enum { CHART_MOST_PLACES = 4096 };
+static const char *const series_options[] = {"-name", "-kind", "-area", "-right", "-hidden", "-decimals", "-unit"};
+static const char *const series_kinds[]   = {"line", "curve", "bars"};
+
+/* a series's options read from its list into *out; the bytes of its name and unit added to *bytes, and written at
+   strings + the bytes before when strings is given */
+static dgx_tcl_status_t series_of(dgx_tcl_call_t *call, dgx_tcl_value_t value, int number, dgx_ui_chart_series_t *out, size_t *bytes, char *strings)
+{
+    dgx_tcl_list_t one;
+    if (dgx_tcl_value_list(call, value, &one) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    const size_t words = dgx_tcl_list_count(one);
+    if (words % 2) return dgx_tcl_errorf(call, "-series: series %d: an option with no value", number);
+    *out = (dgx_ui_chart_series_t){0};
+    for (size_t at = 0; at < words; at += 2) {
+        dgx_tcl_str_t option, text;
+        if (dgx_tcl_value_str(call, dgx_tcl_list_item(one, at), &option) != DGX_TCL_OK) return DGX_TCL_ERROR;
+        int o = 0;
+        while (o < COUNT(series_options) && !(strlen(series_options[o]) == option.len && memcmp(series_options[o], option.text, option.len) == 0)) ++o;
+        if (o == COUNT(series_options))
+            return dgx_tcl_errorf(call, "-series: bad option \"%s\": must be -name, -kind, -area, -right, -hidden, -decimals or -unit", option.text);
+        const dgx_tcl_value_t v = dgx_tcl_list_item(one, at + 1);
+        bool                  truth;
+        int32_t               number_said;
+        switch (o) {
+        case 0: /* -name, -unit: copied, as the list may go */
+        case 6:
+            if (dgx_tcl_value_str(call, v, &text) != DGX_TCL_OK) return DGX_TCL_ERROR;
+            if (strings) memcpy(strings + *bytes, text.text, text.len + 1), *(o == 0 ? &out->name : &out->unit) = strings + *bytes;
+            *bytes += text.len + 1;
+            break;
+        case 1: {
+            if (dgx_tcl_value_str(call, v, &text) != DGX_TCL_OK) return DGX_TCL_ERROR;
+            int kind = 0;
+            while (kind < COUNT(series_kinds) && !(strlen(series_kinds[kind]) == text.len && memcmp(series_kinds[kind], text.text, text.len) == 0)) ++kind;
+            if (kind == COUNT(series_kinds)) return dgx_tcl_errorf(call, "-series: bad kind \"%s\": must be line, curve or bars", text.text);
+            out->kind = (uint8_t)kind; /* DGX_CHART_LINE, _CURVE, _BARS in this order */
+            break;
+        }
+        case 2:
+        case 3:
+        case 4:
+            if (dgx_tcl_value_bool(call, v, &truth) != DGX_TCL_OK) return DGX_TCL_ERROR;
+            if (truth) out->flags |= (uint8_t)(o == 2 ? DGX_CHART_AREA : o == 3 ? DGX_CHART_RIGHT : DGX_CHART_HIDDEN);
+            break;
+        case 5:
+            if (dgx_tcl_value_int(call, v, &number_said) != DGX_TCL_OK) return DGX_TCL_ERROR;
+            if (number_said < 0 || number_said > 9) return dgx_tcl_error(call, DGX_TCL_LIT("-series: -decimals from 0 to 9"));
+            out->decimals = (uint8_t)number_said;
+            break;
+        }
+    }
+    return DGX_TCL_OK;
+}
+
+/* the block of a chart of count places and the series of the list, its values empty; NULL with the error set */
+static chart_block_t *chart_made(dgx_tcl_call_t *call, int32_t count, dgx_tcl_list_t series)
+{
+    const size_t n = dgx_tcl_list_count(series);
+    if (n < 1 || n > DGX_UI_CHART_MOST) return dgx_tcl_errorf(call, "-series: 1 to %d series", DGX_UI_CHART_MOST), NULL;
+    if (count < 1 || count > CHART_MOST_PLACES) return dgx_tcl_errorf(call, "-count: 1 to %d places", CHART_MOST_PLACES), NULL;
+    /* checked and their strings counted, then laid */
+    dgx_ui_chart_series_t read;
+    size_t                bytes = 0;
+    for (size_t k = 0; k < n; ++k)
+        if (series_of(call, dgx_tcl_list_item(series, k), (int)k + 1, &read, &bytes, NULL) != DGX_TCL_OK) return NULL;
+    const size_t   values = n * (size_t)count * sizeof(int32_t);
+    chart_block_t *b      = calloc(1, sizeof *b + values + bytes);
+    if (!b) return dgx_tcl_error(call, DGX_TCL_LIT("no memory")), NULL;
+    int32_t *place   = (int32_t *)(b + 1);
+    char    *strings = (char *)place + values;
+    bytes            = 0;
+    for (size_t k = 0; k < n; ++k) {
+        series_of(call, dgx_tcl_list_item(series, k), (int)k + 1, &b->series[k], &bytes, strings);
+        b->data.values[k] = place + k * (size_t)count;
+        for (int32_t at = 0; at < count; ++at) b->data.values[k][at] = DGX_CHART_GAP;
+    }
+    b->data.count    = (uint16_t)count;
+    b->chart         = (dgx_ui_chart_t){.series = b->series, .series_count = (uint8_t)n, .data = &b->data};
+    return b;
+}
+
+dgx_tcl_status_t dgx_ui_tcl_chart(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch, bool hidden,
+                                  bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t id, dgx_tcl_str_t style, dgx_tcl_str_t look, int32_t count, dgx_tcl_list_t series,
+                                  dgx_ui_tcl_mode_t mode, int32_t step, int32_t from, int32_t to, uint32_t given)
+{
+    said_t s = {.given = spread(given, chart_options, COUNT(chart_options)), .step = step, .from = from, .to = to};
+    SAID_PLACE(s);
+    if (said(&s, O_ID)) return dgx_tcl_error(call, DGX_TCL_LIT("-id: a chart is made by its script, with its values"));
+    if (!said(&s, O_SERIES)) return dgx_tcl_error(call, DGX_TCL_LIT("a chart needs its -series"));
+    chart_block_t *b = chart_made(call, count, series);
+    if (!b) return DGX_TCL_ERROR;
+    b->data.mode   = mode == DGX_UI_TCL_MODE_SWEEP ? DGX_CHART_SWEEP : DGX_CHART_SHIFT;
+    s.chart        = b, s.charted = &b->chart;
+    s.default_look = look_named(((dgx_ui_tcl_t *)call->ctx)->appearance, "chart", 5);
+    if (!s.default_look) s.default_look = &dgx_ui_look_chart;
+    return make(call, DGX_UI_OWN, 0, path, &s, NULL);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_chart_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch,
+                                            bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t id, dgx_tcl_str_t style, dgx_tcl_str_t look, int32_t step,
+                                            int32_t from, int32_t to, uint32_t given)
+{
+    said_t s = {.given = spread(given, chart_configure_options, COUNT(chart_configure_options)), .step = step, .from = from, .to = to};
+    SAID_PLACE(s);
+    return apply(call, self, &s);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_chart_push(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_list_t values)
+{
+    chart_block_t *b = self->chart;
+    const size_t   n = dgx_tcl_list_count(values);
+    if (n != b->chart.series_count) return dgx_tcl_errorf(call, "push: %d values for %d series", (int)n, (int)b->chart.series_count);
+    int32_t now[DGX_UI_CHART_MOST] = {DGX_CHART_GAP, DGX_CHART_GAP, DGX_CHART_GAP, DGX_CHART_GAP};
+    for (size_t k = 0; k < n; ++k) {
+        dgx_tcl_str_t text;
+        if (dgx_tcl_value_str(call, dgx_tcl_list_item(values, k), &text) != DGX_TCL_OK) return DGX_TCL_ERROR;
+        if (text.len && dgx_tcl_list_int(call, values, k, &now[k]) != DGX_TCL_OK) return DGX_TCL_ERROR; /* {}: none there */
+    }
+    dgx_ui_chart_push(&b->data, now);
+    return DGX_TCL_OK;
+}
+
+dgx_tcl_status_t dgx_ui_tcl_chart_clear(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self)
+{
+    chart_block_t *b = self->chart;
+    for (int k = 0; k < b->chart.series_count; ++k)
+        for (int at = 0; at < b->data.count; ++at) b->data.values[k][at] = DGX_CHART_GAP;
+    b->data.first = b->data.next = 0, b->data.shifted = 0;
+    dgx_ui_chart_changed(&b->data, 0, b->data.count);
+    return DGX_TCL_OK;
 }
 
 dgx_tcl_status_t dgx_ui_tcl_checkbutton_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest,

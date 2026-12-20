@@ -2651,7 +2651,8 @@ const dgxUiBuilderStore = (() => {
             // that takes a text is given its word; one the loader finds no look for is given "look": null in the same
             // step, by the loader's own verdict
             // where Add puts a widget: 'into' the box selected, 'after' the widget selected; nothing: into a box, else after
-            addChild(kind, where = null) {
+            // keys: the element's own keys of a start, for a kind (a chart, an own of the look chart); else the kind's starter
+            addChild(kind, where = null, keys = null) {
                 const doc = this.raw.doc, format = this.raw.format;
                 if (!doc || !format.kinds.includes(kind)) return false;
                 const box = this.holding.includes(kindOf(this.selected));
@@ -2663,7 +2664,7 @@ const dgxUiBuilderStore = (() => {
                     parent = this.selection.slice(0, -1), at = this.selection[this.selection.length - 1] + 1;
                 }
                 const takes = (key) => format.keys.find((entry) => entry.key === key)?.kinds.includes(kind);
-                const extra = Object.fromEntries(Object.entries(STARTERS[kind] ?? (takes('text') ? { text: kind } : {})).filter(([key]) => takes(key)));
+                const extra = Object.fromEntries(Object.entries(keys ?? STARTERS[kind] ?? (takes('text') ? { text: kind } : {})).filter(([key]) => takes(key)));
                 if (!this.edit((doc) => description.addChild(doc, parent, kind, extra, at))) return false;
                 this.setTab('properties'); // the widget added shown with its properties
                 this.makeFontsNow();

@@ -17,6 +17,7 @@
 | [`dgx_ui_run.h`](#dgx_ui_runh) | готовый цикл программы одного дерева: её страница, внешний вид, касание, тикеры |
 | [`dgx_ui_tcl.h`](#dgx_ui_tclh) | страницы на Tcl из DGX: команды dgx-ui, как Tk пишет свои виджеты, страница из JSON, взятая скриптом |
 | [`dgx_ui_paint.h`](#dgx_ui_painth) | отрисовка, облики и их параметры |
+| [`dgx_ui_chart.h`](#dgx_ui_charth) | график с осями и легендой: его ряды, значения и облик |
 | [`dgx_ui_dropdown.h`](#dgx_ui_dropdownh) | раскрытый выпадающий список: его строки во всплывающем окне |
 | [`dgx_ui_transition.h`](#dgx_ui_transitionh) | страницы, которые сменяются сдвигом или плавной сменой |
 | [`dgx_ui_stats.h`](#dgx_ui_statsh) | статистика отрисовки: измеренный проход |
@@ -1038,6 +1039,7 @@ row -pad 12 -gap 8 {
 | `scale` | ползунок: его `-variable` от `-from` до `-to` (от 0 до 100) с шагом `-resolution`, `-command` — вызов со значением последним словом; `get`, `set`. С `-look`, облик которого сам управляет виджетом, — регулятор (`ring_dial`), виджет этого облика, а с телом в нём лежат виджеты |
 | `radiobutton` | одна из группы с общей `-variable`: её `-value`, `-text`, `-command`; `select` |
 | `progressbar` | значение, которое только показывается, пальцем не двигается: его `-variable` от `-from` до `-to`, рисуется обликом `level`, если `-look` не назвал другой, кольцом тоже; с телом в нём лежат виджеты |
+| `chart` | график значений скрипта с осями и легендой: `-count` мест в каждом ряду, `-series` — список из 1–4 рядов, каждый — список из `-name`, `-kind` (`line`, `curve` или `bars`), `-area`, `-right`, `-hidden`, `-decimals` и `-unit`; `-mode` — `shift` или `sweep`; `-step`, `-from`, `-to` — как `"step"`, `"min"` и `"max"` страницы; облик `chart`, если `-look` не назвал другой. `push` — список из значения для каждого ряда, `{}` там, где значения нет; `clear` |
 | `toplevel` | своя страница, её тело — её виджеты; `wm deiconify` открывает её поверх дерева программы, `wm withdraw` закрывает |
 | `destroy` | виджет и всё, что в нём, убраны, их пути тоже |
 | `page` | страница JSON, какую пишет построитель, загруженная dgx-ui, как он грузит страницу, под контейнером, чьё тело выполняется; её значения, метки и обработчики названы |
@@ -1746,6 +1748,110 @@ static const dgx_ui_look_t        look_touch_switch = {.draw = dgx_ui_draw_switc
 окном времени не просит. Облик `"input"` во внешнем виде, который не говорит `"blink_ms"`, получает 0, ровный курсор,
 как любое пропущенное число.
 
+## dgx_ui_chart.h
+
+График с осями и легендой: ряды значений программы, которые рисуют графики DGX (`dgx_chart.h`), — линии, плавные
+кривые или столбцы над сеткой, с делениями осей и именами рядов, в прямоугольнике виджета. Какие ряды — постоянно, это
+дело страницы; значения — программы, в её ОЗУ; цвета, шрифт и то, что показывается, — дело облика. Программа без
+графиков не несёт ничего из этого.
+
+```c
+typedef struct dgx_ui_chart_series_t {
+    const char *name;     ///< in the legend; NULL: none there
+    uint8_t     kind;     ///< DGX_CHART_LINE, DGX_CHART_CURVE or DGX_CHART_BARS
+    uint8_t     flags;    ///< DGX_CHART_AREA, DGX_CHART_RIGHT, DGX_CHART_HIDDEN
+    uint8_t     decimals; ///< of the labels of its scale, 0 to 9
+    const char *unit;     ///< written after every label of its scale: "°", " %"; NULL none
+} dgx_ui_chart_series_t;
+```
+
+Ряд, как его описывает страница. Подписи левой оси пишутся так, как говорит первый ряд левой шкалы, подписи правой —
+первый ряд правой: `decimals` знаков после запятой, 254 при 1 — это «25.4», затем `unit`. `DGX_UI_CHART_MOST` — 4:
+столько рядов рисует график, каждый своим цветом облика, от `color1` до `color4` по порядку.
+
+```c
+typedef struct dgx_ui_chart_data_t {
+    int32_t *values[DGX_UI_CHART_MOST]; ///< the program's: an array of `count` values for each series
+    uint16_t count;                     ///< the program's: the values of each series, the places across the chart
+    uint8_t  mode;                      ///< the program's: how dgx_ui_chart_push() takes values, DGX_CHART_SHIFT or DGX_CHART_SWEEP
+    /** The program's, may be NULL: the label of a place of the bottom axis, written into buf of size bytes; NULL,
+        the number of the place counted with the values. */
+    void (*label)(int place, uint32_t shifted, char *buf, int size, void *label_ctx);
+    void *label_ctx; ///< the program's: given to label
+    /* the library's, read-only */
+    int32_t  version;         ///< moved on by every change: the widget's value
+    uint16_t first;           ///< the index of the value drawn at the left
+    uint16_t next;            ///< with DGX_CHART_SWEEP, the place the next values go to, left empty
+    uint32_t shifted;         ///< how many places the values have moved to the left
+    uint16_t changed_from;    ///< the places the last change took: the first
+    uint16_t changed_count;   ///< and how many; `count`, all of them
+    int32_t  drawn_min[2], drawn_max[2]; ///< private: the scales the chart was last drawn with
+    const void *drawn_by;     ///< private: the tree whose widget drew it last, NULL none yet
+    int16_t     drawn_at;     ///< private: and that widget
+} dgx_ui_chart_data_t;
+```
+
+Значения: `values[k]` — массив ряда k, по `count` значений, `DGX_CHART_GAP` там, где значения нет. Члены после
+`label_ctx` — библиотеки. Виджет показывает значения через своё значение, `&version`, которое сдвигает каждое
+изменение, поэтому изменение рисуется на следующем проходе, как значение. `DGX_UI_CHART_DATA(48, temperature, rain)` —
+данные на 48 мест поверх массивов программы.
+
+```c
+typedef struct dgx_ui_chart_t {
+    const dgx_ui_chart_series_t *series;       ///< drawn in this order, each over the ones before
+    uint8_t                      series_count; ///< 1 to DGX_UI_CHART_MOST
+    dgx_ui_chart_data_t         *data;         ///< the values, the program's
+} dgx_ui_chart_t;
+```
+
+График: виджет `DGX_UI_OWN` с этим в `own`, `&data->version` в значении и обликом графика. `min` и `max` виджета, когда
+`min < max`, — левая шкала; иначе она находится по значениям. `step` — линия сетки поперёк поля и деление нижней оси
+на каждом step-м значении; 0 — нет.
+
+| Вызов | Что делает |
+| ----- | ---------- |
+| `void dgx_ui_chart_push(dgx_ui_chart_data_t *data, const int32_t *values)` | По значению каждому ряду сразу, в задаче, которой принадлежит дерево. При `DGX_CHART_SHIFT` новое встаёт справа, остальные сдвигаются влево, самое старое уходит; при `DGX_CHART_SWEEP` оно встаёт на место самого старого, слева направо и снова по кругу, а место после него остаётся пустым. Рисуется на следующем проходе. |
+| `void dgx_ui_chart_changed(dgx_ui_chart_data_t *data, int from, int n)` | Значения, которые программа записала в массивы сама: `n` мест от `from`, считая от 0 слева; `n` не меньше `count` — все. Рисуется на следующем проходе. |
+
+```c
+typedef struct dgx_ui_chart_look_t {
+    uint8_t           paper;  ///< around the field; DGX_UI_PAPER: what lies under the widget
+    uint8_t           field;  ///< the field under the series
+    uint8_t           grid;   ///< the lines of the grid; DGX_UI_PAPER: none
+    uint8_t           axis;   ///< the lines along the field and the ticks
+    uint8_t           ink;    ///< the labels and the names of the legend
+    uint8_t           color1, color2, color3, color4; ///< the series', in their order
+    uint8_t           axes;   ///< DGX_UI_CHART_AXIS_LEFT, _RIGHT, _BOTTOM
+    uint8_t           legend; ///< DGX_UI_CHART_LEGEND_NONE, _TOP or _BOTTOM
+    uint8_t           width;  ///< of a line or a curve, in pixels; 0 for 1
+    uint8_t           area;   ///< the opacity of an area under a line, 0..255; 0 for 64
+    bool              soft;   ///< soft edges of the lines and the curves
+    const dgx_font_t *font;   ///< of the labels and the legend; NULL: none written, no labels and no legend
+} dgx_ui_chart_look_t;
+```
+
+Параметры облика, рисование `"chart"` внешнего вида. Прямоугольник виджета держит сверху вниз: легенду сверху, поле с
+осями сбоку и снизу, легенду снизу. `axes` — из `DGX_UI_CHART_AXIS_LEFT`, `DGX_UI_CHART_AXIS_RIGHT` и
+`DGX_UI_CHART_AXIS_BOTTOM`; `legend` — одно из `DGX_UI_CHART_LEGEND_NONE`, `DGX_UI_CHART_LEGEND_TOP` и
+`DGX_UI_CHART_LEGEND_BOTTOM`. Ось шкалы, которой не берёт ни один ряд, не рисуется. Без шрифта нет ни подписей, ни
+легенды.
+
+| Имя | Что это |
+| --- | ------- |
+| `dgx_ui_look_chart` | облик графика: из цветов 0 вокруг поля и само поле, 3 сетка и оси, 1 подписи, ряды 1, 3, 2 и 1; оси слева и снизу, без легенды и без шрифта |
+| `bool dgx_ui_draw_chart(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)` | его рисование, для своего облика программы: `{.draw = dgx_ui_draw_chart, .params = &its_parameters}` |
+| `dgx_ui_params_chart` | описание его параметров, для внешнего вида (`dgx_ui_appearance.h`) |
+
+На дисплее за шиной график рисуется полосами строк через буфер отрисовки, каждая полоса отправляется один раз, каждый
+пиксель пишется один раз; без буфера, как под `dgx_ui_run()`, или без места в нём на строку — через полосу из кучи не
+больше 4 КБ, которую он берёт на время рисования и отдаёт; если нет и её, прямо, сначала фон. Если
+значения изменились одним изменением с тех пор, как виджет их нарисовал, рисуются только столбцы, до которых оно
+достаёт; любое другое изменение или сдвиг шкалы вместе с ним перерисовывают весь прямоугольник с делениями.
+
+Страница говорит то же ключами `"data"` — имя из контекстов, `dgx_ui_chart_data_t` программы, — и `"series"` — список
+объектов из `"name"`, `"kind"` (`"line"`, `"curve"` или `"bars"`), `"area"`, `"right"`, `"hidden"`, `"decimals"` и
+`"unit"`: [dgx_ui_load.h](#dgx_ui_loadh). В Tcl — команда `chart`: [dgx_ui_tcl.h](#dgx_ui_tclh).
+
 ## dgx_ui_dropdown.h
 
 Список выпадающего списка, открытый всплывающим окном. Это отдельный исходный файл: в программу, которая ничего из
@@ -2061,6 +2167,7 @@ typedef struct dgx_ui_load_error_t { int code; int offset; char name[24]; } dgx_
 | `"on_event"`, `"take"` | имена из таблиц обработчиков `on_event` и `take` |
 | `"ctx"` | имя из таблицы контекстов или целое число — для обработчика, запись которого говорит, что он принимает число: 5 и -5 у степпера; действию `page` — только контекст, помеченный как страница |
 | `"id"` | имя, по которому программа находит виджет; один `id` из таблицы у двух виджетов — ошибка |
+| `"data"`, `"series"` | график (`dgx_ui_chart.h`), оба ключа или ни одного, у своего виджета программы: `"data"` — имя из контекстов, `dgx_ui_chart_data_t` программы, значение виджета — её версия, поэтому `"value"` рядом не бывает; `"series"` — список из 1–4 объектов: `"name"` и `"unit"` — строки, `"kind"` — `"line"`, `"curve"` или `"bars"`, `"area"`, `"right"` и `"hidden"` — true или false, `"decimals"` — от 0 до 9; облик указывается |
 | `"tick_ms"` | раз в столько-то мс, от 1 до 2147483647, `"on_event"` виджета получает `DGX_UI_EVENT_TICK` (`dgx_ui_tick()`): часы, показание, которое надо обновлять; для виджета любого вида |
 | `"children"` | список виджетов, у контейнера, рамки и своего виджета программы |
 | `"editor"` | объект инструмента, которым описание правят, как на верхнем уровне: у виджета любого вида |
@@ -2211,6 +2318,7 @@ typedef struct dgx_ui_load_error_t { int code; int offset; char name[24]; } dgx_
 | `"spinner"` | `fill`; `track`; `paper`°; `width` 0…255; `arc` 1…359; `steps` 1…360; `turn_ms` 1…65535; `soft` |
 | `"nine"` | `fill`; `ink`; `pieces`: имя картинок программы, которых в таблице не меньше 9 |
 | `"scroll"` | `track`; `knob`; `focused`°; `arrows`°; `width` 0…32 |
+| `"chart"` | `paper`°; `field`; `grid`°; `axis`; `ink`; `color1`; `color2`; `color3`; `color4`; `axes`: `"left"`, `"right"`, `"bottom"`; `legend`: `"none"`, `"top"`, `"bottom"`; `width` 0…8; `area` 0…255; `soft`; `font`: имя шрифта или `null` — без него |
 
 **Чего не сказано.** `"fill"` облика — `null`, то, что лежит под ним. Число, слово и список флагов равны 0, как
 пропущенный член структуры C, а `"joined"`, `"soft"`, `"points"` и `"secret"` — ложь; `"soft"` у кольца — его

@@ -492,6 +492,25 @@ static void own_pictures(const char *dir)
     }
 }
 
+/* A chart with axes and a legend: a day of weather pushed half an hour at a time by forecast_add(), from midnight, the
+   temperature a slow wave, the rain in the afternoon */
+static void chart_picture(const char *dir)
+{
+    static dgx_ui_node_t nodes[4];
+    dgx_ui_t             ui;
+    dgx_ui_paint_t       paint;
+    picture_screen(&paint);
+    dgx_ui_init(&ui, nodes, 4, 2);
+    const int root = dgx_ui_add(&ui, -1, &pic_root_w);
+    dgx_ui_add(&ui, root, &forecast_w);
+    for (int k = 0; k < HALF_HOURS; ++k) {
+        /* the coldest at five, the warmest at five in the afternoon, a cloud at noon */
+        const int degree = (int)(165 - 75 * cosf((float)(k - 10) * 3.14159265f / 24)) - (k >= 22 && k < 26 ? 15 : 0);
+        forecast_add(degree, k >= 26 && k < 34 ? 4 + (k * 7 % 5) * 3 : 0);
+    }
+    picture_done(&ui, &paint, dir, "chart.ppm");
+}
+
 /* A frame of nine pictures: at the left a frame of the scene's own size in the recipe's nine_look, on a tree of 3
    pixels a point, the lines between its nine cells in dashes; at the right the recipe's nine pieces apart, in their
    places, each pixel 8 by 8 in the colours its map gives them, each in dashes */
@@ -623,4 +642,5 @@ static void recipe_pictures(const char *dir)
     page_pictures(dir);
     layout_pictures(dir);
     own_pictures(dir);
+    chart_picture(dir);
 }

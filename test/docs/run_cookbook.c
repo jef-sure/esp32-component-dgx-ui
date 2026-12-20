@@ -1,6 +1,7 @@
 /* The recipes of the cookbook run: its C blocks, as the checker joined them, with the program's own functions stubbed. */
 #include "docs_en_cookbook.md.c" /* written by check_docs.py into its build directory: give it with -I */
 #include "sound_day.h" /* the recipe's page made on its appearance, by check_docs.py */
+#include <math.h> /* cosf(): the day of the chart's picture */
 #include <stdio.h>
 #include "dgx_vscreen.h"
 #define PANEL_BITS 24 /* the model of a display behind a bus, of test/host: it counts the writes of each pixel */

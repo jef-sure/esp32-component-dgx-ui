@@ -3,6 +3,6 @@
   "order": 5,
   "name": "Dashboard",
   "say": "Four numbers of the program at a glance, the first with a graph of its last minutes.",
-  "code": "Four numbers the program sets, and a look of its own that draws the graph a column at a time.",
+  "code": "Four numbers the program sets, and a chart of the power it pushes a value a second.",
   "least": [320, 240]
 }

@@ -60,6 +60,7 @@
 - [Свой виджет, которым управляют палец и клавиши](#свой-виджет-которым-управляют-палец-и-клавиши)
 - [Картинка, которая живёт между проходами](#картинка-которая-живёт-между-проходами)
 - [График-развёртка](#график-развёртка)
+- [График с осями и легендой](#график-с-осями-и-легендой)
 - [Шкала по кругу с виджетами внутри](#шкала-по-кругу-с-виджетами-внутри)
 - [Дисплей на 18 или 24 бита](#дисплей-на-18-или-24-бита)
 - [Монохромный экран](#монохромный-экран)
@@ -3410,7 +3411,63 @@ static void trace_add(int ppm)
   нему.
 - **Правило** то же, что у любого облика: при `paint->whole` пишется весь виджет, каждый пиксель один раз.
 - Холст лучше, когда картинку дорого рисовать заново или её рисует мягкое перо; этот способ — когда она
-  восстанавливается так же дёшево, как здесь. Графики с осями и подписями — дело DGX-LVGL.
+  восстанавливается так же дёшево, как здесь. График с осями и легендой — следующий рецепт.
+
+## График с осями и легендой
+
+![Погода за сутки: температура кривой над закрашенной областью, осадки столбцами на своей шкале, три оси и легенда](../images/chart.png)
+
+График рядов значений с осями и легендой есть в библиотеке: `dgx_ui_chart.h`, его рисуют графики DGX. Части разделены
+как везде. Какие ряды — их имена, виды и шкалы — постоянно, как говорит страница. Значения — массивы программы.
+Цвета, оси, легенда и шрифт — дело облика.
+
+```c
+#include "dgx_ui_chart.h"
+
+enum { HALF_HOURS = 48 };
+static int32_t forecast_temperature[HALF_HOURS], forecast_rain[HALF_HOURS]; /* tenths of a degree, of a millimetre */
+
+/* the label of a place of the bottom axis: the hour of that half hour, counted with the values pushed */
+static void forecast_hour(int place, uint32_t shifted, char *buf, int size, void *ctx)
+{
+    snprintf(buf, (size_t)size, "%d:00", (int)((place + shifted) / 2 % 24));
+}
+
+static dgx_ui_chart_data_t forecast_values = {.values = {forecast_temperature, forecast_rain}, .count = HALF_HOURS, .label = forecast_hour};
+
+/* the page's part: what the series are */
+static const dgx_ui_chart_series_t forecast_series[] = {
+    {.name = "Temperature", .kind = DGX_CHART_CURVE, .flags = DGX_CHART_AREA, .decimals = 1, .unit = "°"},
+    {.name = "Rain", .kind = DGX_CHART_BARS, .flags = DGX_CHART_RIGHT, .decimals = 1}};
+static const dgx_ui_chart_t forecast_chart = {.series = forecast_series, .series_count = 2, .data = &forecast_values};
+
+/* the look's part: the colours, the axes, the legend at the top, the labels in the font caption */
+static const dgx_ui_chart_look_t forecast_params = {
+    .paper = DGX_UI_PAPER, .field = PAPER, .grid = FILL, .axis = DIM, .ink = INK, .color1 = ACCENT_DOWN, .color2 = BORDER, .color3 = DIM,
+    .color4 = INK, .axes = DGX_UI_CHART_AXIS_LEFT | DGX_UI_CHART_AXIS_RIGHT | DGX_UI_CHART_AXIS_BOTTOM, .legend = DGX_UI_CHART_LEGEND_TOP,
+    .width = 2, .area = 64, .soft = true, .font = &dgx_font_caption};
+static const dgx_ui_look_t forecast_look = {.draw = dgx_ui_draw_chart, .params = &forecast_params, .fill = DGX_UI_PAPER};
+
+/* a line of the grid and a mark of the hours every six hours, twelve places */
+static const dgx_ui_widget_t forecast_w = {
+    .kind = DGX_UI_OWN, .want_h = 100, .step = 12, .value = &forecast_values.version, .own = (void *)&forecast_chart, .look = &forecast_look};
+
+/* every half hour, in the task that owns the tree: the newest at the right, the oldest gone; the next pass draws it */
+static void forecast_add(int32_t tenths_degree, int32_t tenths_mm)
+{
+    dgx_ui_chart_push(&forecast_values, (const int32_t[]){tenths_degree, tenths_mm});
+}
+```
+
+- **Новое значение** встаёт справа, остальные сдвигаются влево. Значения лежат по кругу: ничего не копируется, график
+  помнит, где он начинается. `forecast_values.mode = DGX_CHART_SWEEP` вместо этого пишет слева направо и снова по
+  кругу, и тогда рисуются только столбцы рядом с новым значением.
+- **Шкалы** находятся по значениям, круглыми шагами примерно по 40 пикселей; у осадков справа своя. С закраской или
+  столбцами шкала включает ноль. `min` и `max` виджета закрепляют левую.
+- **На дисплей**: на дисплее за шиной график рисуется полосами через буфер отрисовки, каждый пиксель один раз. Шкала,
+  сдвинувшаяся вместе со значением, перерисовывает весь прямоугольник, подписи тоже.
+- **В странице** это виджет `"own"` с `"look": "chart"`, `"data": "forecast_values"` и `"series"`; в Tcl — команда
+  `chart`, [Страницы на Tcl](tk.md#график).
 
 ## Шкала по кругу с виджетами внутри
 
