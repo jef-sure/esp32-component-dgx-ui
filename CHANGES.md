@@ -16,6 +16,8 @@
 - A font of a look's parameters may be `null` where the look takes none: a chart's labels.
 - README in common terms and shorter: the quick start comes first, with the stack `app_main` needs; the chips and
   displays, and dgx-ui beside LVGL. The full list of features and the size of every part are in How it works.
+- Fixed: `dgx_ui_texts()` knew only the pages of `dgx_ui_tree()`: a program in Tcl whose page is given to
+  `dgx_ui_tcl_page()` alone stopped the build. Its page gives its texts too.
 
 ## 0.1.20 - 2026-12-20
 

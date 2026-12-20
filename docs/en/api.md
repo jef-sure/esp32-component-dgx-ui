@@ -2528,7 +2528,7 @@ dgx_font_need(timer SIZE 100px BITS 4 POSTSCRIPT DejaVuSans TEXTS ${timer_texts}
 ```
 
 The font is the name of the need. The file is made when the program is built, of the pages of the whole project that are
-given to `dgx_ui_tree()`, before the call or after it. A page edited makes it again with no new configure, and the fonts
+given to `dgx_ui_tree()` or to `dgx_ui_tcl_page()`, before the call or after it. A page edited makes it again with no new configure, and the fonts
 only when the texts changed. A text is the `"text"` of a widget; it goes to the fonts of its style, the one it names or
 the first of its page's appearance. A font of an appearance is the need of its name, or of the C its names file gives it,
 `dgx_font_<need>`. Where the fonts are not known here the text goes to every font: a page with no appearance, a style of

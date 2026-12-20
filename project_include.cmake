@@ -269,10 +269,16 @@ function(dgx_ui_tree description)
         _dgx_ui_on_appearance("${appearance_dir}" "${appearance_target}")
     endif()
     # known to dgx_ui_texts(): the page, and the appearance its texts are drawn by
+    _dgx_ui_texts_page("${source}" "${T_APPEARANCE}")
+endfunction()
+
+# A page known to dgx_ui_texts(), its texts drawn by the appearance given ("" none): of dgx_ui_tree() and of
+# dgx_ui_tcl_page(), whose page a program in Tcl draws as one in C.
+function(_dgx_ui_texts_page source appearance)
     set(page -p "${source}")
     set(page_depends "${source}")
-    if(DEFINED T_APPEARANCE)
-        _dgx_ui_absolute(look "${T_APPEARANCE}")
+    if(appearance)
+        _dgx_ui_absolute(look "${appearance}")
         get_property(look_names GLOBAL PROPERTY "DGX_UI_APPEARANCE_NAMES:${look}")
         list(APPEND page -a "${look}")
         list(APPEND page_depends "${look}")
@@ -287,7 +293,7 @@ endfunction()
 
 # The texts the project's pages draw in one font: dgx_ui_texts(<variable> <font>), the variable set to a file of them,
 # which a need of DGX takes: dgx_font_need(<font> ... TEXTS ${<variable>}). The font is the name of that need. The file is
-# made when the program is built, of every page given to dgx_ui_tree(), before this call or after it, by
+# made when the program is built, of every page given to dgx_ui_tree() or dgx_ui_tcl_page(), before this call or after it, by
 # tools/dgx_ui_texts.py; a page edited makes it again with no new configure, and the fonts only when the texts changed.
 function(dgx_ui_texts variable)
     set(call "dgx_ui_texts(${variable} ${ARGN})")
@@ -398,6 +404,7 @@ function(dgx_ui_tcl_page page)
         message(FATAL_ERROR "dgx_ui_tcl_page(${page}): ${said}")
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${depends} "${DGX_UI_COMPONENT_DIR}/tools/dgx_ui_tcl_page.py")
+    _dgx_ui_texts_page("${source}" "${T_APPEARANCE}") # its texts, for dgx_ui_texts(), as a page of dgx_ui_tree() gives them
     set(${name}_tcl_page "${out}" PARENT_SCOPE)
 endfunction()
 
