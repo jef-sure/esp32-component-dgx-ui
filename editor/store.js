@@ -1470,7 +1470,8 @@ const dgxUiBuilderStore = (() => {
                     const bytes = await host?.read(source.path);
                     const text = (textOf(bytes) ?? '').split('\n').filter((line) => !line.trimStart().startsWith('#')).map((line) => line.split(';#')[0]).join('\n');
                     this.scriptHash = bytes ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('') : null;
-                    this.lacks = bytes ? names.filter((name) => !new RegExp(`(?<![A-Za-z0-9_])${name}(?![A-Za-z0-9_])`).test(text)) : [];
+                    // .volume is a widget's path, not the variable volume
+                    this.lacks = bytes ? names.filter((name) => !new RegExp(`(?<![A-Za-z0-9_.])${name}(?![A-Za-z0-9_])`).test(text)) : [];
                     return;
                 }
                 if (typeof host?.codeLacks !== 'function' || !source || !names.length) return void (this.lacks = []);

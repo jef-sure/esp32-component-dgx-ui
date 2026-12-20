@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix="dgx-ui-serve-tcl-") as work:
     (root / "main" / "app.json").write_text(PAGE)
     default = root / "managed_components" / "jef-sure__dgx-ui" / "looks"
     default.mkdir(parents=True)
-    (default / "default_look.json").write_text('{"dgx-ui": 1, "colors": {"paper": "#000000", "ink": "#ffffff", "fill": "#222222", "border": "#444444"}}')
+    (default / "default_look.json").write_text('{"dgx-ui": 1, "name": "default_look", "colors": {"paper": "#000000", "ink": "#ffffff", "fill": "#222222", "border": "#444444"}}')
     rootname = str(root)
 
     # what is read and written
@@ -102,7 +102,9 @@ with tempfile.TemporaryDirectory(prefix="dgx-ui-serve-tcl-") as work:
     # the appearance dgx-ui brings made the project's own: look.json beside the line, LOOK in it
     made, problem = serve.own_look(rootname, {"folder": "main"})
     check(problem is None and made["path"] == "main/look.json", f"its own appearance: {made} {problem}")
-    check((root / "main" / "look.json").read_bytes() == (default / "default_look.json").read_bytes(), "a copy of the one dgx-ui brings")
+    copied = json.loads((root / "main" / "look.json").read_text())
+    check(copied.get("name") == "look" and copied.get("colors") == json.loads((default / "default_look.json").read_text())["colors"],
+          f"a copy of the one dgx-ui brings, named as its file, as its C is: {copied}")
     lists = (root / "main" / "CMakeLists.txt").read_text()
     check("dgx_ui_tcl_program(app.tcl LOOK look.json PAGE app.json settings.json)" in lists, f"LOOK in the line: {lists!r}")
     _, problem = serve.own_look(rootname, {"folder": "main"})
@@ -132,6 +134,11 @@ with tempfile.TemporaryDirectory(prefix="dgx-ui-serve-tcl-") as work:
     check((fresh / "main" / "app.tcl").read_text() == SCRIPT, "the script written")
     check(made and made.get("sdkconfig") == "CONFIG_DGX_ENABLE_TCL=y", f"the line to paste: {made and made.get('sdkconfig')}")
     check((fresh / "sdkconfig.defaults").read_text() == "CONFIG_FREERTOS_HZ=1000\n", "sdkconfig.defaults not written")
+
+    # a start into a project without boards: display.c written and compiled, the display told to DGX for its scale
+    lists = (fresh / "main" / "CMakeLists.txt").read_text()
+    check("dgx_ui_program(display.c)" in lists and "dgx_fonts_board(PIXELS 320 240)" in lists and (fresh / "main" / "display.c").is_file(),
+          f"without boards: display.c compiled, the display told: {lists!r}")
 
 if failures:
     sys.exit(f"test_serve_tcl.py: {failures} of {checks} checks failed")

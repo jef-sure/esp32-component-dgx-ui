@@ -160,7 +160,7 @@ const boxOf = (store, widgetPath) => {
         const brought = 'managed_components/jef-sure__dgx-ui/looks/default_look.json';
         const files = {
             'main/CMakeLists.txt': bytes('idf_component_register(SRCS "main.c")\ndgx_ui_tcl_program(app.tcl PAGE app.json)\n'),
-            'main/app.tcl': bytes('# the program: volume_changed is told of the slider\nset volume 0 ;# volume_changed too\napp\n'),
+            'main/app.tcl': bytes('# the program: volume_changed is told of the slider\nset level 0 ;# volume_changed too\napp\n.volume configure -value 3\n'),
             'main/app.json': bytes(JSON.stringify({ 'dgx-ui': 1, name: 'app', tree: { kind: 'box', children: [
                 { kind: 'slider', id: 'volume', value: 'volume', on_event: 'volume_changed', max: 10, want: ['100%', 12] }] } })),
             [brought]: bytes(fs.readFileSync(path.join(ROOT, 'looks', 'default_look.json'))),
@@ -180,10 +180,10 @@ const boxOf = (store, widgetPath) => {
         check(same(store.programNames.map((one) => one.name).sort(), ['volume', 'volume_changed']), 'what the page names of the script: ' + JSON.stringify(store.programNames));
         check(store.pageSource?.path === 'main/app.tcl' && store.pageSource.tcl, 'its source, the script: ' + JSON.stringify(store.pageSource));
         await store.checkLacks();
-        check(same(store.lacks, ['volume_changed']), 'what the script lacks: ' + JSON.stringify(store.lacks));
-        check(store.lacksText === 'proc volume_changed {args} {\n}\n', 'as a procedure of Tcl: ' + JSON.stringify(store.lacksText));
+        check(same(store.lacks.sort(), ['volume', 'volume_changed']), 'what the script lacks, .volume no variable: ' + JSON.stringify(store.lacks));
+        check(store.lacksText === 'proc volume_changed {args} {\n}\nset volume 0\n', 'as Tcl: ' + JSON.stringify(store.lacksText));
         await store.addToScript();
-        check(added.length === 1 && added[0][0] === 'main/app.tcl' && /^[0-9a-f]{64}$/.test(added[0][1]) && added[0][2] === 'proc volume_changed {args} {\n}\n',
+        check(added.length === 1 && added[0][0] === 'main/app.tcl' && /^[0-9a-f]{64}$/.test(added[0][1]) && added[0][2] === 'proc volume_changed {args} {\n}\nset volume 0\n',
               'added through the host, with the hash of the script read: ' + JSON.stringify(added));
         // a new page by a host that writes the files: PAGE in the line, also when LOOK comes after the pages
         for (const [line, expected] of [['dgx_ui_tcl_program(app.tcl PAGE app.json)', 'dgx_ui_tcl_program(app.tcl PAGE app.json more.json)'],

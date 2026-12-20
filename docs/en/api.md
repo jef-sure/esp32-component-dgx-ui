@@ -1011,7 +1011,7 @@ The `main.c` of a program in Tcl that `dgx_ui_tcl_program()` of CMake builds is 
     #include "dgx_ui_tcl_main.h"
 
 It defines `app_main()`: the loop of dgx-ui running the program's module. The function names its parts by four
-definitions of the compiler: `DGX_UI_TCL_LOOK`, the appearance made C (`<file>_appearance`); `DGX_UI_TCL_LOOK_HEADER`,
+definitions of the compiler: `DGX_UI_TCL_LOOK`, the appearance made C (`<its "name">_appearance`); `DGX_UI_TCL_LOOK_HEADER`,
 its header; `DGX_UI_TCL_MODULE` and `DGX_UI_TCL_MODULE_SIZE`, the module, `dgx_asset_<first file>` and its size. With
 jef-sure/boards in the project the loop runs by `board_dgx_ui_run()`, on the display and the touch of the board chosen;
 without it, by `dgx_ui_run()` on the screen `dgx_screen_t *display_init(void)` of the program's gives (`display.c`,

@@ -937,6 +937,8 @@ def own_look(root, asked):
         return None, problem
     with open(os.path.join(root, brought), "rb") as source:
         look = source.read(LONGEST_BODY)
+    # named as its file: dgx_ui_c names the C of an appearance by its "name", the program by its file
+    look = re.sub(rb'("name"\s*:\s*)"[^"]*"', rb'\1"look"', look, count=1)
     clean = without_comments(listed)
     script_end = clean.index(words[0], clean.index("(", start)) + len(words[0])
     call_text = listed[start:end]
@@ -1854,8 +1856,12 @@ def example_plan(root, pool, asked):
             display = source.read().replace("@WIDTH@", str(screen["width"])).replace("@HEIGHT@", str(screen["height"]))
         files[f"{folder}/display.c"] = display.encode()
         lines = [re.sub(r"^(dgx_ui_program\([^)]*)\)", r"\1 display.c)", line) for line in lines]
+        # a program in Tcl has no dgx_ui_program() line: display.c a line of its own; its scale of points is implied
+        tcl = any(TCL_CALL.search(without_comments(line)) for line in lines)
+        if tcl and not any(PROGRAM_CALL.search(without_comments(line)) for line in lines):
+            lines.append("dgx_ui_program(display.c)")
         # the display of display.c told to DGX, whose scale of points takes it; boards tells it of a board
-        if scales:
+        if scales or tcl:
             lines.append(f"dgx_fonts_board(PIXELS {screen['width']} {screen['height']})")
         main_text = without_boards(main_text)
     for rel in files:

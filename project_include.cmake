@@ -454,7 +454,13 @@ function(dgx_ui_tcl_program script)
         message(FATAL_ERROR "${call}: ${look}: no such file")
     endif()
     dgx_ui_appearance("${look_path}")
+    # its header is named by its file, its C by the "name" inside it, as dgx_ui_c names them
     get_filename_component(look_files "${look_path}" NAME_WLE)
+    file(READ "${look_path}" look_text)
+    string(JSON look_name ERROR_VARIABLE no_name GET "${look_text}" name)
+    if(no_name OR NOT look_name MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+        set(look_name "${look_files}")
+    endif()
     set(procedures "")
     foreach(page IN LISTS T_PAGE)
         _dgx_ui_absolute(page_path "${page}")
@@ -471,7 +477,7 @@ function(dgx_ui_tcl_program script)
         list(GET procedures 0 first)
     endif()
     get_filename_component(module "${first}" NAME_WE)
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE "DGX_UI_TCL_LOOK=${look_files}_appearance" "DGX_UI_TCL_LOOK_HEADER=\"${look_files}.h\""
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE "DGX_UI_TCL_LOOK=${look_name}_appearance" "DGX_UI_TCL_LOOK_HEADER=\"${look_files}.h\""
                                "DGX_UI_TCL_MODULE=dgx_asset_${module}" "DGX_UI_TCL_MODULE_SIZE=dgx_asset_${module}_size")
     # the script's lines, for the texts of every font
     set_property(GLOBAL APPEND PROPERTY DGX_UI_TEXTS_PAGES -s "${script_path}")

@@ -1020,7 +1020,7 @@ void app_main(void)
     #include "dgx_ui_tcl_main.h"
 
 Она определяет `app_main()`: цикл dgx-ui, который выполняет модуль программы. Функция называет его части четырьмя
-определениями компилятора: `DGX_UI_TCL_LOOK` — оформление, сделанное в C (`<файл>_appearance`); `DGX_UI_TCL_LOOK_HEADER`
+определениями компилятора: `DGX_UI_TCL_LOOK` — оформление, сделанное в C (`<его "name">_appearance`); `DGX_UI_TCL_LOOK_HEADER`
 — его заголовок; `DGX_UI_TCL_MODULE` и `DGX_UI_TCL_MODULE_SIZE` — модуль, `dgx_asset_<первый файл>`, и его размер. Если в
 проекте есть jef-sure/boards, цикл запускается через `board_dgx_ui_run()` на дисплее и тачскрине выбранной платы; если
 нет — через `dgx_ui_run()` на экране, который даёт функция программы `dgx_screen_t *display_init(void)` (`display.c`,
