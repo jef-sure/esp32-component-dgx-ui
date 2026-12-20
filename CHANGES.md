@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.20 - 2026-12-20
 
 - Pages in Tcl: with DGX's `DGX_ENABLE_TCL`, `dgx_ui_tcl.h` gives the Tcl of DGX commands as Tk's, `row`, `column`,
   `label`, `button`, `scale` and the rest; `dgx_ui_run()` runs the scripts in its task (`.tcl`).
