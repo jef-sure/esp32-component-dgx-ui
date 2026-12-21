@@ -44,10 +44,10 @@ To add dgx-ui to a project, put this in `main/idf_component.yml`:
 
 ```yaml
 dependencies:
-  jef-sure/dgx-ui: "^0.1.20"
+  jef-sure/dgx-ui: "^0.1.21"
 ```
 
-or run `idf.py add-dependency "jef-sure/dgx-ui^0.1.20"`, which writes that line. It needs ESP-IDF 5.2 or later and
+or run `idf.py add-dependency "jef-sure/dgx-ui^0.1.21"`, which writes that line. It needs ESP-IDF 5.2 or later and
 DGX 0.12.21 or a later 0.12; the component manager fetches DGX from the registry.
 
 The UI loop runs in the task of `app_main`. Drawing a page takes up to 3.4 KB of its stack, and ESP-IDF gives it
