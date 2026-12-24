@@ -190,7 +190,9 @@ static bool draw_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
             const int here = come - row_first;
             if (st->align != DGX_FONT_ALIGN_LEFT && here > 0) {
                 const int room = w->w - width_of(f, s, (int)strlen(s)) * scale;
-                const int lead = room <= 0 ? 0 : st->align == DGX_FONT_ALIGN_CENTER ? room / 2 : room;
+                int       lead = room <= 0 ? 0 : st->align == DGX_FONT_ALIGN_CENTER ? room / 2 : room;
+                /* on a colour DGX starts a line of its field at a whole pixel of the font: so its letters coming */
+                if (!dgx_ui_paper_drawn(paint, p->paper)) lead -= lead % scale;
                 fx += lead, fw -= lead, align = DGX_FONT_ALIGN_LEFT;
                 if (lead > 0 && clip_rows(paint, part, band_top, band_bottom))
                     dgx_ui_lay_paper(paint, p->paper, w->x, band_top, lead, band_bottom - band_top);

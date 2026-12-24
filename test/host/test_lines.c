@@ -6,6 +6,8 @@
  * the middle the block drawn whole only when the number of its rows shown changed, an important text's scroll step
  * its rows, the passes between nothing. And after every pass of letters coming, in each align, at the top and in the
  * middle, cut or scrolled, the screen as the tree composed anew; a cut text's last row with the dots of its ellipsis.
+ * Letters coming by a variant of points at a unit of 1 to 4, in the middle and at the right of boxes of every width, on
+ * a colour and over a drawn background: each letter from its first pass where it stands in the text drawn at once.
  */
 #include <stdio.h>
 #include <string.h>
@@ -65,6 +67,23 @@ static void reference(dgx_screen_t *e, const dgx_ui_node_t *n, const char *const
         const dgx_font_context_t c = {.scr = e, .font = f, .color = 0xffff, .bg = 0, .field = n->w, .align = align};
         dgx_font_draw(&c, n->x, n->y - f->y_offset_lowest + k * f->y_advance, lines[k]);
     }
+}
+
+/* a program's background of one colour that is none of the table's */
+enum { UNDER = 0x1234 };
+static void draw_under(dgx_ui_paint_t *paint, int x, int y, int w, int h, void *ctx)
+{
+    (void)ctx;
+    dgx_fill_rectangle(paint->scr, x - paint->ox, y - paint->oy, w, h, UNDER);
+}
+
+/* pixels of ink on a that are not of ink on b */
+static int ink_elsewhere(dgx_screen_t *a, dgx_screen_t *b)
+{
+    int found = 0;
+    for (int y = 0; y < a->height; ++y)
+        for (int x = 0; x < a->width; ++x) found += dgx_get_pixel(a, x, y) == colors[1] && dgx_get_pixel(b, x, y) != colors[1];
+    return found;
 }
 
 int main(void)
@@ -398,6 +417,41 @@ int main(void)
             CHECK(differ_box(v, e, dgx_ui_node(&ui, id)) == 0);
             dgx_ui_paint_free(&at_once), dgx_ui_free(&ui);
         }
+    }
+
+    /* letters coming where they will stand, at a unit of 1 to 4: the room left beside a line takes every remainder by the
+       unit, on a colour, where DGX sets a line in its field by whole pixels of the font, and over a drawn background */
+    dgx_ui_font_variant_t of_points = variant[0];
+    of_points.points                = true;
+    for (int k = 0; k < 2 * 2 * 4 * 8; ++k) {
+        const int                 unit = 1 + k / 8 % 4, wide = 18 * unit + k % 8; /* "abc" and so many pixels more */
+        const bool                drawn = k / 32 % 2, right = k / 64;
+        const dgx_ui_text_style_t style = {.fonts = &of_points, .count = 1, .align = right ? DGX_FONT_ALIGN_RIGHT : DGX_FONT_ALIGN_CENTER};
+        dgx_screen_t             *screens[2] = {v, e}; /* the letters coming, the text at once */
+        int                       elsewhere = 0, seen = 0;
+        for (int at_once = 1; at_once >= 0; --at_once) {
+            dgx_ui_paint_t paint = {.scr = screens[at_once], .colors = colors, .color_count = 2};
+            if (drawn) dgx_ui_background_set(&paint, draw_under, NULL);
+            dgx_fill_rectangle(paint.scr, 0, 0, PANEL_W, PANEL_H, 0);
+            dgx_ui_textbox_init(&box, buf, sizeof buf, 2, &style);
+            text_w = (dgx_ui_widget_t){.kind = DGX_UI_LABEL, .text = &box, .look = &dgx_ui_look_lines, .flags = DGX_UI_PERCENT_W,
+                                       .want_w = (int16_t)((wide * 25600 + PANEL_W / 2) / PANEL_W), .at_x = 4, .at_y = 4};
+            dgx_ui_init(&ui, nodes, 2, unit);
+            dgx_ui_add(&ui, -1, &root_w);
+            const int id = dgx_ui_add(&ui, 0, &text_w);
+            dgx_ui_text_set(&ui, id, "abc");
+            if (!at_once) dgx_ui_text_appear(&ui, id, 10);
+            for (uint32_t ms = 0; ms <= 50; ms += 10) {
+                dgx_ui_paint(&ui, &paint, ms);
+                CHECK(dgx_ui_node(&ui, id)->w == wide && box.total_lines == 1);
+                if (at_once) continue;
+                elsewhere += ink_elsewhere(v, e);
+                seen += box.letters_drawn > 0 && box.letters_drawn < box.total_letters;
+            }
+            dgx_ui_paint_free(&paint), dgx_ui_free(&ui);
+        }
+        CHECK(seen >= 2 && elsewhere == 0 && ink_elsewhere(e, v) == 0);
+        if (elsewhere) printf("  unit %d, box %d wide, %s, %s: %d pixels of ink elsewhere\n", unit, wide, right ? "right" : "centre", drawn ? "drawn" : "colour", elsewhere);
     }
 
     v->destroy(&v), e->destroy(&e);

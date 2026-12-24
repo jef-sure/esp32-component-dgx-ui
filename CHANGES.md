@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Fixed: in a text of lines at a point of 2 pixels and more, centred or set to the right, the letters coming one by one
+  stood up to a pixel of the font off their places and moved when the last one came.
+
 ## 0.1.22 - 2026-12-24
 
 - `scale` and `progressbar` of Tcl take fractions: `-from 16 -to 31 -resolution 0.5`. A scale has at most 32767 steps,
