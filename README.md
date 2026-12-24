@@ -1,6 +1,6 @@
 # dgx-ui
 
-*[По-русски: README-ru.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/README-ru.md)*
+*[По-русски: README-ru.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/README-ru.md)*
 
 dgx-ui is a lightweight GUI library for displays on ESP32 chips: an ESP-IDF component built on
 [DGX](https://github.com/jef-sure/esp32-component-dgx). It has no frame buffer and draws widgets straight to the
@@ -17,8 +17,8 @@ to a program.
 - Pages and themes in JSON, made in a visual page editor in the browser. A night mode is a second colour table.
 - Pages in Tcl, written with Tk-style commands.
 
-![A value in a frame, a clock and a note under it](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.21/docs/images/first.png)
-![A settings screen: a slider, two switches, an icon, two buttons](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.21/docs/images/settings.png)
+![A value in a frame, a clock and a note under it](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.22/docs/images/first.png)
+![A settings screen: a slider, two switches, an icon, two buttons](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.22/docs/images/settings.png)
 
 The screenshots on these pages are rendered by dgx-ui itself, on a DGX virtual screen on a PC.
 
@@ -37,17 +37,17 @@ a known board in one line.
 
 ## Quick start
 
-The shortest way in is [the beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/beginners-guide.md): a clock on a board, from an empty folder,
+The shortest way in is [the beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/beginners-guide.md): a clock on a board, from an empty folder,
 with its page made in the page editor.
 
 To add dgx-ui to a project, put this in `main/idf_component.yml`:
 
 ```yaml
 dependencies:
-  jef-sure/dgx-ui: "^0.1.21"
+  jef-sure/dgx-ui: "^0.1.22"
 ```
 
-or run `idf.py add-dependency "jef-sure/dgx-ui^0.1.21"`, which writes that line. It needs ESP-IDF 5.2 or later and
+or run `idf.py add-dependency "jef-sure/dgx-ui^0.1.22"`, which writes that line. It needs ESP-IDF 5.2 or later and
 DGX 0.12.21 or a later 0.12; the component manager fetches DGX from the registry.
 
 The UI loop runs in the task of `app_main`. Drawing a page takes up to 3.4 KB of its stack, and ESP-IDF gives it
@@ -62,7 +62,7 @@ A board set up by boards gets both from boards.
 
 The smallest program: a label that shows a CO2 reading, which another task posts once a second. `read_co2()` and
 `display_init()` are left to you: the sensor read, and the DGX screen of your display.
-[examples/hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/hello/main/main.c) sets up a display by hand, and boards does it in one line.
+[examples/hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/hello/main/main.c) sets up a display by hand, and boards does it in one line.
 
 ```c
 #include "dgx_ui_post.h"
@@ -126,14 +126,14 @@ void app_main(void)
 ```
 
 `dgx_ui_run()` is the main loop of the task that owns the display: it takes messages from the queue, redraws what
-changed and sleeps until the next message or timer. [How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/how-it-works.md#one-task-owns-the-tree) shows what it
+changed and sleeps until the next message or timer. [How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/how-it-works.md#one-task-owns-the-tree) shows what it
 does inside and how to write the loop by hand.
 
 The fonts DGX ships, as this one, are ready to use. An anti-aliased font made at build time from a font installed on
 the build machine needs FreeType and fontconfig there:
-[Letters with soft edges](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/cookbook.md#letters-with-soft-edges).
+[Letters with soft edges](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/cookbook.md#letters-with-soft-edges).
 
-[Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/getting-started.md) goes on from here: a round CO2 gauge fed by an SCD41 sensor, on a board or
+[Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/getting-started.md) goes on from here: a round CO2 gauge fed by an SCD41 sensor, on a board or
 in a window on a PC.
 
 ## Examples
@@ -143,20 +143,20 @@ builds as it is: the page, its theme, its fonts and its program code.
 
 | The page | The example |
 | --- | --- |
-| ![The example Clock](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.21/docs/images/example-clock.png) | [Clock](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/clock/README.md): the time in large digits, the date, a bar that fills with the seconds |
-| ![The example Clock from the network](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.21/docs/images/example-clock_net.png) | [Clock from the network](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/clock_net/README.md): the same clock, set from a time server over Wi-Fi; a phone gives the board its network once, through [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
-| ![The example Controls](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.21/docs/images/example-controls_page.png) | [Controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/controls_page/README.md): a switch, a slider, a +/- stepper and a choice of three; each notifies the program of a change |
-| ![The example Settings](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.21/docs/images/example-settings.png) | [Settings](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/settings/README.md): a list of settings that scrolls by touch, its values kept in flash over a restart |
-| ![The example Thermostat](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.21/docs/images/example-thermostat.png) | [Thermostat](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/thermostat/README.md): a dial of the target temperature, the room temperature inside it, - and + in the ring |
-| ![The example Dashboard](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.21/docs/images/example-dashboard.png) | [Dashboard](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/dashboard/README.md): four readings, the first with a graph drawn a column at a time |
-| ![The example Menu with pages](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.21/docs/images/example-menu.png) | [Menu with pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/menu/README.md): six image buttons; one opens a second page, and its < button goes back |
+| ![The example Clock](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.22/docs/images/example-clock.png) | [Clock](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/clock/README.md): the time in large digits, the date, a bar that fills with the seconds |
+| ![The example Clock from the network](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.22/docs/images/example-clock_net.png) | [Clock from the network](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/clock_net/README.md): the same clock, set from a time server over Wi-Fi; a phone gives the board its network once, through [board-setup](https://components.espressif.com/components/jef-sure/board-setup) |
+| ![The example Controls](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.22/docs/images/example-controls_page.png) | [Controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/controls_page/README.md): a switch, a slider, a +/- stepper and a choice of three; each notifies the program of a change |
+| ![The example Settings](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.22/docs/images/example-settings.png) | [Settings](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/settings/README.md): a list of settings that scrolls by touch, its values kept in flash over a restart |
+| ![The example Thermostat](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.22/docs/images/example-thermostat.png) | [Thermostat](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/thermostat/README.md): a dial of the target temperature, the room temperature inside it, - and + in the ring |
+| ![The example Dashboard](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.22/docs/images/example-dashboard.png) | [Dashboard](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/dashboard/README.md): four readings, the first with a graph drawn a column at a time |
+| ![The example Menu with pages](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.1.22/docs/images/example-menu.png) | [Menu with pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/menu/README.md): six image buttons; one opens a second page, and its < button goes back |
 
 Three more programs, each for the CYD and for a window on a PC:
 
-- [hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/hello/main/main.c): a label and a counter that another task sends once a second, in the fonts DGX
+- [hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/hello/main/main.c): a label and a counter that another task sends once a second, in the fonts DGX
   ships; the one to copy when starting a project;
-- [thin_paint](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/thin_paint/main/thin_paint.c): a value sent by a task, and a clock;
-- [controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/controls/main/controls.c): a button with a popup, a switch, a dropdown, a slider and two text
+- [thin_paint](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/thin_paint/main/thin_paint.c): a value sent by a task, and a clock;
+- [controls](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/controls/main/controls.c): a button with a popup, a switch, a dropdown, a slider and two text
   fields, a code and a PIN shown as asterisks, edited on the on-screen keypad of DGX-DI; used by touch and by the
   board's buttons.
 
@@ -164,19 +164,19 @@ Three more programs, each for the CYD and for a window on a PC:
 
 | Page | What it holds |
 | ---- | ------------- |
-| [The beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/beginners-guide.md) | a clock on a board from an empty folder: the page made with an AI agent first, then by hand; the program, Wi-Fi, a settings page and a sensor |
-| [Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/getting-started.md) | adding the component, the first program piece by piece, building for a chip and for a PC |
-| [How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/how-it-works.md) | the widget tree, layout, state and events, messages, timers, rendering and renderers, memory; [everything dgx-ui has](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/how-it-works.md#everything-it-has) |
-| [Cookbook](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/cookbook.md) | recipes, most with a screenshot drawn by the recipe's code: values from a task, buttons, sliders, lists, dropdowns, gauges, icons, images from PNG files, multi-line and handwritten text, scrolling, popups and pages, keys and touch, text fields and a keyboard, pages and themes in JSON, custom renderers and widgets, displays of 18 and 24 bits and of 1 bit, the UI as an overlay over your own rendering |
-| [Pages in Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/tk.md) | a page written in Tcl with Tk-style commands, and a C program of one call: a thermostat, the commands, values and callbacks, a second page, a page from the editor driven by a script |
-| [API reference](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/api.md) | every type, function and constant, by header |
-| [The page editor](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/editor/README.md) | a visual editor of a project's pages in the browser, which draws them as the board does: the properties, the theme and the symbol table in forms, an AI agent beside it over MCP, embedding in another page |
-| [The preview](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/editor/preview/README.md) | dgx-ui built to WebAssembly: a page in JSON drawn in the browser as the board draws it, and its API for a page that edits pages |
+| [The beginner's guide](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/beginners-guide.md) | a clock on a board from an empty folder: the page made with an AI agent first, then by hand; the program, Wi-Fi, a settings page and a sensor |
+| [Getting started](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/getting-started.md) | adding the component, the first program piece by piece, building for a chip and for a PC |
+| [How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/how-it-works.md) | the widget tree, layout, state and events, messages, timers, rendering and renderers, memory; [everything dgx-ui has](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/how-it-works.md#everything-it-has) |
+| [Cookbook](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/cookbook.md) | recipes, most with a screenshot drawn by the recipe's code: values from a task, buttons, sliders, lists, dropdowns, gauges, icons, images from PNG files, multi-line and handwritten text, scrolling, popups and pages, keys and touch, text fields and a keyboard, pages and themes in JSON, custom renderers and widgets, displays of 18 and 24 bits and of 1 bit, the UI as an overlay over your own rendering |
+| [Pages in Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/tk.md) | a page written in Tcl with Tk-style commands, and a C program of one call: a thermostat, the commands, values and callbacks, a second page, a page from the editor driven by a script |
+| [API reference](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/api.md) | every type, function and constant, by header |
+| [The page editor](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/editor/README.md) | a visual editor of a project's pages in the browser, which draws them as the board does: the properties, the theme and the symbol table in forms, an AI agent beside it over MCP, embedding in another page |
+| [The preview](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/editor/preview/README.md) | dgx-ui built to WebAssembly: a page in JSON drawn in the browser as the board draws it, and its API for a page that edits pages |
 
 The detailed pages name a few things in words of their own: a renderer is "a look", a theme "an appearance", a page
 in JSON "a description". The table of these words is in
-[How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/how-it-works.md#the-words-of-these-pages). The list of changes is
-[CHANGES.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/CHANGES.md).
+[How it works](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/how-it-works.md#the-words-of-these-pages). The list of changes is
+[CHANGES.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/CHANGES.md).
 
 ## Features
 
@@ -218,7 +218,7 @@ in JSON "a description". The table of these words is in
 - **Tests on a PC**: the core draws nothing and calls no DGX function, so it is tested without a display.
 
 The full list, with what each part costs:
-[Everything it has](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/how-it-works.md#everything-it-has).
+[Everything it has](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/how-it-works.md#everything-it-has).
 
 ## dgx-ui or LVGL
 
@@ -241,15 +241,15 @@ Measured on an ESP32 with ESP-IDF 5.5.4, in the smallest program, hello: a label
 
 Each other part adds its code only to a program that uses it: a ring gauge about 3.8 KB, the JSON loader of pages
 about 8 KB. Every part with its size:
-[Memory and weight](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/docs/en/how-it-works.md#memory-and-weight).
+[Memory and weight](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/docs/en/how-it-works.md#memory-and-weight).
 
 ## Status
 
-Version 0.1.21, in the [ESP Component Registry](https://components.espressif.com/components/jef-sure/dgx-ui) as
+Version 0.1.22, in the [ESP Component Registry](https://components.espressif.com/components/jef-sure/dgx-ui) as
 `jef-sure/dgx-ui`. The API is stable since 0.1.0: a change that would break a program goes into 0.2, and 0.1 releases
 only fix and add.
 
 ## License
 
-MIT, see [LICENSE](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/LICENSE). The icon font in `icons/` is Material Symbols by Google, under the
-Apache License 2.0: [icons/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/icons/README.md).
+MIT, see [LICENSE](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/LICENSE). The icon font in `icons/` is Material Symbols by Google, under the
+Apache License 2.0: [icons/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/icons/README.md).

@@ -140,7 +140,7 @@ typedef struct dgx_ui_run_t {
         or makes no page, is told in the log, and nothing runs. NULL: none. */
     const void                   *module;
     size_t                        module_size;
-    int                           module_kb; ///< the KB of the common heap its interpreter may hold; 0: DGX_UI_RUN_MODULE_KB
+    int                           module_kb; ///< the KB of the common heap its interpreter may hold, twice as many on a computer of 64 bits; 0: DGX_UI_RUN_MODULE_KB
     const struct dgx_ui_picture_name_t *pictures; ///< what -image of the module's buttons names (dgx_ui_tcl_pictures())
     int                           picture_count;
 } dgx_ui_run_t;
@@ -234,7 +234,8 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
             goto freed;
         }
         runtime->memory.alloc   = dgx_tcl_heap_alloc, runtime->memory.free = dgx_tcl_heap_free; /* the common heap, as DGX_TCL_MEMORY_HEAP() */
-        runtime->memory.limit   = (size_t)(run->module_kb > 0 ? run->module_kb : DGX_UI_RUN_MODULE_KB) * 1024;
+        /* KB of a chip: on a computer of 64 bits a value and a pointer take twice as much, and so does the limit */
+        runtime->memory.limit   = (size_t)(run->module_kb > 0 ? run->module_kb : DGX_UI_RUN_MODULE_KB) * 1024 * (sizeof(void *) / 4);
         dgx_tcl_config_t config = dgx_tcl_config_default(&runtime->memory);
         config.queue             = dgx_ui_tcl_queue(&runtime->set);
         if (dgx_tcl_init(&runtime->tcl, &config) != DGX_TCL_OK) {

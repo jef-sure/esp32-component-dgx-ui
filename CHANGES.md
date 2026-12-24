@@ -1,5 +1,23 @@
 # Changes
 
+## 0.1.22 - 2026-12-24
+
+- `scale` and `progressbar` of Tcl take fractions: `-from 16 -to 31 -resolution 0.5`. A scale has at most 32767 steps,
+  wherever its range lies; more is an error.
+- A mark on the ring: a ring scale and a dial show a second value as a dot, the temperature in the room beside the one
+  asked for. `DGX_UI_RING_MARK()` in C, `"mark"` in a page, `-mark` in Tcl, a property in the builder.
+- The colour and the size of the mark, `"mark"` and `"mark_size"` of the draws `"ring"` and `"ring_dial"`, may be left
+  out of an appearance; a field of a draw of the program's own may be such a colour, `DGX_UI_COLOR_FIELD_OR`.
+- Example `tcl_aircon`: a panel in Tcl that runs a split air conditioner of the brand TCL by a UART, on a board and on
+  the computer, with DGX Tcl Extra 0.1.1.
+- On a computer of 64 bits the interpreter of a module may hold twice the KB of `module_kb`, as its values take twice
+  the room there.
+- Fixed: `scale` wrote its own number over a fraction the script had put in its variable.
+- Fixed: a `-to` past 32767 of `scale` and `progressbar` was cut short with no word.
+- Fixed: `page` in a box of a `toplevel` put its widgets into the main page.
+- Fixed: the hash of the sources in the head of the preview's module depended on the folder DGX lay in, so that making
+  the module again could give another file.
+
 ## 0.1.21 - 2026-12-21
 
 - A program in Tcl builds for the computer too: `dgx_ui_run.h` with `CONFIG_DGX_ENABLE_TCL` stopped the build for the

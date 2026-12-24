@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 12,
+  "name": "Tcl: a TCL air conditioner",
+  "say": "A panel that runs a split air conditioner of the brand TCL by a UART: a dial in the colour of the mode, four tiles with icons.",
+  "code": "main/app.tcl: the packets of the air conditioner, the page, and a loop that speaks to it; until one answers it plays one.",
+  "least": [320, 240]
+}

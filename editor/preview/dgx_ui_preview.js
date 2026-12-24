@@ -1,9 +1,9 @@
 /*
  * dgx_ui_preview.js: the preview of a description, dgx-ui built to WebAssembly, in one file a page loads with no
  * server (editor/preview/dgx_ui_preview.h, preview_class.js). Made by editor/preview/Makefile, not to be edited:
- * dgx-ui 0.1.21, DGX 0.12.22 of the registry, 2478131c72e90508,
+ * dgx-ui 0.1.22, DGX 0.12.24 of the registry, 9f2fc4575a6fef58,
  * clang 21.1.8, wasi-libc 0.0~git20250726.3f7eb4c-4, libclang-rt-21-dev-wasm32 1:21.1.8-6ubuntu1, lld-21 1:21.1.8-6ubuntu1,
- * sources sha256 bc8d07ec9d1931fc35547837cbe9597a6c361cff05854306afd80e1a0db8573c.
+ * sources sha256 87fc21cb4d1be2ae045e4674e1dbbe0aafebe8932366f27df35dfcc783c78b5e.
  * The module, 484862 bytes, is MIT as dgx-ui and DGX, with code of wasi-libc and compiler-rt and five fonts of
  * DGX under their own licences: licenses/ beside this file.
  */
@@ -5279,11 +5279,11 @@ const DGX_UI_PREVIEW_MODULE = [
     'YW5kIjogWyIlcyIsICIlcyJdfX0ALCAid29yZF9raW5kcyI6IHsic2Nyb2xsIjogeyJraW5kcyI6IFsiYm94Il0sICJmbGFncyI6',
     'IFsiY29sdW1uIl19fQAlc3sibmFtZSI6ICIlcyIsICJjb3VudCI6ICV1fQAsICJkZWNpbWFscyI6IFswLCA5XX0ALCAia2luZF9m',
     'bGFncyI6IHsiYm94IjogWyJjb2x1bW4iLCAic2Nyb2xsIl19ACwgInBlcmNlbnQiOiB7Im1pbiI6ICVsZCwgIm1heCI6IDEyNy45',
-    'OX0AdGhlIHJhbmdlcyBkbyBub3QgZW5kIGluIHswLCAwLCAwfQB7ImRneF91aSI6ICIwLjEuMjEiLCAiZGd4IjogIjAuMTIuMjIg',
-    'b2YgdGhlIHJlZ2lzdHJ5LCAyNDc4MTMxYzcyZTkwNTA4IiwgInRvb2xjaGFpbiI6ICJjbGFuZyAyMS4xLjgsIHdhc2ktbGliYyAw',
+    'OX0AdGhlIHJhbmdlcyBkbyBub3QgZW5kIGluIHswLCAwLCAwfQB7ImRneF91aSI6ICIwLjEuMjIiLCAiZGd4IjogIjAuMTIuMjQg',
+    'b2YgdGhlIHJlZ2lzdHJ5LCA5ZjJmYzQ1NzVhNmZlZjU4IiwgInRvb2xjaGFpbiI6ICJjbGFuZyAyMS4xLjgsIHdhc2ktbGliYyAw',
     'LjB+Z2l0MjAyNTA3MjYuM2Y3ZWI0Yy00LCBsaWJjbGFuZy1ydC0yMS1kZXYtd2FzbTMyIDE6MjEuMS44LTZ1YnVudHUxLCBsbGQt',
-    'MjEgMToyMS4xLjgtNnVidW50dTEiLCAic291cmNlcyI6ICJzaGEyNTYgYmM4ZDA3ZWM5ZDE5MzFmYzM1NTQ3ODM3Y2JlOTU5N2E2',
-    'YzM2MWNmZjA1ODU0MzA2YWZkODBlMWEwZGI4NTczYyJ9ACwgImRlZmF1bHRzIjogewBib2R5ACB3aXRoIHRyYW5zcGFyZW5jeQBi',
+    'MjEgMToyMS4xLjgtNnVidW50dTEiLCAic291cmNlcyI6ICJzaGEyNTYgODdmYzIxY2I0ZDFiZTJhZTA0NWU0Njc0ZTFkYmJlMGFh',
+    'ZmViZTg5MzIzNjZmMjdkZjM1ZGZjYzc4M2M3OGI1ZSJ9ACwgImRlZmF1bHRzIjogewBib2R5ACB3aXRoIHRyYW5zcGFyZW5jeQBi',
     'YW5kc19ieQBjdHgAYSBjaGVja2JveABtYXgAXHUlMDR4AC0rICAgMFgweAAtMFgrMFggMFgtMHgrMHggMHgAbmFycm93AHNoYWRv',
     'dwBkcmF3AHBpY3R1cmUgJXM6IHRoZSBsaW5lIHNheXMgJXUgcGljdHVyZXMsIEAlcyBob2xkcyAldQBraW5kICV1ACwgImNvdW50',
     'IjogJXUAdGV4dABpbnB1dABFU1BfRVJSX0lOVkFMSURfQVJHLCBub3QgYSBmb250LCBvciBzcG9pbGVkIG9yIGN1dABFU1BfRVJS',

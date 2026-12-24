@@ -16,3 +16,4 @@
 | [tcl_hello](tcl_hello) | a program in Tcl alone: the thermostat as one script, on the appearance dgx-ui brings |
 | [tcl_look](tcl_look) | the same script on colours, styles and a font of its own, which the builder edits |
 | [tcl_page](tcl_page) | a page of the builder's pool in Tcl: the thermostat's page drawn in the builder, its logic a script |
+| [tcl_aircon](tcl_aircon) | a panel in Tcl that runs a split air conditioner of the brand TCL by a UART, in place of its Wi-Fi module: a dial in the colour of the mode, four tiles with icons |

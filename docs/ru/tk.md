@@ -71,7 +71,7 @@ while 1 {
 всякий раз, когда палец сдвинул регулятор.
 
 `-look dial`, `-style small` и прочие называют облики и стили оформления страницы —
-[`thermostat_look.json`](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/thermostat/main/thermostat_look.json)
+[`thermostat_look.json`](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/thermostat/main/thermostat_look.json)
 из примера thermostat, где та же страница сделана в построителе.
 
 ## Сборка
@@ -107,6 +107,9 @@ dgx_ui_tcl_program(app.tcl)
 В `sdkconfig.defaults` примера три строки, показанные ниже; без `CONFIG_DGX_ENABLE_TCL=y` сборка останавливается на
 `dgx_ui_tcl_program()` и говорит об этом. Дальше в серии — [tcl_look](../../examples/tcl_look), тот же скрипт со своим
 оформлением, и [tcl_page](../../examples/tcl_page), страница, нарисованная в построителе, с логикой на Tcl.
+Программа побольше — [tcl_aircon](../../examples/tcl_aircon), пульт, который управляет кондиционером марки TCL по UART:
+
+![Пульт кондиционера: синий регулятор на 22°, над ним температура в комнате; справа плитки Mode, Preset, Fan и Swing с иконками](../images/example-tcl_aircon.png)
 
 ### Вручную
 

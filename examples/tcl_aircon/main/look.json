@@ -1,0 +1,26 @@
+{
+  "dgx-ui": 1,
+  "name": "look",
+  "colors": {"paper": "#ffffff", "ink": "#212121", "fill": "#efefef", "border": "#c8c8c8", "dim": "#727272",
+             "auto": "#2e9e6b", "cool": "#1e88e5", "heat": "#f4731c", "dry": "#c99700", "fan": "#0097a7"},
+  "styles": {
+    "text": {"fonts": ["text"], "align": "center", "flags": ["middle"]},
+    "small": {"fonts": ["small"], "align": "center"},
+    "large": {"fonts": ["large"], "align": "center"},
+    "icon": {"fonts": ["icons"], "align": "center", "flags": ["middle"]},
+    "name": {"fonts": ["small"], "flags": ["middle"]},
+    "value": {"fonts": ["text"], "flags": ["middle"]}
+  },
+  "looks": {
+    "dim": {"draw": "text", "params": {"ink": "dim", "paper": null}},
+    "tile": {"draw": "frame", "fill": "fill", "params": {"border": "fill", "width": 0}},
+    "tile_name": {"draw": "button", "params": {"face": "fill", "pressed": "fill", "focused": null, "disabled": "fill", "ink": "dim", "ink_disabled": "border", "shadow": "fill", "depth": 0}},
+    "tile_value": {"draw": "button", "params": {"face": "fill", "pressed": "fill", "focused": null, "disabled": "fill", "ink": "ink", "ink_disabled": "border", "shadow": "fill", "depth": 0}},
+    "dial_off": {"draw": "ring_dial", "params": {"fill": "dim", "track": "fill", "paper": null, "width": 14, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
+    "dial_auto": {"draw": "ring_dial", "params": {"fill": "auto", "track": "fill", "paper": null, "width": 14, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
+    "dial_cool": {"draw": "ring_dial", "params": {"fill": "cool", "track": "fill", "paper": null, "width": 14, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
+    "dial_heat": {"draw": "ring_dial", "params": {"fill": "heat", "track": "fill", "paper": null, "width": 14, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
+    "dial_dry": {"draw": "ring_dial", "params": {"fill": "dry", "track": "fill", "paper": null, "width": 14, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
+    "dial_fan": {"draw": "ring_dial", "params": {"fill": "fan", "track": "fill", "paper": null, "width": 14, "start": -135, "sweep": 270, "soft": true, "buttons": true}}
+  }
+}

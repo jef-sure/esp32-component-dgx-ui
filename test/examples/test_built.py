@@ -26,7 +26,8 @@ board_sensor.c beside this file, its two calls under names of their own, and the
 board with no sensor, then on one with an SCD40 (BOARD_SENSOR_STANDIN=scd40): the two pictures differ.
 
 An example that asks for jef-sure/board-setup takes it from the folder BOARD_SETUP names, copied as dgx-ui and boards
-are; with none, from the registry by the example's own line. DGX, when the folder DGX names it, is taken from there, as
+are; with none, from the registry by the example's own line; one that asks for jef-sure/dgx-tcl-extra, from the
+folder TCL_EXTRA names in the same way. DGX, when the folder DGX names it, is taken from there, as
 a release of DGX not yet in the registry is tried; else the registry's, by dgx-ui's line.
 
 The boards dir may be "registry": boards comes from the ESP Component Registry by the example's own line, as a reader
@@ -102,6 +103,13 @@ def copy_example(source, work, ui, boards):
             setup = f"  jef-sure/board-setup:\n    version: \"*\"\n    override_path: \"{folder.resolve()}\"\n"
         else:
             setup = next(line for line in asked.splitlines() if "jef-sure/board-setup" in line) + "\n"
+    # DGX Tcl Extra likewise: the folder of TCL_EXTRA, else the registry's
+    if "jef-sure/dgx-tcl-extra" in asked:
+        if os.environ.get("TCL_EXTRA"):
+            folder = component_copy(work, os.environ["TCL_EXTRA"], "jef-sure__dgx-tcl-extra")
+            setup += f"  jef-sure/dgx-tcl-extra:\n    version: \"*\"\n    override_path: \"{folder.resolve()}\"\n"
+        else:
+            setup += next(line for line in asked.splitlines() if "jef-sure/dgx-tcl-extra" in line) + "\n"
     boards_line = (next(line for line in asked.splitlines() if "jef-sure/boards" in line) + "\n" if boards is None else
                    f"  jef-sure/boards:\n    version: \"*\"\n    override_path: \"{pathlib.Path(boards).resolve()}\"\n")
     # DGX, when DGX names a folder: that copy, as a release of DGX not yet in the registry is tried; else dgx-ui's line

@@ -1,0 +1,14 @@
+# Touches for a run on the computer showing the CYD (DGX_HOST_SCRIPT): ms after the window was made, in pixels of the
+# CYD's glass upright (240 x 320); a point x, y of the screen lying down (320 x 240) is 239 - y, x. The tile Mode
+# touched on its name and on its value: Auto, then Cool, the dial blue; the tile Swing on its icon: Vertical; then the
+# dial's - twice, from 24° to 22°.
+500 mouse down 218 268
+600 mouse up
+800 mouse down 197 268
+900 mouse up
+1100 mouse down 36 215
+1200 mouse up
+1400 mouse down 38 70
+1450 mouse up
+1600 mouse down 38 70
+1650 mouse up

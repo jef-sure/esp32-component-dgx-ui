@@ -71,7 +71,8 @@ def package_version(name):
 
 def label_of(path, dgx_ui, dgx):
     path = os.path.abspath(path)
-    for root, label in ((dgx_ui, "dgx-ui"), (dgx, "dgx")):
+    # DGX first: its copy may lie inside dgx-ui's directory, in a build of ours
+    for root, label in ((dgx, "dgx"), (dgx_ui, "dgx-ui")):
         if path.startswith(root + os.sep):
             return label + "/" + os.path.relpath(path, root).replace(os.sep, "/")
     fail(f"{path}: a source of neither dgx-ui nor DGX")

@@ -71,7 +71,7 @@ and runs the script a step at a time between its passes: the `while` wakes every
 `wanted_changed` runs whenever the finger moves the dial.
 
 `-look dial`, `-style small` and the rest name looks and styles of the page's appearance,
-[`thermostat_look.json`](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.21/examples/thermostat/main/thermostat_look.json)
+[`thermostat_look.json`](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/thermostat/main/thermostat_look.json)
 of the example thermostat, which is the same page made in the builder.
 
 ## Build it
@@ -109,6 +109,10 @@ dgx_ui_tcl_program(app.tcl)
 The example's `sdkconfig.defaults` holds the three lines below; without `CONFIG_DGX_ENABLE_TCL=y` the build stops at
 `dgx_ui_tcl_program()` and says so. The series goes on with [tcl_look](../../examples/tcl_look), the same script on an
 appearance of its own, and [tcl_page](../../examples/tcl_page), a page drawn in the builder with its logic in Tcl.
+A larger program is [tcl_aircon](../../examples/tcl_aircon), a panel that runs an air conditioner of the brand TCL by a
+UART:
+
+![The panel of an air conditioner: a dial at 22° in blue, over it the room's temperature; at the right the tiles Mode, Preset, Fan and Swing with their icons](../images/example-tcl_aircon.png)
 
 ### By hand
 
