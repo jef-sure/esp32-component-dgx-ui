@@ -333,7 +333,7 @@ typedef struct dgx_ui_picture_t {
     const uint16_t    *rgb565; ///< or rows of RGB565, high byte first, as dgx_vscreen_from_array() takes them
     const uint8_t     *map;    ///< 4 or 8 bits: the colors of its values, indices of the painter's table
     int16_t            width, height; ///< the size of an RGB565 picture; of a dgx_image_t its own is taken
-    uint8_t            scale;  ///< 0: a pixel of it a pixel of the screen; 1: a point, unit x unit pixels; more: so many points; 255 pixels at most
+    uint8_t            scale;  ///< 0: a pixel of it a pixel of the screen; 1: a point, unit x unit pixels (dgx_ui_pixels_half(): a pixel and a half); more: so many points; 255 pixels at most
     uint8_t            solid;  ///< 4 or 8 bits: its value 0 is a colour, `zero`, not the paper: a picture whose palette has every value
     uint8_t            zero;   ///< with `solid`: the index of the painter's table its value 0 takes
     uint8_t            mask;   ///< 4 or 8 bits: its values are how much of the ink covers a pixel, drawn by dgx_ui_look_soft_picture
@@ -579,18 +579,36 @@ struct dgx_ui_t {
                                    ///< not show; read by dgx_ui_bits_shown()
     bool              told_constant; ///< the warning of a constant text set given once
     bool              tick_waits;  ///< a tick waits in its chain: the next at tick_at, as dgx_ui_time() last saw them
-    uint8_t           unit_part;   ///< the sixteenths of a pixel a point has past unit, 0 to 15 (dgx_ui_init16())
+    uint8_t           unit_part : 4;  ///< the sixteenths of a pixel a point has past unit, 0 to 15 (dgx_ui_init16())
+    uint8_t           pixel_part : 4; ///< as many of them as a pixel of a picture and of a bitmap font of points takes: 8 of
+                                      ///< dgx_ui_pixels_half(), else 0
     uint32_t          tick_at;     ///< read by dgx_ui_wake()
     dgx_ui_tick_t    *ticks;       ///< the ticks of its widgets (dgx_ui_tick()); NULL none
 };
 /**
- * @brief The pixels of the screen a pixel of a picture takes, across and down, in a tree: 1 for scale 0, else scale
- * times the tree's unit, at most 255. A picture of a widget is so many times its size (dgx_ui_picture_size()).
+ * @brief The sixteenths of a pixel of the screen a pixel of a picture takes, across and down, in a tree: 16 for scale 0,
+ * else 16 times scale times the tree's unit, at most 255 pixels. After dgx_ui_pixels_half() 24, a pixel and a half, for
+ * scale 1, and for a larger scale the whole pixels in scale times a pixel and a half: 3 for scale 2, 4 for scale 3.
+ */
+static inline int dgx_ui_picture_scale16(const dgx_ui_t *ui, const dgx_ui_picture_t *picture)
+{
+    const int by = picture->scale * (ui ? ui->unit * 16 + ui->pixel_part : 16);
+    return !picture->scale ? 16 : by > 255 * 16 ? 255 * 16 : by > 24 ? by & ~15 : by;
+}
+/**
+ * @brief The same in whole pixels, 1 for a pixel and a half: how large a look that draws a picture by squares draws it.
  */
 static inline int dgx_ui_picture_scale(const dgx_ui_t *ui, const dgx_ui_picture_t *picture)
 {
-    const int by = picture->scale * (ui ? ui->unit : 1);
-    return !picture->scale ? 1 : by > 255 ? 255 : by;
+    return dgx_ui_picture_scale16(ui, picture) >> 4;
+}
+/**
+ * @brief The pixels of the screen `side` pixels of a picture take in a tree, a half rounded up: the size a widget asks
+ * for by its picture is this of the picture's width and height (dgx_ui_picture_size()).
+ */
+static inline int dgx_ui_picture_span(const dgx_ui_t *ui, const dgx_ui_picture_t *picture, int side)
+{
+    return (side * dgx_ui_picture_scale16(ui, picture) + 8) >> 4;
 }
 
 /** How a popup takes the pointer and the keys. */
@@ -622,12 +640,41 @@ void dgx_ui_init(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int unit);
  * @brief A tree as dgx_ui_init() makes it, its point a fraction of pixels: so many sixteenths of a pixel. A page made
  * for a frame of points takes the scale its fonts in points were made at on the board's display, and grows with them.
  * Sizes, places, pads, gaps, frames, bars and the pens and lines of handwriting grow by the fraction, rounded to whole
- * pixels; a picture and a bitmap font of points by its whole part, as each of their pixels is drawn a whole square.
+ * pixels; a picture and a bitmap font of points by its whole part, as each of their pixels is drawn a whole square,
+ * unless dgx_ui_pixels_half() says otherwise.
  *
  * @param sixteenths Sixteenths of a pixel a point: 16 a pixel, 24 a pixel and a half; below 16 is the same as 16, at
  *                   most 4080.
  */
 void dgx_ui_init16(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int sixteenths);
+
+/**
+ * @brief At a point of a pixel and a half the pictures and the bitmap fonts of points of a tree grow by it too, as the
+ * rest of the tree does: a frame of a game of 320x200 shown as 480x300 by DGX_VSCREEN_SCALE(1.5), the tree over it.
+ *
+ *     dgx_ui_init16(&ui, nodes, 32, 24);
+ *     dgx_ui_pixels_half(&ui);
+ *
+ * Two pixels by two of a picture are three by three of the screen, the ones between mixed of their neighbours' colours,
+ * as DGX puts a virtual screen at that scale; a side of n pixels takes (3 n + 1) / 2, a text by its whole width, a line
+ * by the whole height of the font's. The pixels are counted from the picture's own corner and from the line's: the tree
+ * composed in strips of any height is the same. Pictures of dgx_ui_look_indexed, _picture and _nine and every text of
+ * the library's looks are drawn so, but a chart's, its font being at its own size; a picture of dgx_ui_look_rgb565,
+ * _soft_picture and _picture_button is drawn a pixel a pixel in the middle of the larger place. Letters over a drawn
+ * background have their soft edges where the screen is read: a virtual screen, a strip, a DSI display; on a display
+ * behind a bus their strokes are thicker there.
+ *
+ * It needs a screen of 16 bits, the virtual screens of DGX (CONFIG_DGX_ENABLE_VSCREEN) and memory for two rows of the
+ * picture or of the text at least, taken of the paint's buffer or of the heap for the time of the drawing, and some 8 to
+ * 10 KB of the heap for a row of 480 pixels; without them a picture and a text are drawn a pixel a pixel in their
+ * places. A program that does not call it carries none of its drawing.
+ *
+ * Called after dgx_ui_init16() and kept by dgx_ui_free(). A popup is a tree of its own and is told by a call of its own;
+ * a dropdown's list is told by the library.
+ *
+ * @return true; false, the tree as it was, when its point is not 24 sixteenths or DGX has no such scale.
+ */
+bool dgx_ui_pixels_half(dgx_ui_t *ui);
 
 /** @brief A point of a tree in sixteenths of a pixel: 16 times dgx_ui_init()'s unit, or dgx_ui_init16()'s; ui NULL, 16. */
 static inline int dgx_ui_unit16(const dgx_ui_t *ui)

@@ -54,11 +54,11 @@ static bool draw(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui,
     const bool     was     = box->flags & DGX_UI_TEXTBOX_CARET;
     if (!paint->composing) box->since_ms = since, box->flags = (uint8_t)((box->flags & ~(DGX_UI_TEXTBOX_START | DGX_UI_TEXTBOX_CARET)) | (shown ? DGX_UI_TEXTBOX_CARET : 0));
     if (half) dgx_ui_wake_in(paint, half * (halves + 1) - gone);
-    const int   s    = dgx_ui_variant_scale(&box->style->fonts[0], dgx_ui_unit16(ui)); /* the pixels a pixel of the font takes */
-    const int   cell = (f->y_bottom_max - f->y_offset_lowest) * s;
-    const int   base = (box->style->flags & DGX_UI_STYLE_MIDDLE) ? n->y + (n->h - cell) / 2 - f->y_offset_lowest * s : n->y - f->y_offset_lowest * s;
-    const int   top = base + f->y_offset_lowest * s, bottom = base + f->y_bottom_max * s;
-    const int room = n->w - cw, tw = dgx_ui_width_of(f, text, (int)strlen(text)) * s;
+    const int   s    = dgx_ui_variant_scale16(&box->style->fonts[0], ui); /* the sixteenths of a pixel a pixel of the font takes */
+    const int   cell = dgx_ui_grown(f->y_bottom_max - f->y_offset_lowest, s);
+    const int   top  = (box->style->flags & DGX_UI_STYLE_MIDDLE) ? n->y + (n->h - cell) / 2 : n->y, bottom = top + cell;
+    const int   base = top - dgx_ui_grown(f->y_offset_lowest, s);
+    const int room = n->w - cw, tw = dgx_ui_grown(dgx_ui_width_of(f, text, (int)strlen(text)), s);
     const int field = tw < room ? tw : room;
     if (alone) { /* only time: the caret's rectangle, when it came or went */
         if (shown != was) caret_cell(paint, p, n->x + field, top, cw, bottom - top, shown);
@@ -75,9 +75,9 @@ static bool draw(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui,
     if (y1 <= y0) return half != 0;
     dgx_screen_clip(paint->scr, px, y0, pw, y1 - y0);
     if (field > 0) {
-        const dgx_font_context_t ctx = {.scr = paint->scr, .font = f, .color = ink, .bg = paper, .scale = s, .field = field,
-                                        .align = tw > room ? DGX_FONT_ALIGN_RIGHT : DGX_FONT_ALIGN_LEFT};
-        dgx_ui_field_text(paint, &ctx, n->x - paint->ox, base - paint->oy, text, p->paper);
+        dgx_font_context_t ctx = {.scr = paint->scr, .font = f, .color = ink, .bg = paper, .field = field,
+                                  .align = tw > room ? DGX_FONT_ALIGN_RIGHT : DGX_FONT_ALIGN_LEFT};
+        dgx_ui_field_text(paint, &ctx, s, n->x - paint->ox, base - paint->oy, text, p->paper);
     }
     caret_cell(paint, p, n->x + field, top, cw, bottom - top, shown);
     dgx_ui_lay_paper(paint, p->paper, n->x + field + cw, top, n->w - field - cw, bottom - top);

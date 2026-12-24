@@ -27,17 +27,18 @@ static const char *TAG = "dgx_ui";
 
 /* a variant of the ladder: a handwritten one measured at its height, its line that height; a bitmap one by its font,
    a pixel of it a point's whole pixels for a variant of points */
-static int measure_variant(const dgx_ui_font_variant_t *variant, const char *s, int n, int unit16)
+static int measure_variant(const dgx_ui_font_variant_t *variant, const char *s, int n, const dgx_ui_t *ui)
 {
-    return variant->hand ? dgx_ui_hand_span(variant, unit16, s, n) : dgx_ui_width_of(variant->font, s, n) * dgx_ui_variant_scale(variant, unit16);
+    if (variant->hand) return dgx_ui_hand_span(variant, dgx_ui_unit16(ui), s, n);
+    return dgx_ui_grown(dgx_ui_width_of(variant->font, s, n), dgx_ui_variant_scale16(variant, ui));
 }
-static int line_height_of(const dgx_ui_font_variant_t *variant, int unit16)
+static int line_height_of(const dgx_ui_font_variant_t *variant, const dgx_ui_t *ui)
 {
-    if (variant->hand) return dgx_ui_hand_base_rows(variant, unit16) >= 0 ? dgx_ui_hand_height(variant, unit16) : 0;
-    return dgx_ui_variant_usable(variant->font) ? variant->font->y_advance * dgx_ui_variant_scale(variant, unit16) : 0;
+    if (variant->hand) return dgx_ui_hand_base_rows(variant, dgx_ui_unit16(ui)) >= 0 ? dgx_ui_hand_height(variant, dgx_ui_unit16(ui)) : 0;
+    return dgx_ui_variant_usable(variant->font) ? dgx_ui_grown(variant->font->y_advance, dgx_ui_variant_scale16(variant, ui)) : 0;
 }
-#define LINES_MEASURE(v, s, n, unit16) measure_variant(v, s, n, unit16)
-#define LINES_HEIGHT(v, unit16)        line_height_of(v, unit16)
+#define LINES_MEASURE(v, s, n, ui) measure_variant(v, s, n, ui)
+#define LINES_HEIGHT(v, ui)        line_height_of(v, ui)
 #include "dgx_ui_lines_layout.h"
 
 enum { MAX_LINES = 1000 };
@@ -70,7 +71,7 @@ static laid_t *laid_lines(dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, const dgx_
     laid->hash = hash, laid->width = (int16_t)width, laid->variant = (uint8_t)v, laid->count = 0;
     for (int from = 0; from < len && laid->count < total;) {
         int       end;
-        const int next                 = lay_line(text, len, from, variant, width, &end, dgx_ui_unit16(ui));
+        const int next                 = lay_line(text, len, from, variant, width, &end, ui);
         laid->line[laid->count].start  = (uint16_t)from;
         laid->line[laid->count].end    = (uint16_t)end;
         laid->line[laid->count].effort = -1.0f;
@@ -123,7 +124,7 @@ static bool write_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     /* the lines and letters: counted again only when the text, the width or the variant changed */
     int total, all_letters;
     if (!(box->flags & DGX_UI_TEXTBOX_COUNTED) || (node->marks & (DGX_UI_MARK_CHANGED | DGX_UI_MARK_FIT)) || other) {
-        total = count_lines(text, len, variant, node->w, MAX_LINES, MAX_LINES, &all_letters, dgx_ui_unit16(ui));
+        total = count_lines(text, len, variant, node->w, MAX_LINES, MAX_LINES, &all_letters, ui);
     } else {
         total = box->total_lines, all_letters = box->total_letters;
     }
@@ -176,7 +177,7 @@ static bool write_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
             if (!canvas) paint->whole = true;
         }
     } else {
-        const int first = dgx_ui_first_base(style, dgx_ui_unit16(ui));
+        const int first = dgx_ui_first_base(style, ui);
         base0           = node->y + (first >= 0 ? first : own);
     }
     /* a canvas: what it holds against what this call writes (dgx_ui_hand_held_t), kept with it; straight, how far the
@@ -234,7 +235,7 @@ static bool write_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
             row_start = laid->line[top + k].start, row_end = laid->line[top + k].end;
         } else {
             while (from < len && line <= top + k) {
-                const int next = lay_line(text, len, from, variant, node->w, &row_end, dgx_ui_unit16(ui));
+                const int next = lay_line(text, len, from, variant, node->w, &row_end, ui);
                 row_start      = from;
                 if (line < top + k) letters_before += letters_in(text, from, row_end);
                 from = next, ++line;
@@ -291,13 +292,13 @@ bool dgx_ui_draw_hand_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dg
     const dgx_ui_text_style_t *style = box->style;
     const char                *text  = box->buf ? box->buf : "";
     int                        v     = box->variant;
-    if (node->marks & DGX_UI_MARK_FIT) v = fit_lines(style, text, (int)strlen(text), node->w, node->h, dgx_ui_unit16(ui));
-    if (v < 0 || v >= style->count || line_height_of(&style->fonts[v], dgx_ui_unit16(ui)) <= 0) {
+    if (node->marks & DGX_UI_MARK_FIT) v = fit_lines(style, text, (int)strlen(text), node->w, node->h, ui);
+    if (v < 0 || v >= style->count || line_height_of(&style->fonts[v], ui) <= 0) {
         if (paint->whole) dgx_ui_lay_paper(paint, params->paper, node->x, node->y, node->w, node->h);
         return false;
     }
     /* a bitmap variant of the ladder: the look of lines draws it, on the first variant's base line */
-    if (!style->fonts[v].hand) return dgx_ui_draw_lines_in(look, paint, ui, i, now_ms, v, dgx_ui_first_base(style, dgx_ui_unit16(ui)));
+    if (!style->fonts[v].hand) return dgx_ui_draw_lines_in(look, paint, ui, i, now_ms, v, dgx_ui_first_base(style, ui));
     return write_lines(look, paint, ui, i, now_ms, v);
 }
 

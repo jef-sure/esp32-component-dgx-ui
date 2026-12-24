@@ -1023,6 +1023,7 @@ dgx_tcl_status_t dgx_ui_tcl_toplevel(dgx_tcl_call_t *call, dgx_tcl_str_t path, d
     memcpy(w->path, path.text, path.len + 1);
     /* its nodes in blocks, at the unit of the program's tree */
     dgx_ui_init16(w->page, NULL, 0, dgx_ui_unit16(set->ui));
+    w->page->pixel_part = set->ui->pixel_part;
     if (dgx_tcl_return_instance(call, w) != DGX_TCL_OK) return drop(w), DGX_TCL_ERROR;
     w->named                = true;
     set->open[set->depth++] = w;

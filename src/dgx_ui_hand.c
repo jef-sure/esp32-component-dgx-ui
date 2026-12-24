@@ -134,7 +134,7 @@ bool dgx_ui_hand_draw(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
        cannot be drawn); across as the style sets it, from the box's left when it does not go in, so that its beginning
        shows */
     const dgx_ui_text_style_t *style    = box->style;
-    const int                  own_rows = dgx_ui_hand_base_rows(variant, dgx_ui_unit16(ui)), first_rows = dgx_ui_first_base(style, dgx_ui_unit16(ui));
+    const int                  own_rows = dgx_ui_hand_base_rows(variant, dgx_ui_unit16(ui)), first_rows = dgx_ui_first_base(style, ui);
     if (style->flags & DGX_UI_STYLE_MIDDLE) line.base = node->y + (node->h - dgx_ui_hand_height(variant, dgx_ui_unit16(ui))) / 2 + own_rows;
     else line.base = node->y + (first_rows >= 0 ? first_rows : own_rows);
     int room = 0;

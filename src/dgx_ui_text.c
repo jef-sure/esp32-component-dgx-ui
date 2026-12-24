@@ -13,13 +13,14 @@
 
 #include "dgx_ui_priv.h"
 #include "dgx_ui_text.h"
+#include "dgx_ui_text_priv.h"
 #include "esp_log.h"
 
 int dgx_ui_variant_line(const dgx_ui_t *ui, const dgx_ui_font_variant_t *v)
 {
     if (!v || !v->font) return 0;
     if (v->font->f_type == DGX_FONT_HW) return dgx_ui_points(ui, v->height);
-    return v->font->y_advance * (v->points && !v->hand ? (ui ? ui->unit : 1) : 1);
+    return dgx_ui_grown(v->font->y_advance, dgx_ui_variant_scale16(v, ui));
 }
 
 int dgx_ui_textbox_height(const dgx_ui_t *ui, const dgx_ui_textbox_t *box)

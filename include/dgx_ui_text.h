@@ -43,7 +43,7 @@ typedef struct dgx_ui_hand_t dgx_ui_hand_t;
  * A bitmap font taken as it is, not made for the board by a need, as a pixel font of a game: `.points = true` draws its
  * every pixel as a square of dgx_ui_init()'s unit x unit pixels, crisp, no smoothing, and every measure of its text,
  * the line's height, the widths, the fit of a ladder, the ellipsis, the words laid into lines, is so many times its
- * own; a soft font's pixel is a square of its coverage. In a program of one tree for every board a font made by a need
+ * own; a soft font's pixel is a square of its coverage. After dgx_ui_pixels_half() its pixel is a pixel and a half. In a program of one tree for every board a font made by a need
  * under DGX_FONTS_SCALE is at the board's size already: `.points = !DGX_FONT_TIME_MADE`.
  */
 typedef struct dgx_ui_font_variant_t {
@@ -144,7 +144,8 @@ _Static_assert(sizeof(dgx_ui_textbox_t) == 28, "a text box is 28 bytes on a 32-b
      .since_ms = 0, .letters_drawn = 0, .total_lines = 0, .total_letters = 0, .flags = 0}
 
 /** @brief The height of a line of a variant in a tree: its height in points for a handwritten font, the font's advance
-    for a bitmap one, each times the tree's unit, the bitmap one only for a variant of points; ui NULL, a unit of 1. */
+    for a bitmap one, each times the tree's unit, the bitmap one only for a variant of points, by a half too after dgx_ui_pixels_half();
+    ui NULL, a unit of 1. */
 int dgx_ui_variant_line(const dgx_ui_t *ui, const dgx_ui_font_variant_t *v);
 
 /**

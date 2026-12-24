@@ -87,6 +87,7 @@ bool dgx_ui_dropdown_open(dgx_ui_t *ui, int i, dgx_ui_dropdown_t *dd, const dgx_
                                   .on_event    = on_list,
                                   .ctx   = dd};
     dgx_ui_init16(&dd->tree, dd->nodes, 2, dgx_ui_unit16(ui));
+    dd->tree.pixel_part = ui->pixel_part;
     dgx_ui_add(&dd->tree, -1, &dd->frame);
     const int li = dgx_ui_add(&dd->tree, 0, &dd->list);
     /* over the top of the chain the dropdown's tree is in: a popup opened over a tree closes the one it had, and a

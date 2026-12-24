@@ -25,12 +25,18 @@ static inline int dgx_ui_next_char(const char *s, int i)
     return i;
 }
 
-/* the pixels of the screen a pixel of a variant's font takes, of a tree whose point is unit16 sixteenths of a pixel:
-   for a bitmap variant of points the whole part of a point, a pixel at least, as each of its pixels is drawn a whole
-   square; else 1 */
-static inline int dgx_ui_variant_scale(const dgx_ui_font_variant_t *v, int unit16)
+/* the sixteenths of a pixel of the screen a pixel of a variant's font takes in a tree: for a bitmap variant of points
+   the whole part of a point, as each of its pixels is drawn a whole square, with dgx_ui_pixels_half() 24; else 16 */
+static inline int dgx_ui_variant_scale16(const dgx_ui_font_variant_t *v, const dgx_ui_t *ui)
 {
-    return v->points && !v->hand && unit16 >= 32 ? unit16 >> 4 : 1;
+    return v->points && !v->hand && ui ? ui->unit * 16 + ui->pixel_part : 16;
+}
+
+/* the pixels of the screen n pixels of a font take at so many sixteenths each: n times a whole scale, (3 n + 1) / 2 at
+   24. A width is taken of the whole text, not letter by letter, and a height of the whole cell from its top row */
+static inline int dgx_ui_grown(int n, int scale16)
+{
+    return (n * scale16 + 8) >> 4;
 }
 
 /* how wide n bytes of a text are in a font, as dgx_font_draw() would set them: at most DGX_UI_LINE bytes measured */
@@ -79,9 +85,9 @@ static inline bool dgx_ui_variant_usable(const dgx_font_t *font)
 
 /* the base line of a style's first variant, in rows under the box's top: a text in a smaller variant stands on it.
    -1 when the first variant cannot be drawn: the text stands on its own */
-static inline int dgx_ui_first_base(const dgx_ui_text_style_t *style, int unit16)
+static inline int dgx_ui_first_base(const dgx_ui_text_style_t *style, const dgx_ui_t *ui)
 {
     const dgx_ui_font_variant_t *first = &style->fonts[0];
-    if (first->hand) return first->hand->base_rows(first, unit16);
-    return dgx_ui_variant_usable(first->font) ? -first->font->y_offset_lowest * dgx_ui_variant_scale(first, unit16) : -1;
+    if (first->hand) return first->hand->base_rows(first, dgx_ui_unit16(ui));
+    return dgx_ui_variant_usable(first->font) ? -dgx_ui_grown(first->font->y_offset_lowest, dgx_ui_variant_scale16(first, ui)) : -1;
 }

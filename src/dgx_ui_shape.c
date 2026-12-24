@@ -25,11 +25,10 @@ static int asked_width(const dgx_ui_t *ui, const dgx_ui_widget_t *w)
     if (w->want_w) return dgx_ui_points(ui, w->want_w);
     const dgx_ui_textbox_t *box = w->text;
     if (w->kind != DGX_UI_LABEL || !box || !box->style || !box->buf) return 0;
-    const int unit16 = dgx_ui_unit16(ui);
     for (int v = 0; v < box->style->count; ++v) {
         const dgx_ui_font_variant_t *variant = &box->style->fonts[v];
         if (variant->hand || !dgx_ui_variant_usable(variant->font)) continue;
-        return dgx_ui_width_of(variant->font, box->buf, (int)strlen(box->buf)) * dgx_ui_variant_scale(variant, unit16);
+        return dgx_ui_grown(dgx_ui_width_of(variant->font, box->buf, (int)strlen(box->buf)), dgx_ui_variant_scale16(variant, ui));
     }
     return 0;
 }

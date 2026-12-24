@@ -140,6 +140,13 @@ static inline bool dgx_ui_clip_to(dgx_screen_t *scr, int x, int y, int w, int h,
     return true;
 }
 
+/* a colour of 16 bits as 0xRRGGBB, each channel stretched to 8 bits as dgx_lut_gradient() makes it back */
+static inline uint32_t dgx_ui_rgb888(uint32_t c)
+{
+    const uint32_t r = c >> 11 & 31, g = c >> 5 & 63, b = c & 31;
+    return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
+}
+
 /* the canvases of a paint (dgx_ui_canvas.c), reached by the painter through these two only: a program with no canvas
    carries none of them */
 struct dgx_ui_canvases_t {
@@ -165,10 +172,36 @@ static inline bool dgx_ui_paper_drawn(const dgx_ui_paint_t *paint, uint8_t paper
     return paper == DGX_UI_PAPER && paint->on_background;
 }
 
-/* letters in a field of a look, as dgx_font_draw() draws them with ctx->field at x, y of paint's screen, the field's
-   paper `paper`, an index or DGX_UI_PAPER (ctx->bg its colour). On a drawn background the field's rectangle is laid
-   and the letters drawn over it without a field, set where the field sets them and cut to it */
-void dgx_ui_field_text(dgx_ui_paint_t *paint, const dgx_font_context_t *ctx, int x, int y, const char *text, uint8_t paper);
+/* the drawing of a tree of dgx_ui_pixels_half() (dgx_ui_half.c), which names it: a pixel of a font and of a picture as a
+   pixel and a half of the screen. A program that does not call it carries none of it */
+typedef struct dgx_ui_half_t {
+    /* letters in their field, as dgx_ui_field_text() draws them, the paper laid too; drawn: it is paint->drawn's */
+    void (*text)(dgx_ui_paint_t *paint, const dgx_font_context_t *ctx, int x, int y, const char *text, bool drawn);
+    /* a picture of 1, 4 or 8 bits with its corner at x, y of the tree's screen, cut by the clip: of 1 bit in `ink` on
+       `paper`, colours; of 4 and 8 bits its values the indices of the table, its value 0 the index `paper`. drawn: the
+       paper lies there already, a pixel of it is left. false: nothing drawn, no memory or not a screen of 16 bits */
+    bool (*picture)(dgx_ui_paint_t *paint, const dgx_ui_picture_t *picture, uint32_t ink, uint32_t paper, bool drawn, int x, int y);
+} dgx_ui_half_t;
+extern const dgx_ui_half_t *_Atomic dgx_ui_half; /* dgx_ui_looks.c; NULL: no tree of it in the program */
+
+/* it, for a picture whose pixel takes so many sixteenths of the screen's; NULL: drawn by whole squares, in the middle */
+static inline const dgx_ui_half_t *dgx_ui_half_for(const dgx_ui_paint_t *paint, int scale16)
+{
+    return (scale16 & 15) && paint->scr->color_bits == 16 ? DGX_UI_HOOK(dgx_ui_half) : NULL;
+}
+
+/* the pixels from `from` up to `to` of a source, `size` of them, that make the pixels d0 up to d1 of the screen from its
+   corner at a pixel and a half each: whole pairs, which make threes; the last one of an odd size alone */
+static inline void dgx_ui_half_pairs(int d0, int d1, int size, int *from, int *to)
+{
+    *from = d0 / 3 * 2, *to = DGX_MIN((d1 + 2) / 3 * 2, size);
+}
+
+/* letters in a field of a look, as dgx_font_draw() draws them with ctx->field at x, y of paint's screen, a pixel of the
+   font so many sixteenths of the screen's (ctx->scale is set by it), the field's paper `paper`, an index or DGX_UI_PAPER
+   (ctx->bg its colour). On a drawn background the field's rectangle is laid and the letters drawn over it without a
+   field, set where the field sets them and cut to it */
+void dgx_ui_field_text(dgx_ui_paint_t *paint, dgx_font_context_t *ctx, int scale16, int x, int y, const char *text, uint8_t paper);
 
 /* a rectangle of the tree's screen composed, as dgx_ui_paint_area() does it; background: only where the drawn
    background shows (dgx_ui_background_changed()), nothing within a widget whose look fills */
@@ -197,7 +230,7 @@ void dgx_ui_frame_end(dgx_ui_paint_t *paint, const dgx_ui_t *ui, const dgx_ui_fr
    ink of the state (DGX_UI_PRESSED, DGX_UI_DISABLED): pressed, the face moves onto the shadow; the focus a frame round
    the face, moving with it (dgx_ui_button_look_t, dgx_ui_draw_button()). Shared by the looks of a button and of a
    picture button */
-typedef void (*dgx_ui_face_t)(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int fy, int fw, int fh, uint32_t face, uint32_t ink, int unit16);
+typedef void (*dgx_ui_face_t)(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int fy, int fw, int fh, uint32_t face, uint32_t ink, const dgx_ui_t *ui);
 void dgx_ui_draw_button_face(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, dgx_ui_face_t inside);
 
 /* a control drawn with no place for its value (its widget's .value NULL), told in the log by the look that draws it,

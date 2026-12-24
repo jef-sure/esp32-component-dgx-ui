@@ -267,7 +267,10 @@ A picture is 20 bytes<!-- sizeof dgx_ui_picture_t --> on a 32-bit chip.
 
 `int dgx_ui_picture_scale(const dgx_ui_t *ui, const dgx_ui_picture_t *picture)` gives the pixels of the screen a pixel
 of the picture takes in the tree, across and down: 1 for `scale` 0, else `scale` times `unit`, at most 255; with `ui`
-`NULL` the unit is 1.
+`NULL` the unit is 1. `int dgx_ui_picture_scale16(const dgx_ui_t *ui, const dgx_ui_picture_t *picture)` gives the same in
+sixteenths, 24 in a tree of `dgx_ui_pixels_half()`, and
+`int dgx_ui_picture_span(const dgx_ui_t *ui, const dgx_ui_picture_t *picture, int side)` the pixels that `side` pixels of
+the picture take, a half rounded up.
 
 ### A node
 
@@ -319,7 +322,8 @@ the popup open over it, with `popup_flags`; `level`, how many popups lie under i
 | Call | What it does |
 | ---- | ------------ |
 | `void dgx_ui_init(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int unit)` | A tree in the program's array of `first_size` nodes; `NULL` and 0 when all nodes are to come in blocks. `unit` is the pixels of a point. |
-| `void dgx_ui_init16(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int sixteenths)` | The same, a point a fraction of pixels: `sixteenths` of a pixel, 16 to 4080, below 16 the same as 16. Sizes, places, pads, gaps, frames, bars and handwriting grow by the fraction, each rounded to whole pixels; a picture and a bitmap font of points grow by its whole part, `unit`, as each of their pixels is a whole square. |
+| `void dgx_ui_init16(dgx_ui_t *ui, dgx_ui_node_t *first, int first_size, int sixteenths)` | The same, a point a fraction of pixels: `sixteenths` of a pixel, 16 to 4080, below 16 the same as 16. Sizes, places, pads, gaps, frames, bars and handwriting grow by the fraction, each rounded to whole pixels; a picture and a bitmap font of points grow by its whole part, `unit`, as each of their pixels is a whole square, unless `dgx_ui_pixels_half()` is called. |
+| `bool dgx_ui_pixels_half(dgx_ui_t *ui)` | After `dgx_ui_init16()` with 24: pictures and bitmap fonts of points grow by a pixel and a half too, two pixels by two becoming three by three ([below](#a-pixel-and-a-half)). `false`, nothing changed, at another point, without `CONFIG_DGX_ENABLE_VSCREEN` or with a DGX that has no `DGX_VSCREEN_SCALE(1.5)`. |
 | `int dgx_ui_unit16(const dgx_ui_t *ui)` | A point of the tree in sixteenths of a pixel: 16 times `dgx_ui_init()`'s unit, or `dgx_ui_init16()`'s; `ui` `NULL`, 16. |
 | `int dgx_ui_points(const dgx_ui_t *ui, int points)` | The pixels so many points take in the tree, rounded half away from zero; `ui` `NULL`, a point of a pixel. A look of the program's counts its points by it. |
 | `void dgx_ui_free(dgx_ui_t *ui)` | Every widget removed and the blocks given back. A tree open as a popup is closed first, and so are the popups open over a tree, their roots told as a close tells them. The tree being freed is told `DGX_UI_EVENT_COVERED` when it was shown and never `DGX_UI_EVENT_SHOWN`; the trees that come to the screen are told after it is wiped. A tree is built again by `dgx_ui_init()` only while it is not open. |
@@ -349,6 +353,30 @@ frame's, in sixteenths, a pixel at least; 1 on a display of 320 x 480 standing, 
 `dgx_fonts.h`. The program gives the tree the same point: `.unit16 = DGX_FONTS_SCALE16` in `dgx_ui_run_t`, or
 `dgx_ui_init16()`. What the frame does not fill, children of "take the rest" and sizes in percent share. The examples
 of the builder's gallery are made so, and its panel draws a page at the scale of the screen it shows.
+
+#### A pixel and a half
+
+A game drawn at 320x200 fills 480x300 of a 480x320 display by `DGX_VSCREEN_SCALE(1.5)` of DGX. The tree over it takes the
+same point, and with `dgx_ui_pixels_half()` its pictures and its pixel font grow as the game does:
+
+```c
+    dgx_ui_init16(&ui, nodes, 32, 24); /* 24 sixteenths: a pixel and a half */
+    dgx_ui_pixels_half(&ui);
+```
+
+- Two pixels by two of a picture are three by three of the screen, those between mixed of their neighbours' colours. A
+  side of n pixels takes (3n + 1) / 2, and a picture of `scale` 2 is exactly three times its size.
+- The pairs are counted from the corner of the picture and of the line of text, so a tree composed in strips of any
+  height is the same.
+- Drawn so are the pictures of `dgx_ui_look_picture`, `dgx_ui_look_indexed` and `dgx_ui_look_nine` and the texts of every
+  look but a chart. A picture of `dgx_ui_look_rgb565`, `dgx_ui_look_soft_picture` and `dgx_ui_look_picture_button` lies a
+  pixel a pixel in the middle of the larger place.
+- Letters over a drawn background have soft edges where the screen can be read: a virtual screen, a strip, a DSI
+  display. On a display behind a bus their strokes are thicker there; on a colour they are soft on every display.
+- It takes a screen of 16 bits and, while it draws, two rows of the picture or the text at least, from the paint's buffer
+  or the heap, and 8 to 10 KB of the heap for a row of 480 pixels. Where there is none a picture and a text lie a pixel a
+  pixel in their places.
+- A popup is a tree of its own and is told by its own call; the list of a dropdown is told by the library.
 
 ### Changing the state
 
@@ -767,7 +795,7 @@ hand.
 **A font as it is.** `points` true on a variant of a bitmap font draws its every pixel as a square of the tree's
 unit, `dgx_ui_init()`'s, crisp, with no smoothing; a soft font's pixel is a square of its coverage. Every measure of
 its text is so many times its own: the line's height, the widths, the fit of the variants, the ellipsis, the words laid
-into lines. It is for a font taken as it is, not made for the board: a pixel font of a game. A font made by a need
+into lines. After `dgx_ui_pixels_half()` a pixel of the font is a pixel and a half. It is for a font taken as it is, not made for the board: a pixel font of a game. A font made by a need
 under `DGX_FONTS_SCALE` has the board's size already, so a program of one tree for every board writes
 `.points = !DGX_FONT_<NEED>_MADE`. A handwritten variant reads it as nothing. The recipe:
 [One tree on every board](cookbook.md#one-tree-on-every-board).

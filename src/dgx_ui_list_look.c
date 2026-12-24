@@ -52,8 +52,8 @@ static void draw_row(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, const dgx_fo
     const int y0 = y - paint->oy > py ? y - paint->oy : py, y1 = y + h - paint->oy < py + ph ? y + h - paint->oy : py + ph;
     if (y1 <= y0) return; /* the row out of the part drawn */
     dgx_screen_clip(paint->scr, px, y0, pw, y1 - y0);
-    const int cell = (f->y_bottom_max - f->y_offset_lowest) * s, base = y + (h - cell) / 2 - f->y_offset_lowest * s;
-    const int top = base + f->y_offset_lowest * s, bottom = base + f->y_bottom_max * s;
+    const int cell = dgx_ui_grown(f->y_bottom_max - f->y_offset_lowest, s), top = y + (h - cell) / 2, bottom = top + cell;
+    const int base = top - dgx_ui_grown(f->y_offset_lowest, s);
     dgx_ui_lay_paper(paint, paper, n->x, y, rw, top - y);
     dgx_ui_lay_paper(paint, paper, n->x, bottom, rw, y + h - bottom);
     int         len;
@@ -67,9 +67,9 @@ static void draw_row(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, const dgx_fo
     if (2 * pad >= rw) pad = 0;
     dgx_ui_lay_paper(paint, paper, n->x, top, pad, bottom - top);
     dgx_ui_lay_paper(paint, paper, n->x + rw - pad, top, pad, bottom - top);
-    const dgx_font_context_t ctx = {.scr = paint->scr, .font = f, .color = fg, .bg = bg, .scale = s, .field = rw - 2 * pad,
-                                    .align = (dgx_font_align_t)align};
-    dgx_ui_field_text(paint, &ctx, n->x + pad - paint->ox, base - paint->oy, line, paper);
+    dgx_font_context_t ctx = {.scr = paint->scr, .font = f, .color = fg, .bg = bg, .field = rw - 2 * pad,
+                              .align = (dgx_font_align_t)align};
+    dgx_ui_field_text(paint, &ctx, s, n->x + pad - paint->ox, base - paint->oy, line, paper);
     dgx_screen_clip(paint->scr, px, py, pw, ph);
 }
 
@@ -90,7 +90,7 @@ bool dgx_ui_draw_list(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
         return false;
     }
     const char    *text = box->buf ? box->buf : "";
-    const int      scale = dgx_ui_variant_scale(&box->style->fonts[0], dgx_ui_unit16(ui)); /* the pixels a pixel of the font takes */
+    const int      scale = dgx_ui_variant_scale16(&box->style->fonts[0], ui); /* the sixteenths of a pixel a pixel of the font takes */
     const bool     focused = dgx_ui_bits_shown(ui, n) & DGX_UI_FOCUSED, off = n->state.bits & DGX_UI_DISABLED;
     const uint8_t  bar = focused ? p->focused : p->pick;
     const uint32_t ink = dgx_ui_color(paint, off ? p->ink_disabled : p->ink);

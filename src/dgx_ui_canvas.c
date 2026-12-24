@@ -141,15 +141,6 @@ static void paper_around(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, const dg
     for (int j = 0; j < k; ++j) dgx_ui_lay_paper(paint, DGX_UI_PAPER, parts[j].x, parts[j].y, parts[j].w, parts[j].h);
 }
 
-#ifndef DGX_UI_NO_VSCREEN
-/* a colour of 16 bits as 0xRRGGBB, each channel stretched to 8 bits as the table makes it back */
-static uint32_t rgb888(uint32_t c)
-{
-    const uint32_t r = c >> 11 & 31, g = c >> 5 & 63, b = c & 31;
-    return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
-}
-#endif
-
 void dgx_ui_canvas_put(dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, int ink)
 {
     const dgx_ui_node_t *n    = dgx_ui_node(ui, i);
@@ -185,7 +176,7 @@ void dgx_ui_canvas_put(dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, int ink)
         if (drawn) flags |= DGX_VSCREEN_TRANSPARENT;
     } else {
         /* amounts of the ink over the paper; on the drawn background over the picture where the screen can be read */
-        dgx_lut_gradient(paint->lut, 0, 256, rgb888(paper), rgb888(dgx_ui_color(paint, ink)));
+        dgx_lut_gradient(paint->lut, 0, 256, dgx_ui_rgb888(paper), dgx_ui_rgb888(dgx_ui_color(paint, ink)));
         if (drawn) flags |= dgx_screen_is_readable(paint->scr) ? DGX_VSCREEN_MASK : DGX_VSCREEN_TRANSPARENT;
     }
     /* only its rows in the clip */

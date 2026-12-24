@@ -114,7 +114,9 @@ static void wipe(dgx_ui_t *ui)
 {
     for (int b = 0; b < ui->block_count; ++b) free(ui->blocks[b]);
     free(ui->blocks);
+    const uint8_t pixel_part = ui->pixel_part;
     dgx_ui_init16(ui, ui->first, ui->first_size, dgx_ui_unit16(ui));
+    ui->pixel_part = pixel_part;
 }
 
 void dgx_ui_free(dgx_ui_t *ui)
@@ -308,7 +310,7 @@ static int picture_wants(const dgx_ui_t *ui, const dgx_ui_widget_t *w, bool acro
     if (!(kind & (OWN | ROOMED))) return -1;
     int pw, ph;
     dgx_ui_picture_size(w->picture, &pw, &ph);
-    return (across ? pw : ph) * dgx_ui_picture_scale(ui, w->picture) + (kind & ROOMED ? dgx_ui_points(ui, 5) : 0);
+    return dgx_ui_picture_span(ui, w->picture, across ? pw : ph) + (kind & ROOMED ? dgx_ui_points(ui, 5) : 0);
 }
 
 /* a percent of a length in pixels, the percent 8.8 fixed point, rounded half away from zero; a running total of

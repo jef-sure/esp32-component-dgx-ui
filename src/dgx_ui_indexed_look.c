@@ -56,7 +56,15 @@ bool dgx_ui_draw_indexed(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_u
         paper_around(paint, n, &none, p->paper);
         return false;
     }
-    const bool drawn = dgx_ui_paper_drawn(paint, p->paper);
+    const bool           drawn = dgx_ui_paper_drawn(paint, p->paper);
+    const int            paper = p->paper == DGX_UI_PAPER ? paint->paper : p->paper;
+    const dgx_ui_half_t *half  = dgx_ui_half_for(paint, dgx_ui_picture_scale16(ui, pic));
+    if (half) { /* a pixel and a half */
+        const int           w = dgx_ui_picture_span(ui, pic, im->width), h = dgx_ui_picture_span(ui, pic, im->height);
+        const dgx_ui_rect_t large = dgx_ui_rect(n->x + (n->w - w) / 2, n->y + (n->h - h) / 2, w, h);
+        paper_around(paint, n, drawn ? &none : &large, p->paper);
+        if (half->picture(paint, pic, 0, (uint32_t)paper, drawn, large.x, large.y)) return false;
+    }
     /* the colours of the values: 16 on the stack, 256 in the paint's table, each followed by the opacities */
     const int values = im->format == DGX_IMAGE_4BPP ? 16 : 256;
     uint32_t  few[16 + 16 / 4];
@@ -73,7 +81,6 @@ bool dgx_ui_draw_indexed(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_u
     uint8_t *const alpha = (uint8_t *)(colors + values);
     /* over the drawn background, or a hatched paper, the box laid and the picture put over it: on the background a
        pixel of the index 0 shows it, on the hatch the value 0 */
-    const int  paper   = p->paper == DGX_UI_PAPER ? paint->paper : p->paper;
 #if DGX_UI_HATCHES
     const bool hatched = !drawn && paint->scr->color_bits == 1 && dgx_ui_color(paint, paper) == DGX_UI_HATCH;
 #else

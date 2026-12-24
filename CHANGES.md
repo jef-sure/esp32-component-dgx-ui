@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+- `dgx_ui_pixels_half()`: at a point of a pixel and a half pictures, frames of nine pictures and pixel fonts grow by it
+  too, as `DGX_VSCREEN_SCALE(1.5)` of DGX shows a game of 320x200 on a display of 480x320.
+- `dgx_ui_picture_scale16()` and `dgx_ui_picture_span()`: the scale of a picture in sixteenths of a pixel, and the pixels
+  a side of it takes.
 - Fixed: in a text of lines at a point of 2 pixels and more, centred or set to the right, the letters coming one by one
   stood up to a pixel of the font off their places and moved when the last one came.
+- dgx-ui takes DGX 0.12.25 or later.
 
 ## 0.1.22 - 2026-12-24
 

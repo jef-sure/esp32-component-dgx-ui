@@ -61,9 +61,9 @@ static void draw_inside(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
         fill(paint, n->x, n->y, tw, n->h, face);
     } else {
         /* the option chosen, in the middle rows of the face: the rows above and below it, then its field */
-        const int s    = dgx_ui_variant_scale(&box->style->fonts[0], dgx_ui_unit16(ui)); /* the pixels a pixel of the font takes */
-        const int cell = (f->y_bottom_max - f->y_offset_lowest) * s, base = n->y + (n->h - cell) / 2 - f->y_offset_lowest * s;
-        const int top = base + f->y_offset_lowest * s, bottom = base + f->y_bottom_max * s;
+        const int s    = dgx_ui_variant_scale16(&box->style->fonts[0], ui); /* the sixteenths of a pixel a pixel of the font takes */
+        const int cell = dgx_ui_grown(f->y_bottom_max - f->y_offset_lowest, s), top = n->y + (n->h - cell) / 2, bottom = top + cell;
+        const int base = top - dgx_ui_grown(f->y_offset_lowest, s);
         int       px, py, pw, ph;
         dgx_screen_clip_get(paint->scr, &px, &py, &pw, &ph);
         fill(paint, n->x, n->y, tw, top - n->y, face);
@@ -77,9 +77,9 @@ static void draw_inside(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
             dgx_screen_clip(paint->scr, px, cy0, pw, cy1 - cy0);
             fill(paint, n->x, top, pad < tw ? pad : tw, bottom - top, face);
             if (tw > pad) {
-                const dgx_font_context_t ctx = {.scr = paint->scr, .font = f, .color = ink, .bg = dgx_ui_under_ink(paint, ink, face), .scale = s, .field = tw - pad,
-                                                .align = DGX_FONT_ALIGN_LEFT};
-                dgx_font_draw(&ctx, n->x + pad - paint->ox, base - paint->oy, line);
+                dgx_font_context_t ctx = {.scr = paint->scr, .font = f, .color = ink, .bg = dgx_ui_under_ink(paint, ink, face), .field = tw - pad,
+                                          .align = DGX_FONT_ALIGN_LEFT};
+                dgx_ui_field_text(paint, &ctx, s, n->x + pad - paint->ox, base - paint->oy, line, 0); /* on a colour: no paper of DGX_UI_PAPER */
             }
             dgx_screen_clip(paint->scr, px, py, pw, ph);
         }

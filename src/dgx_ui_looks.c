@@ -75,16 +75,19 @@ void dgx_ui_frame_end(dgx_ui_paint_t *paint, const dgx_ui_t *ui, const dgx_ui_fr
     dgx_ui_lay_paper(paint, color, r.x + r.w - point, r.y + point, point, r.h - 2 * point); /* right */
 }
 
-void dgx_ui_field_text(dgx_ui_paint_t *paint, const dgx_font_context_t *ctx, int x, int y, const char *text, uint8_t paper)
+const dgx_ui_half_t *_Atomic dgx_ui_half;
+
+void dgx_ui_field_text(dgx_ui_paint_t *paint, dgx_font_context_t *ctx, int scale16, int x, int y, const char *text, uint8_t paper)
 {
-    if (dgx_ui_paper_drawn(paint, paper)) paint->drawn->text(paint, ctx, x, y, text, paper); /* over the picture */
+    const bool           drawn = dgx_ui_paper_drawn(paint, paper);
+    const dgx_ui_half_t *half  = scale16 & 15 ? DGX_UI_HOOK(dgx_ui_half) : NULL;
+    ctx->scale                 = scale16 >> 4;
 #if DGX_UI_HATCHES
-    else if (ctx->bg == DGX_UI_HATCH) { /* the field under the letters the opposite of their ink, on 1 bit */
-        dgx_font_context_t solid = *ctx;
-        solid.bg                 = paint->scr->color_bits == 1 ? dgx_ui_under_ink(paint, ctx->color, ctx->bg) : 0; /* deeper: 0 */
-        dgx_font_draw(&solid, x, y, text);
-    }
+    if (!drawn && ctx->bg == DGX_UI_HATCH) /* the field under the letters the opposite of their ink, on 1 bit; deeper: 0 */
+        ctx->bg = paint->scr->color_bits == 1 ? dgx_ui_under_ink(paint, ctx->color, ctx->bg) : 0;
 #endif
+    if (half) half->text(paint, ctx, x, y, text, drawn);
+    else if (drawn) paint->drawn->text(paint, ctx, x, y, text, paper); /* over the picture */
     else dgx_font_draw(ctx, x, y, text);
 }
 

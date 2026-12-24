@@ -60,7 +60,8 @@ What the [README](../../README.md#features) says in short, in full. What each pa
   loaded by a script and worked by it in place of C: [Pages in Tcl](tk.md).
 - **Rows and columns**: a box stacks its children as a column or a row, with a padding and a gap, in points or in
   percent; a child may take all that is left. A point may be a fraction of pixels (`dgx_ui_init16()`, `.unit16`), so
-  a page in points grows with its fonts in pt to any display, standing or lying. A look may have a shape
+  a page in points grows with its fonts in pt to any display, standing or lying; at a point of a pixel and a half
+  pictures and pixel fonts grow with it too (`dgx_ui_pixels_half()`). A look may have a shape
   (`dgx_ui_shape_t`), and a column of it lays its rows within it, as within a ring's inner circle. The layout is
   made again only when the screen, the widgets or their sizes change, and then only what moved is drawn.
 - **Messages**: a number of the program's and up to 12 bytes by value, or data by reference. Other tasks send them

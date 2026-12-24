@@ -48,7 +48,7 @@ dependencies:
 ```
 
 or run `idf.py add-dependency "jef-sure/dgx-ui^0.1.22"`, which writes that line. It needs ESP-IDF 5.2 or later and
-DGX 0.12.21 or a later 0.12; the component manager fetches DGX from the registry.
+DGX 0.12.25 or a later 0.12; the component manager fetches DGX from the registry.
 
 The UI loop runs in the task of `app_main`. Drawing a page takes up to 3.4 KB of its stack, and ESP-IDF gives it
 3.5 KB by default, so raise it in `sdkconfig.defaults`, together with the display driver of DGX

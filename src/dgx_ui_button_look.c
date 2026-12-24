@@ -23,7 +23,7 @@ static void fill(dgx_ui_paint_t *paint, int x, int y, int w, int h, uint32_t c)
 }
 
 /* the face, fx, fy, fw, fh: its rows above and below the text's field, then the field */
-static void draw_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int fy, int fw, int fh, uint32_t face, uint32_t ink, int unit16)
+static void draw_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int fy, int fw, int fh, uint32_t face, uint32_t ink, const dgx_ui_t *ui)
 {
     const dgx_ui_textbox_t *box = n->widget->text;
     const dgx_font_t       *f   = box && box->style && box->style->count ? box->style->fonts[0].font : NULL;
@@ -31,9 +31,9 @@ static void draw_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int
         fill(paint, fx, fy, fw, fh, face);
         return;
     }
-    const int s    = dgx_ui_variant_scale(&box->style->fonts[0], unit16); /* the pixels a pixel of the font takes */
-    const int cell = (f->y_bottom_max - f->y_offset_lowest) * s, base = fy + (fh - cell) / 2 - f->y_offset_lowest * s;
-    const int top = base + f->y_offset_lowest * s, bottom = base + f->y_bottom_max * s;
+    const int s    = dgx_ui_variant_scale16(&box->style->fonts[0], ui); /* the sixteenths of a pixel a pixel of the font takes */
+    const int cell = dgx_ui_grown(f->y_bottom_max - f->y_offset_lowest, s), top = fy + (fh - cell) / 2, bottom = top + cell;
+    const int base = top - dgx_ui_grown(f->y_offset_lowest, s);
     fill(paint, fx, fy, fw, top - fy, face);
     fill(paint, fx, bottom, fw, fy + fh - bottom, face);
     /* the field kept to the rows of the face: in a button lower than the font it would write over the strips */
@@ -43,9 +43,9 @@ static void draw_face(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int
     const int y0 = t > py ? t : py, y1 = b < py + ph ? b : py + ph;
     if (y1 > y0) {
         dgx_screen_clip(paint->scr, px, y0, pw, y1 - y0);
-        const dgx_font_context_t ctx = {.scr = paint->scr, .font = f, .color = ink, .bg = dgx_ui_under_ink(paint, ink, face), .scale = s, .field = fw,
-                                        .align = DGX_FONT_ALIGN_CENTER};
-        dgx_font_draw(&ctx, fx - paint->ox, base - paint->oy, box->buf ? box->buf : "");
+        dgx_font_context_t ctx = {.scr = paint->scr, .font = f, .color = ink, .bg = dgx_ui_under_ink(paint, ink, face), .field = fw,
+                                  .align = DGX_FONT_ALIGN_CENTER};
+        dgx_ui_field_text(paint, &ctx, s, fx - paint->ox, base - paint->oy, box->buf ? box->buf : "", 0); /* on a colour: no paper of DGX_UI_PAPER */
         dgx_screen_clip(paint->scr, px, py, pw, ph);
     }
 }
@@ -80,7 +80,7 @@ void dgx_ui_draw_button_face(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, d
     /* the face, and round it the frame of the focus, which moves with it */
     const int      fw = w - d, fh = h - d;
     dgx_ui_frame_t frame;
-    if (dgx_ui_frame_begin(paint, ui, i, dgx_ui_rect(fx, fy, fw, fh), p->focused, &frame)) inside(paint, n, fx, fy, fw, fh, face, ink, dgx_ui_unit16(ui));
+    if (dgx_ui_frame_begin(paint, ui, i, dgx_ui_rect(fx, fy, fw, fh), p->focused, &frame)) inside(paint, n, fx, fy, fw, fh, face, ink, ui);
     dgx_ui_frame_end(paint, ui, &frame);
 }
 
