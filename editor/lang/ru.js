@@ -7,6 +7,13 @@ DGX_UI_LANGUAGES.ru = {
         Values: 'Значения',
         "The chart's values": 'Значения графика',
         Series: 'Ряды',
+        'Mark on the ring': 'Метка на кольце',
+        "the program's variable that holds a second number, shown as a dot on the ring: the temperature now, beside the one asked for":
+            'переменная программы со вторым числом, которое видно точкой на кольце: температура сейчас рядом с заданной',
+        "the script's variable that holds a second number, shown as a dot on the ring": 'переменная скрипта со вторым числом, которое видно точкой на кольце',
+        'The mark is a dot on a ring scale or a dial, "Ring scale" and "Dial" among the looks: the look of this widget draws none. Remove it, or give the widget such a look.':
+            'Метка — это точка на кольцевой шкале или круговом регуляторе; вид этого виджета её не рисует. Уберите метку или задайте такой вид.',
+        'Does nothing: only a ring scale and a dial draw a mark.': 'Ничего не делает: метку рисуют только кольцевая шкала и круговой регулятор.',
         "the program's dgx_ui_chart_data_t that holds the values of the series": 'dgx_ui_chart_data_t программы, где лежат значения рядов',
         'the lines of the chart: each its name in the legend, how it is drawn, its scale': 'линии графика: у каждой имя в легенде, как она рисуется и её шкала',
         line: 'линия',

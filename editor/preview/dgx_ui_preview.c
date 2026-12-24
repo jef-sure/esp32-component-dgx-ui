@@ -873,6 +873,7 @@ static const key_type_t key_types[KEY_COUNT] = {
     [K_TICK_MS] = {.type = "int", .min = 1, .max = TICK_MOST_MS},
     [K_DATA] = {.type = "name", .table = "ctx"},
     [K_SERIES] = {.type = "series"},
+    [K_MARK] = {.type = "name", .table = "value"},
     [K_CHILDREN] = {.type = "children"},
     [K_EDITOR] = {.type = "editor"},
 };
@@ -1027,6 +1028,7 @@ static void grow_fields(grown_t *to, const dgx_ui_params_t *described, const voi
             grow(to, ", \"min\": %ld, \"max\": %ld", (long)field->low, (long)field->high);
         if (field->kind == DGX_UI_FIELD_PICTURE) grow(to, ", \"min\": %ld", (long)field->low); /* the pictures it needs */
         if (field->kind == DGX_UI_FIELD_FONT && field->high == 1) grow(to, ", \"null\": true"); /* a font that may be none */
+        if (field->kind == DGX_UI_FIELD_COLOR && field->high == 1) grow(to, ", \"unsaid\": %ld", (long)field->low); /* the colour it is then */
         if (field->kind != DGX_UI_FIELD_PART && field->words) grow(to, ", \"words\": "), grow_words(to, field->words);
         grow(to, "}");
     }

@@ -51,7 +51,7 @@ const docOf = (text) => description.read(text).doc;
             const without = { ...look.params };
             delete without[field.name];
             const left = judged(JSON.stringify(withLook({ draw: draw.draw, params: without })));
-            const must = field.type === 'color' || field.type === 'color_or_under' || field.type === 'picture';
+            const must = (field.type === 'color' && field.unsaid === undefined) || field.type === 'color_or_under' || field.type === 'picture';
             check(must ? left.code === MISSING && left.name === field.name : left.code === OK,
                   `${draw.draw}.${field.name} left out: ${left.code} "${left.name}"`);
             const at = (value) => judged(JSON.stringify(withLook({ draw: draw.draw, params: { ...look.params, [field.name]: value } }))).code;

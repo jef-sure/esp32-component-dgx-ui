@@ -963,6 +963,26 @@ const { chrome, devtools } = require('./chrome');
         let again = filled;
         for (let k = 0; k < 40 && again !== barEmpty; ++k) await sleep(50), again = await barPixels();
         check(again === barEmpty && !(await evaluate(`'progress' in ${store}.shownValues`)), 'emptied: 0 again, the bar empty');
+        /* a mark on the ring: its field shown for a look that draws one alone; 50 of 100 on the panel, a dot at the ring's top;
+           with a look that draws no ring struck out, said it does nothing */
+        check(await evaluate(`!${row('mark')}`), 'a level bar: no field of a mark');
+        await evaluate(`(${store}.setKey('look', 'ring'), ${store}.setPair('want', '40', '40'))`);
+        await until(`!!${row('mark')} && ${store}.box?.h === 40`, 'a ring scale: a field of its mark');
+        await evaluate(`${store}.setKey('mark', 'room')`);
+        await until(`!!${row('mark')}?.querySelector('.shown-value input') && !${row('mark')}.classList.contains('unused') && ${store}.box?.h === 40`, 'a mark named: the field of its value on the panel');
+        const dotAt = await evaluate(`(() => { const box = ${store}.box; return [Math.round(box.x + box.w / 2), Math.round(box.y + 1)]; })()`);
+        await sleep(200);
+        const undotted = JSON.stringify(await pixelAt(...dotAt));
+        await evaluate(`(() => { const input = ${row('mark')}.querySelector('.shown-value input');
+                                 input.value = '50', input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+        let dotted = undotted;
+        for (let k = 0; k < 40 && dotted === undotted; ++k) await sleep(50), dotted = JSON.stringify(await pixelAt(...dotAt));
+        check(dotted !== undotted, 'the mark at 50 of 100: a dot at the top of the ring: ' + undotted + ' then ' + dotted);
+        await evaluate(`${store}.setKey('look', 'level')`);
+        await until(`${row('mark')}?.classList.contains('unused') && (${row('mark')}.querySelector('.unused-note')?.textContent ?? '').includes('only a ring scale')`,
+                    'a mark and a look of no ring: struck out, said it does nothing');
+        await evaluate(`(${store}.removeKey('mark'), ${store}.setPair('want', '100', '8'))`);
+        await until(`!${row('mark')}`, 'the mark removed: its field gone');
         await evaluate(`${store}.select(${buttonPath})`);
         await evaluate(`${store}.addChild('own')`);
         await until(`${store}.fields.find((one) => one.key === 'look')?.value === null && ${row('look')}?.querySelector('select').value === '\\u0000null'`,

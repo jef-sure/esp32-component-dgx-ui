@@ -607,8 +607,8 @@ void dgx_ui_set_value(dgx_ui_t *ui, int i, int value)
 }
 
 /*
- * The painter's look at the places, before a pass: every widget whose place holds other than what was drawn is
- * marked as a writer marks it, a list's window to be brought to its pick. So the program writes its memory and calls
+ * The painter's look at the places, before a pass: every widget whose place, or its mark's, holds other than what was
+ * drawn is marked as a writer marks it, a list's window to be brought to its pick. So the program writes its memory and calls
  * nothing, and every widget of one place follows it. A hidden one, itself or by a box above it, is left: shown, it is
  * drawn whole, or with the box shown. Asked only of a widget whose place differs, the few written since the last pass.
  */
@@ -619,7 +619,7 @@ void dgx_ui_places(dgx_ui_t *ui)
         const int limit = start < ui->first_size ? ui->first_size : start + DGX_UI_BLOCK, end = limit < ui->count ? limit : ui->count;
         dgx_ui_node_t *n = NODE(ui, start);
         for (int i = start; i < end; ++i, ++n) {
-            if (!n->widget || !n->widget->value || dgx_ui_shown_inline(n) == n->state_drawn.value || dgx_ui_hidden(ui, i)) continue;
+            if (!n->widget || ((!n->widget->value || dgx_ui_shown_inline(n) == n->state_drawn.value) && !dgx_ui_mark_moved(n)) || dgx_ui_hidden(ui, i)) continue;
             if (n->widget->kind == DGX_UI_LIST) n->marks |= DGX_UI_MARK_WINDOW;
             dgx_ui_touched(ui, i);
         }
@@ -795,6 +795,23 @@ int32_t dgx_ui_value_of(const dgx_ui_node_t *node)
     const bool    rows  = w->kind == DGX_UI_LIST || w->kind == DGX_UI_DROPDOWN; /* of one row too; of none, max below min */
     if (rows ? w->max < w->min : w->max <= w->min || w->kind == DGX_UI_ICON || w->kind == DGX_UI_RADIO) return value;
     return value < w->min ? w->min : value > w->max ? w->max : value;
+}
+
+int dgx_ui_mark_now(const dgx_ui_node_t *n)
+{
+    const dgx_ui_mark_t *mark = n->widget->own;
+    return mark && mark->look ? mark->look->of(n) : 0;
+}
+
+int dgx_ui_mark_of(const dgx_ui_node_t *node)
+{
+    const dgx_ui_widget_t *w    = node->widget;
+    const dgx_ui_mark_t   *mark = w && (w->flags & DGX_UI_MARKED) ? w->own : NULL;
+    if (!mark || !mark->value || *mark->value == DGX_UI_NO_MARK) return 0;
+    const bool    own   = mark->max > mark->min;
+    const int32_t value = *mark->value, min = own ? mark->min : w->min, max = own ? mark->max : w->max;
+    if (max <= min || value <= min) return 1;
+    return value >= max ? DGX_UI_MARK_END : 1 + (int)((uint32_t)(value - min) * (uint32_t)(DGX_UI_MARK_END - 1) / (uint32_t)(max - min));
 }
 
 void dgx_ui_set_value_as_user(dgx_ui_t *ui, int i, int value)

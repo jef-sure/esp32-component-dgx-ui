@@ -139,6 +139,21 @@ static void control_pictures(const char *dir)
     dgx_ui_add(&ui, dgx_ui_add(&ui, picture_line(&ui, root, "Search", 40), &search_w), &found_w);
     picture_done(&ui, &paint, dir, "spinner.ppm");
 
+    /* A second value on a dial: 22 asked for, 23.5 in the room by the sensor's message; the number inside is the scene's */
+    static dgx_ui_textbox_t      degrees_box = DGX_UI_TEXT_CONST("22", 1, &st_centre);
+    static const dgx_ui_widget_t degrees_w   = {.kind = DGX_UI_LABEL, .want_h = 10, .at_x = 28, .at_y = 35, .want_w = 24, .text = &degrees_box};
+    const climate_t              reading     = {.t10 = 235, .rh = 41};
+    dgx_ui_msg_t                 msg;
+    picture_screen(&paint), pic_lines = 0;
+    dgx_ui_init(&ui, nodes, 24, 2);
+    root           = dgx_ui_add(&ui, -1, &pic_root_w);
+    const int dial = dgx_ui_add(&ui, picture_line(&ui, root, "Climate", 80), &climate_dial_w);
+    dgx_ui_add(&ui, dial, &degrees_w);
+    if (dgx_ui_mark_of(dgx_ui_node(&ui, dial)) != 0) fprintf(stderr, "a mark before the first reading\n"), exit(1);
+    dgx_ui_msg_value(&msg, MSG_CLIMATE, &reading, sizeof reading), dgx_ui_take(&ui, &msg), dgx_ui_msg_done(&msg);
+    if (dgx_ui_mark_of(dgx_ui_node(&ui, dial)) != 1 + 32767 * 75 / 150) fprintf(stderr, "the mark not at 23.5\n"), exit(1);
+    picture_done(&ui, &paint, dir, "dial-mark.ppm");
+
     /* An icon that shows a state: three bars */
     picture_screen(&paint), pic_lines = 0;
     dgx_ui_init(&ui, nodes, 24, 2);

@@ -14,7 +14,11 @@
  * (dgx_ui_ring_soft): every value up and down, no pixel twice and the panel as drawn whole, every pixel farther than a
  * pixel and a half from an edge of the oracle's class, the mixed ones within the table's colours; children inside; over
  * a drawn background on the panel, which cannot be read, edges towards the picture hard, and on a virtual screen mixed
- * with it; on 1 bit and on a palette only the table's colours. On a panel behind a bus, 16 bits straight or 18 through
+ * with it; on 1 bit and on a palette only the table's colours. The mark (dgx_ui_mark_t): over every sweep, hard and soft,
+ * small, as wide as the ring and wider, with buttons beside it and a child over it, the place moved alone, with the
+ * value, past the ends, gone and back: no pixel twice, the panel as drawn whole, the dot of its colour where the angle
+ * says and every pixel away from it as on a ring of no mark; of its own range and of the widget's; two rings of one
+ * mark in one tree; a pass that changes nothing writes nothing. On a panel behind a bus, 16 bits straight or 18 through
  * the strips (PANEL_BITS, by the Makefile).
  */
 #include <math.h>
@@ -252,6 +256,181 @@ static int steps_off(const dgx_ui_node_t *n, int i, const dgx_ui_ring_look_t *p,
         }
     (void)i;
     return faults;
+}
+
+/* ---- the mark ---- */
+
+static int32_t room;
+
+/* soft edges over a drawn background are hard towards it on the panel, which cannot be read, and mixed on a memory
+   screen: there the panel after a step is held to itself with all drawn again, and the ring of no mark is drawn on it */
+static int panel_again(dgx_ui_t *ui, uint32_t now_ms, dgx_ui_t *bare)
+{
+    static uint32_t after[PANEL_H][PANEL_W];
+    memcpy(after, panel->mem, sizeof after);
+    dgx_ui_redraw(ui, 0);
+    dgx_ui_paint(ui, &paint, now_ms);
+    int off = memcmp(after, panel->mem, sizeof after) != 0;
+    dgx_ui_paint_t fresh = {.scr = &panel->sbus.scr, .colors = colors, .color_count = 4, .buffer = buffer, .buffer_size = sizeof buffer, .strips = paint.strips};
+    dgx_ui_background_set(&fresh, draw_map, map);
+    dgx_ui_redraw(bare, 0);
+    dgx_ui_paint(bare, &fresh, now_ms);
+    dgx_ui_paint_free(&fresh);
+    for (int y = 0; y < PANEL_H; ++y)
+        for (int x = 0; x < PANEL_W; ++x) dgx_set_pixel(memory, x, y, panel->mem[y][x]);
+    dgx_ui_redraw(ui, 0);
+    dgx_ui_paint(ui, &paint, now_ms);
+    off += memcmp(after, panel->mem, sizeof after) != 0;
+    return off;
+}
+
+/* the pixels wrong with the mark of ring i: within the dot, a pixel and a half from its edge, not of the mark's colour;
+   as far outside it, not as `bare`, the same tree with no mark, draws them. `part` of the range: < 0, no mark. Pixels
+   from top_x, top_y to 20 x 20 past them are a child's */
+static int off_the_mark(int i, dgx_ui_t *bare, const dgx_ui_ring_look_t *p, double part, uint32_t now_ms, int child_x, int child_y)
+{
+    const dgx_ui_node_t *n     = dgx_ui_node(&tree, i);
+    const double         outer = (n->w < n->h ? n->w : n->h) / 2.0, width = p->width < outer ? p->width : outer;
+    const double         dot   = fmin(p->mark_size ? p->mark_size : width / 2 > 4 ? width / 2 : 4, 2 * outer);
+    const double         middle = fmin(outer - width / 2, outer - dot / 2), turn = (p->start + p->sweep * part) * M_PI / 180;
+    const double         mx = n->x + n->w / 2.0 + middle * sin(turn), my = n->y + n->h / 2.0 - middle * cos(turn);
+    int                  off = 0, inside = 0;
+    if (with_map && p->soft) off = panel_again(&tree, now_ms, bare);
+    else {
+        dgx_ui_paint_t fresh = {.scr = memory, .colors = colors, .color_count = 4};
+        if (with_map) dgx_ui_background_set(&fresh, draw_map, map);
+        dgx_fill_rectangle(memory, 0, 0, PANEL_W, PANEL_H, colors[3]);
+        dgx_ui_paint_area_to(bare, &fresh, memory, NULL, 0, 0, PANEL_W, PANEL_H);
+        dgx_ui_paint_free(&fresh);
+    }
+    for (int y = n->y; y < n->y + n->h; ++y)
+        for (int x = n->x; x < n->x + n->w; ++x) {
+            const double far     = part < 0 ? 1e9 : hypot(x + 0.5 - mx, y + 0.5 - my);
+            const bool   covered = child_x >= 0 && x >= child_x && x < child_x + 20 && y >= child_y && y < child_y + 20;
+            if (far < dot / 2 - 1.5 && !covered) ++inside, off += panel->mem[y][x] != ink_c;
+            if (far > dot / 2 + 1.5 || covered) off += panel->mem[y][x] != dgx_get_pixel(memory, x, y);
+        }
+    return off + (part >= 0 && dot > 5 && !inside && child_x < 0);
+}
+
+static void marks(void)
+{
+    static const dgx_ui_band_t   by_place[]  = {{30, 3}, {70, 2}, {90, 3}};
+    static const struct { int16_t start, sweep; uint8_t width, size, bands; bool buttons; } shapes[] = {
+        {-135, 270, 8, 0, 0, false},  {-135, 270, 8, 5, 3, true}, {-135, 270, 8, 14, 0, true}, {135, -270, 9, 0, 3, false},
+        {0, 360, 6, 6, 0, false},     {-90, 180, 3, 0, 0, false}, {20, 90, 12, 24, 3, false},  {-135, 270, 255, 9, 0, false},
+        {-150, 300, 10, 20, 0, true}, {10, 0, 8, 0, 0, false},      {-135, 270, 8, 200, 0, true},
+    };
+    static const dgx_ui_mark_t own_range = DGX_UI_RING_MARK(&room, -500, 500), of_widget = DGX_UI_RING_MARK(&room, 0, 0);
+    static const struct { int level, room; } steps[] = {{40, 0}, {40, 10}, {40, 12}, {50, 12}, {47, 200}, {90, 200}, {90, DGX_UI_NO_MARK}, {30, DGX_UI_NO_MARK},
+                                                        {30, 500}, {30, 501}, {30, 9999}, {60, -9999}, {60, -500}, {0, -499}, {100, 499}, {55, 50}, {54, 40}, {53, 41}, {53, 41}};
+    for (size_t shape = 0; shape < sizeof shapes / sizeof *shapes; ++shape)
+        for (int way = 0; way < 8; ++way) { /* soft, over a background, with a child */
+            const dgx_ui_ring_look_t p = {.fill = 3, .track = 2, .paper = DGX_UI_PAPER, .width = shapes[shape].width, .start = shapes[shape].start, .sweep = shapes[shape].sweep,
+                                          .bands_by = DGX_UI_BANDS_BY_PLACE, .bands = by_place, .band_count = shapes[shape].bands, .soft = way & 1 ? &dgx_ui_ring_soft : NULL,
+                                          .buttons = shapes[shape].buttons, .mark = 1, .mark_size = shapes[shape].size};
+            const dgx_ui_look_t   look = {.draw = dgx_ui_draw_ring, .params = &p, .fill = DGX_UI_PAPER};
+            const int             side = shape & 1 ? 57 : 62;
+            dgx_ui_widget_t       w    = {.kind = DGX_UI_OWN, .flags = DGX_UI_MARKED, .value = &level, .max = 100, .want_w = (int16_t)side, .want_h = 62, .look = &look,
+                                          .own = (void *)&own_range};
+            dgx_ui_widget_t       none = w;
+            static const dgx_ui_widget_t child_w = {.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN, .want_w = 20, .want_h = 20, .at_y = 12, .look = &dgx_ui_look_box};
+            dgx_ui_widget_t       above = child_w;
+            static dgx_ui_node_t  bare_nodes[8];
+            static dgx_ui_t       bare;
+            none.flags = 0, none.own = NULL;
+            above.at_x = (int16_t)(side - 25);
+            with_map = way & 2;
+            level = 40, room = 0;
+            const int i     = make_ring(&w, 1);
+            const int child = way & 4 ? dgx_ui_add(&tree, i, &above) : -1;
+            dgx_ui_init(&bare, bare_nodes, 8, 1);
+            dgx_ui_add(&bare, -1, &free_w);
+            const int plain = dgx_ui_add(&bare, 0, &none);
+            if (child >= 0) dgx_ui_add(&bare, plain, &above);
+            dgx_ui_screen(&bare, PANEL_W, PANEL_H, 0);
+            const bool against_itself = with_map && p.soft;
+            int        wrong = pass(&tree, 0), off = 0, idle = 0;
+            if (against_itself) wrong = 0;
+            for (size_t k = 0; k < sizeof steps / sizeof *steps; ++k) {
+                level = steps[k].level, room = steps[k].room;
+                const uint32_t now_ms = 10 * (uint32_t)(k + 1);
+                int            step   = pass(&tree, now_ms);
+                if (against_itself) step = panel_twice(panel);
+                wrong += step + (room >= 500 && dgx_ui_mark_of(dgx_ui_node(&tree, i)) != DGX_UI_MARK_END);
+                const double part = room == DGX_UI_NO_MARK ? -1 : fmax(0, fmin(1, (room + 500) / 1000.0));
+                const dgx_ui_node_t *c = child >= 0 ? dgx_ui_node(&tree, child) : NULL;
+                const int away = off_the_mark(i, &bare, &p, part, now_ms, c ? c->x : -1, c ? c->y : -1);
+                off += away;
+                if (step || away) fprintf(stderr, "  mark: shape %d, way %d, step %d: %d twice or off, %d wrong\n", (int)shape, way, (int)k, step, away);
+                panel_count_from_now(panel);
+                dgx_ui_paint(&tree, &paint, now_ms);
+                idle += panel_written(panel);
+            }
+            CHECK(wrong == 0 && off == 0 && idle == 0);
+            dgx_ui_free(&bare);
+            done();
+        }
+    with_map = false;
+
+    /* the finger on a button of a dial, whose square the mark's end reaches: held, let go; and only the mark's place
+       written when it alone moved */
+    {
+        static const dgx_ui_ring_look_t p    = {.fill = 3, .track = 2, .paper = DGX_UI_PAPER, .width = 8, .start = -150, .sweep = 300, .soft = &dgx_ui_ring_soft, .buttons = true, .mark = 1, .mark_size = 14};
+        static const dgx_ui_look_t      look = {.draw = dgx_ui_draw_ring_dial, .params = &p, .fill = DGX_UI_PAPER, .behavior = &dgx_ui_ring_dial_behavior};
+        static const dgx_ui_widget_t    w    = {.kind = DGX_UI_OWN, .flags = DGX_UI_MARKED, .value = &level, .max = 100, .want_w = 62, .want_h = 62, .look = &look, .own = (void *)&of_widget};
+        level = 50, room = 100;
+        const int i = make_ring(&w, 1);
+        CHECK(pass(&tree, 0) == 0);
+        const dgx_ui_node_t *n = dgx_ui_node(&tree, i);
+        int                  held = 0;
+        for (int x = n->x; x < n->x + n->w; x += 2) {
+            const int32_t before = level;
+            dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)x, .y = (int16_t)(n->y + 57), .down = true, .pressed = true, .ms = 1000 * (uint32_t)x});
+            held += level != before;
+            CHECK(pass(&tree, 1000 * (uint32_t)x + 1) == 0);
+            room = x % 101;
+            CHECK(pass(&tree, 1000 * (uint32_t)x + 2) == 0);
+            room = 100;
+            dgx_ui_pointer(&tree, &(dgx_ui_pointer_t){.x = (int16_t)x, .y = (int16_t)(n->y + 57), .released = true, .ms = 1000 * (uint32_t)x + 3});
+            CHECK(pass(&tree, 1000 * (uint32_t)x + 4) == 0);
+            CHECK(room == 100);
+        }
+        CHECK(held > 4);
+        room = 50;
+        CHECK(pass(&tree, 900000) == 0);
+        room = 51;
+        CHECK(pass(&tree, 900010) == 0);
+        const int written = panel_written(panel);
+        CHECK(written > 0 && (PANEL_BITS != 16 || written < 2 * 17 * 17)); /* through the strips the box whole */
+        CHECK(dgx_ui_mark_of(dgx_ui_node(&tree, i)) == 1 + 51 * 32767 / 100 && dgx_ui_node(&tree, i)->state_drawn.mark == 1 + 51 * 32767 / 100);
+        done();
+    }
+
+    /* two rings of one mark, the second hidden while it moves and shown again; the widest range; a widget of the flag
+       alone, and a mark of no place, which show none */
+    {
+        static const dgx_ui_mark_t   wide   = DGX_UI_RING_MARK(&room, INT16_MIN, INT16_MAX), nowhere = DGX_UI_RING_MARK(NULL, 0, 0), lookless = {.value = &room};
+        static const dgx_ui_widget_t first  = {.kind = DGX_UI_OWN, .flags = DGX_UI_MARKED, .value = &level, .max = 100, .want_w = 50, .want_h = 50, .look = &dgx_ui_look_ring, .own = (void *)&wide};
+        static const dgx_ui_widget_t second = {.kind = DGX_UI_OWN, .flags = DGX_UI_MARKED, .max = 100, .at_x = 46, .want_w = 50, .want_h = 50, .look = &dgx_ui_look_ring_dial, .own = (void *)&wide};
+        static const dgx_ui_widget_t empty  = {.kind = DGX_UI_OWN, .flags = DGX_UI_MARKED, .max = 100, .at_x = 46, .at_y = 24, .want_w = 40, .want_h = 40, .look = &dgx_ui_look_ring};
+        static const dgx_ui_widget_t lost   = {.kind = DGX_UI_OWN, .flags = DGX_UI_MARKED, .max = 100, .want_w = 40, .want_h = 40, .look = &dgx_ui_look_ring, .own = (void *)&nowhere};
+        static const dgx_ui_widget_t unseen = {.kind = DGX_UI_OWN, .flags = DGX_UI_MARKED, .max = 100, .want_w = 40, .want_h = 40, .look = &dgx_ui_look_ring, .own = (void *)&lookless};
+        level = 10, room = INT16_MIN;
+        const int a = make_ring(&first, 1), b = dgx_ui_add(&tree, 0, &second), c = dgx_ui_add(&tree, 0, &empty), d = dgx_ui_add(&tree, 0, &lost), e = dgx_ui_add(&tree, 0, &unseen);
+        CHECK(pass(&tree, 0) == 0 && dgx_ui_mark_of(dgx_ui_node(&tree, a)) == 1);
+        for (int k = 0; k < 12; ++k) {
+            room += 6000;
+            if (k == 4) dgx_ui_show(&tree, b, false);
+            if (k == 8) dgx_ui_show(&tree, b, true);
+            CHECK(pass(&tree, 10 + (uint32_t)k) == 0);
+            CHECK(dgx_ui_node(&tree, a)->state_drawn.mark == dgx_ui_mark_of(dgx_ui_node(&tree, a)));
+        }
+        CHECK(dgx_ui_node(&tree, b)->state_drawn.mark == dgx_ui_mark_of(dgx_ui_node(&tree, a)));
+        CHECK(dgx_ui_mark_of(dgx_ui_node(&tree, a)) == DGX_UI_MARK_END && !dgx_ui_mark_of(dgx_ui_node(&tree, c)) && !dgx_ui_mark_of(dgx_ui_node(&tree, d)));
+        CHECK(!dgx_ui_node(&tree, e)->state_drawn.mark); /* no look of its mark: not shown */
+        done();
+    }
 }
 
 int main(void)
@@ -736,6 +915,7 @@ int main(void)
             dgx_screen_destroy(&screen);
         }
     }
+    marks();
     (void)other;
     CHECK_DONE();
 }

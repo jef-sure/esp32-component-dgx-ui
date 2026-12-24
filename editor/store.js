@@ -1144,6 +1144,20 @@ const dgxUiBuilderStore = (() => {
                 this.version;
                 return this.raw.doc ? widgetAt(this.raw.doc, this.selection) ?? null : null;
             },
+            // the draw of a look by its name: one of the appearance's, else a look of the library, whose name its draw has
+            drawOf() {
+                this.version;
+                const own = this.look ? description.valueOf(this.look, 'looks') : null;
+                return (name) => {
+                    const look = own?.t === 'object' ? own.entries.find(([key]) => key.value === name)?.[1] : null;
+                    const draw = look?.t === 'object' ? description.valueOf(look, 'draw') : null;
+                    return draw?.t === 'string' ? draw.value : this.drawKinds[name] ? name : null;
+                };
+            },
+            // whether the look of the selected widget draws a mark: a ring scale's or a dial's
+            drawsMark() {
+                return ['ring', 'ring_dial'].includes(this.drawOf(this.fields.find((one) => one.key === 'look')?.value));
+            },
             // the properties of the selected widget: every key the format gives its kind, in the order a save writes them,
             // then the keys it holds that its kind takes not
             fields() {

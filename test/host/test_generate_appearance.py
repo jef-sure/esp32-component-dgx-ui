@@ -118,7 +118,7 @@ def chance_appearance(rand, name, every=False):
     draws = DRAWS[:] if every else [rand.choice(DRAWS) for _ in range(rand.randrange(0, 6))]
     for k, draw in enumerate(draws):
         fields = described["draws"][draw]["fields"]
-        said = [f for f in fields if f["kind"] in (COLOR, UNDER, PICTURE) or every or rand.random() < 0.6]
+        said = [f for f in fields if (f["kind"] in (COLOR, UNDER, PICTURE) and not (f["kind"] == COLOR and f["high"])) or every or rand.random() < 0.6]
         rand.shuffle(said)
         params = ", ".join(f'"{f["name"]}": {field_value(f)}' for f in said)
         parts = [f'"draw": "{draw}"']

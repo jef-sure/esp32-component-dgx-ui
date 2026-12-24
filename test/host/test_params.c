@@ -95,12 +95,12 @@ int main(void)
           {.mark = 1, .focused = 2, .disabled = 3, .sign = 4, .inside = 5, .pressed = 6, .ink = 7, .ink_disabled = 8, .paper = 9});
     HOLDS(dgx_ui_params_level, dgx_ui_level_look_t, "fill track from bands_by bands",
           {.fill = 1, .track = 2, .from = 3, .band_count = 5, .bands_by = 4, .bands = (const dgx_ui_band_t *)m});
-    HOLDS(dgx_ui_params_ring, dgx_ui_ring_look_t, "fill track paper width start sweep bands_by bands soft buttons",
+    HOLDS(dgx_ui_params_ring, dgx_ui_ring_look_t, "fill track paper width start sweep bands_by bands soft buttons mark mark_size",
           {.fill = 1, .track = 2, .paper = 3, .width = 4, .start = 5, .sweep = 6, .band_count = 8, .bands_by = 7, .bands = (const dgx_ui_band_t *)m,
-           .soft = (const dgx_ui_ring_soft_t *)m, .buttons = true});
-    HOLDS(dgx_ui_params_ring_dial, dgx_ui_ring_look_t, "fill track paper width start sweep bands_by bands soft buttons",
+           .soft = (const dgx_ui_ring_soft_t *)m, .buttons = true, .mark = 11, .mark_size = 12});
+    HOLDS(dgx_ui_params_ring_dial, dgx_ui_ring_look_t, "fill track paper width start sweep bands_by bands soft buttons mark mark_size",
           {.fill = 1, .track = 2, .paper = 3, .width = 4, .start = 5, .sweep = 6, .band_count = 8, .bands_by = 7, .bands = (const dgx_ui_band_t *)m,
-           .soft = (const dgx_ui_ring_soft_t *)m, .buttons = true});
+           .soft = (const dgx_ui_ring_soft_t *)m, .buttons = true, .mark = 11, .mark_size = 12});
     HOLDS(dgx_ui_params_spinner, dgx_ui_spinner_look_t, "fill track paper width arc steps turn_ms soft",
           {.fill = 1, .track = 2, .paper = 3, .width = 4, .arc = 5, .steps = 6, .turn_ms = 7, .soft = (const dgx_ui_ring_soft_t *)m});
     HOLDS(dgx_ui_params_text_style, dgx_ui_text_style_t, "fonts align flags scroll_ms",

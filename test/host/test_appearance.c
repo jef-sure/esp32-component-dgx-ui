@@ -404,6 +404,23 @@ int main(void)
     CHECK(refused("{\"dgx-ui\": 2, \"colors\": {\"paper\": 1.5}}", DGX_UI_LOAD_VERSION, 1, NULL));
     CHECK(refused("{\"dgx-ui\": 1, \"colors\": {" FOUR "}, \"editor\": 5}", DGX_UI_LOAD_SYNTAX, 114, NULL));
     CHECK(refused("{\"dgx-ui\": 1, \"colors\": {" FOUR "}, \"name\": \"a b\"}", DGX_UI_LOAD_NAME_BAD, 112, "a b"));
+    /* the colour of a ring's mark may be left unsaid, and is the ink then; the others of a ring may not */
+#define RING(more) "{\"dgx-ui\": 1, \"colors\": {" FOUR "}, \"looks\": {\"x\": {\"draw\": \"ring\", \"params\": {\"fill\": \"fill\", \"track\": \"border\"" more "}}}}"
+    CHECK(refused(RING(""), DGX_UI_LOAD_MISSING, -1, "paper"));
+    for (int k = 0; k < 2; ++k) {
+        const char *text = k ? RING(", \"paper\": null, \"mark\": \"paper\", \"mark_size\": 7") : RING(", \"paper\": null");
+        dgx_ui_appearance_need_t need;
+        dgx_ui_load_error_t      err;
+        dgx_ui_appearance_t      made;
+        static uint8_t           room[2048] __attribute__((aligned(8)));
+        CHECK(dgx_ui_appearance_need(text, strlen(text), &names, &need, &err) && need.bytes <= sizeof room);
+        CHECK(dgx_ui_appearance_load(text, strlen(text), &names, room, need.bytes, &made, &err));
+        for (int look = 0; look < made.look_count; ++look)
+            if (strcmp(made.looks[look].name, "x") == 0) {
+                const dgx_ui_ring_look_t *ring = made.looks[look].look->params;
+                CHECK(ring->mark == (k ? 0 : 1) && ring->mark_size == (k ? 7 : 0));
+            }
+    }
     CHECK(refused("{\"dgx-ui\": 1, \"colors\": {" FOUR "}, \"looks\": {\"x\": {\"params\": {}}}}", DGX_UI_LOAD_MISSING, 114, "draw"));
     CHECK(refused("{\"dgx-ui\": 1, \"colors\": {" FOUR "}, \"looks\": {\"x\": {\"draw\": \"dial\"}}}", DGX_UI_LOAD_UNKNOWN, 128, "dial"));
     CHECK(refused("{\"dgx-ui\": 1, \"colors\": {" FOUR "}, \"looks\": {\"x\": {\"draw\": \"frame\"}}}", DGX_UI_LOAD_MISSING, 114, "border"));

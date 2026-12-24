@@ -61,6 +61,7 @@ and the loop of the task that owns the tree, is written in [Getting started](get
 - [A graph that sweeps](#a-graph-that-sweeps)
 - [A chart with axes and a legend](#a-chart-with-axes-and-a-legend)
 - [A ring scale with widgets inside](#a-ring-scale-with-widgets-inside)
+- [A second value on a dial](#a-second-value-on-a-dial)
 - [A display of 18 or 24 bits](#a-display-of-18-or-24-bits)
 - [A monochrome screen](#a-monochrome-screen)
 - [A loop that sleeps till the next moment](#a-loop-that-sleeps-till-the-next-moment)
@@ -3539,11 +3540,53 @@ static int ring_add(dgx_ui_t *ui, dgx_screen_t *scr)
 - **Soft edges**, `.soft = &dgx_ui_ring_soft`: a pixel that a circle, an end, the value's ray or a band's edge
   crosses is the mean of 16 samples of its colours, so the ring has no steps. They cost about 1.7 KB more; without
   them the ring is the hard one.
-- **What it takes.** About 3.8 KB of code in a program that names the look. Of the look's own work, the display's
+- **What it takes.** About 4.2 KB of code in a program that names the look. Of the look's own work, the display's
   apart, built as ESP-IDF builds by default (`-Og`): a step of the value on this ring takes 0.3 ms on an ESP32 at
   240 MHz, and the ring whole 5 ms; a ring of 800 pixels on an ESP32-P4 at 400 MHz, 0.5 ms and 20 ms, three quarters
   of that the writing of its 640,000 pixels. With `-O2` a step and the ring of 240 take about a third less. On a
   display of 18 or 24 bits with the strips named a widget is drawn whole at every change, a ring too.
+
+## A second value on a dial
+
+![A dial set to 22 degrees with a light dot on the rest of its ring, at 23.5: the temperature in the room](../images/dial-mark.png)
+
+A thermostat's dial shows the temperature asked for, and a dot on the same ring the one in the room: how far there is
+to go is seen at once. The dot is a second value of the widget, a `dgx_ui_mark_t` in its `own` with the flag
+`DGX_UI_MARKED`. The sensor's message is that of
+[One message for several widgets](#one-message-for-several-widgets).
+
+```c
+static int32_t dial_wanted = 22, dial_room = DGX_UI_NO_MARK; /* degrees; tenths of a degree, no dot before the first reading */
+
+static const dgx_ui_ring_look_t climate_colors = {.fill = ACCENT, .track = FILL, .paper = DGX_UI_PAPER, .width = 8, .start = -135,
+                                                  .sweep = 270, .soft = &dgx_ui_ring_soft, .buttons = true, .mark = INK};
+static const dgx_ui_look_t      look_climate   = {.draw = dgx_ui_draw_ring_dial, .params = &climate_colors, .fill = DGX_UI_PAPER,
+                                                  .behavior = &dgx_ui_ring_dial_behavior};
+
+/* the dial goes by whole degrees from 16 to 31, the dot by tenths of a degree over the same scale */
+static const dgx_ui_mark_t room_mark = DGX_UI_RING_MARK(&dial_room, 160, 310);
+
+static bool room_take(dgx_ui_t *ui, int i, const dgx_ui_msg_t *msg)
+{
+    climate_t c;
+    if (msg_decode_climate(msg, &c) == ESP_OK) dial_room = c.t10; /* the pass after this message moves the dot */
+    return false;
+}
+
+static const dgx_ui_widget_t climate_dial_w = {
+    .kind = DGX_UI_OWN, .flags = DGX_UI_MARKED, .min = 16, .max = 31, .want_w = 80, .want_h = 80, .value = &dial_wanted,
+    .look = &look_climate, .own = (void *)&room_mark, .take = room_take};
+```
+
+- **The two ranges** lie along the whole ring, each from its end to its end, so they need not be in the same units: here
+  16 to 31 and 160 to 310 are the same scale. A mark with no `min` and `max` takes the widget's.
+- **No reading** is `DGX_UI_NO_MARK` in the variable: no dot is shown. Put it there again when the sensor is silent.
+- **The dot is only shown.** The finger, the keys and the buttons - and + set the first value, never the second.
+- **Its size** is `.mark_size`, in points; not said, half the ring's width. A dot wider than the ring stands with its edge
+  on the outer circle and reaches inside it.
+- **What is written** when only the dot moved is the place it left and the place it came to.
+- **A ring that nothing works** takes a mark the same way, with `dgx_ui_draw_ring`.
+- **What it costs**: about 1.4 KB in a program with a mark, none in one with rings alone.
 
 ## A display of 18 or 24 bits
 

@@ -70,9 +70,9 @@ const dgxUiBuilderMount = (() => {
                           style: 'Text style', text: 'Text', text_size: 'Text buffer, bytes', lines: 'Lines', value: 'Value', picture: 'Picture',
                           min: 'Least', max: 'Greatest', step: 'Step', tag: 'Tag', pad: 'Padding', gap: 'Gap', at: 'Place', want: 'Size',
                           on_event: 'Events', tick_ms: 'Tick, ms', take: 'Messages', ctx: 'Data for the function', editor: 'Notes of the editors',
-                          data: 'The chart\'s values', series: 'Series' };
+                          data: 'The chart\'s values', series: 'Series', mark: 'Mark on the ring' };
     // the properties grouped by what a person is doing; a key of no group goes into Other, after them
-    const FIELD_GROUPS = { content: ['text', 'style', 'lines', 'picture', 'value', 'data', 'series', 'min', 'max', 'step'], layout: ['flags', 'at', 'want', 'pad', 'gap'],
+    const FIELD_GROUPS = { content: ['text', 'style', 'lines', 'picture', 'value', 'mark', 'data', 'series', 'min', 'max', 'step'], layout: ['flags', 'at', 'want', 'pad', 'gap'],
                            look: ['look', 'state'], code: ['id', 'on_event', 'tick_ms', 'take', 'ctx', 'tag', 'text_size'] };
     const GROUP_WORDS = { content: 'Content', layout: 'Layout', look: 'Look', code: 'For the program’s code', other: 'Other' };
     // what is set for the program's code, said in the heading of its folded group
@@ -85,6 +85,7 @@ const dgxUiBuilderMount = (() => {
     const TCL_FIELD_HINTS = { id: 'the name the script takes the widget up by, with a dot before it: .volume of volume',
                               on_event: 'the script\'s procedure told of the widget\'s events, its value the last word',
                               value: 'the script\'s variable that holds the widget\'s number',
+                              mark: 'the script\'s variable that holds a second number, shown as a dot on the ring',
                               take: 'a function of C: a program in Tcl has none',
                               ctx: 'the words the procedure is given before the value',
                               data: 'the values of the chart: the script takes it up by chart -id and pushes them' };
@@ -98,6 +99,7 @@ const dgxUiBuilderMount = (() => {
                           text_size: 'the bytes of the buffer the program writes the text into',
                           lines: 'how many lines the text takes; 1 when not set',
                           value: 'the program\'s variable that holds the widget\'s number: a slider\'s place, a switch on or off',
+                          mark: 'the program\'s variable that holds a second number, shown as a dot on the ring: the temperature now, beside the one asked for',
                           picture: 'a picture the program names',
                           min: 'the least value', max: 'the greatest value',
                           step: 'how much a key or a finger changes the value at a time',
@@ -192,7 +194,10 @@ const dgxUiBuilderMount = (() => {
         tickNoHandler: 'The widget ticks and nobody hears it: give it an on_event, the program\'s function told DGX_UI_EVENT_TICK.',
         ctxNoHandler: 'The widget\'s ctx is given to its on_event with each event: with no on_event nothing reads it. Remove it, or ' +
                       'give the widget an on_event.',
+        markNoRing: 'The mark is a dot on a ring scale or a dial, "Ring scale" and "Dial" among the looks: the look of this widget draws none. ' +
+                    'Remove it, or give the widget such a look.',
         // the same, short, shown under the field: the long one its title
+        markNoRingShort: 'Does nothing: only a ring scale and a dial draw a mark.',
         ctxNoHandlerShort: 'Does nothing: there is no on_event, "Events", to get it.',
         textSizeShort: 'Bytes of its buffer, of UTF-8 and the ending 0: a Cyrillic letter takes 2. Not set: a constant text.',
         sizeNoIdShort: 'A buffer, and nothing writes it: give it a "Name for the program" (id), or "Events" (on_event).',
@@ -996,15 +1001,9 @@ const dgxUiBuilderMount = (() => {
             // appearance by its name and its draw's
             const looks = computed(() => {
                 if (props.field.key !== 'look') return null;
-                const own = store.look ? window.DgxUiDescription.valueOf(store.look, 'looks') : null;
-                const drawOf = (name) => {
-                    const look = own?.t === 'object' ? own.entries.find(([key]) => key.value === name)?.[1] : null;
-                    const draw = look?.t === 'object' ? window.DgxUiDescription.valueOf(look, 'draw') : null;
-                    return draw?.t === 'string' ? draw.value : LOOK_WORDS[name] ? name : null;
-                };
                 const kinds = (draw) => store.drawKinds[draw] ?? [];
                 const all = names.value.map((name) => {
-                    const draw = drawOf(name), library = LOOK_WORDS[name] && draw === name;
+                    const draw = store.drawOf(name), library = LOOK_WORDS[name] && draw === name;
                     return { name, draw, shown: library ? words.lookName(name) : draw && LOOK_WORDS[draw] ? `${name} — ${words.lookName(draw)}` : name };
                 }).sort((a, b) => a.shown.localeCompare(b.shown));
                 return { fit: all.filter((one) => kinds(one.draw).includes(props.field.kind)), other: all.filter((one) => !kinds(one.draw).includes(props.field.kind)) };
@@ -1020,6 +1019,7 @@ const dgxUiBuilderMount = (() => {
                 if (!props.field.present) return null;
                 const present = (key) => !!store.fields.find((one) => one.key === key)?.present;
                 if (props.field.key === 'ctx' && !present('on_event')) return 'ctxNoHandler';
+                if (props.field.key === 'mark' && !store.drawsMark) return 'markNoRing';
                 return null;
             });
             // a text the program would write and could not: a buffer and no id, or an id and no buffer
@@ -1222,7 +1222,7 @@ const dgxUiBuilderMount = (() => {
                 <p v-if="field.key === 'id' && idNote" class="note wrong id-note" :title="t(LONG_TEXTS[idNote])">{{ t(LONG_TEXTS[idNote + 'Short']) }}</p>
                 <p v-if="field.key === 'tick_ms'" class="note tick-note" :class="{ wrong: tickNote !== 'tickMs' }" :title="t(LONG_TEXTS[tickNote])">
                     {{ t(LONG_TEXTS[tickNote + 'Short']) }}</p>
-                <p v-if="field.key === 'value' && field.present && typeof field.value === 'string' && field.value" class="note shown-value"
+                <p v-if="['value', 'mark'].includes(field.key) && field.present && typeof field.value === 'string' && field.value" class="note shown-value"
                    :title="t(LONG_TEXTS.shownValue)">
                     <label>{{ t('On the panel:') }}
                         <input type="text" inputmode="numeric" :value="store.shownValues[field.value] ?? ''" placeholder="0"
@@ -1266,7 +1266,7 @@ const dgxUiBuilderMount = (() => {
             <div class="field" :class="{ absent: node === undefined }">
                 <span class="key" :title="hint || field.type">{{ field.name }}</span>
                 <select v-if="field.type === 'color' || field.type === 'color_or_under'" :value="choice" @change="choose($event.target.value)">
-                    <option :value="ABSENT">—</option>
+                    <option :value="ABSENT">{{ colors[field.unsaid] ? t('by default: {0}', colors[field.unsaid]) : '—' }}</option>
                     <option v-if="field.type === 'color_or_under'" :value="NULL_NAME">{{ t('null, what lies under') }}</option>
                     <option v-for="name in colors" :key="name" :value="name">{{ name }}</option>
                     <option v-if="typeof value === 'string' && !colors.includes(value)" :value="value">{{ value }}</option>
@@ -1756,7 +1756,7 @@ const dgxUiBuilderMount = (() => {
             const namesPlan = computed(() => store.newNamesPlan(namesName.value.trim()));
             // the rows of the widget: its kind first, then the groups in their order, Other last; the code's folded, saying what is set
             const groups = computed(() => {
-                const fields = store.fields.filter((one) => one.key !== 'editor' || one.present);
+                const fields = store.fields.filter((one) => one.present || (one.key !== 'editor' && (one.key !== 'mark' || store.drawsMark)));
                 const groupOf = (key) => Object.keys(FIELD_GROUPS).find((group) => FIELD_GROUPS[group].includes(key)) ?? 'other';
                 const list = [...Object.keys(FIELD_GROUPS), 'other'].map((key) => ({ key, fields: fields.filter((one) => one.key !== 'kind' && groupOf(one.key) === key)
                     .sort((a, b) => (FIELD_GROUPS[key]?.indexOf(a.key) ?? 0) - (FIELD_GROUPS[key]?.indexOf(b.key) ?? 0)) }));

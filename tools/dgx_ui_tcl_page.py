@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A page of JSON, as the builder writes it, made a procedure of Tcl for the commands of dgx-ui (src/tcl/): the page loaded
 by dgx-ui as it loads one (the command page), and each widget of an "id" taken up by the command of its kind with -id,
-its path the id's (".room" of "room"), its "value" bound to the global variable of that name (-variable), its
-"on_event" answered by the procedure of that name (-command), with its "ctx" before the value as the procedure's words.
+its path the id's (".room" of "room"), its "value" bound to the global variable of that name (-variable), the "mark" of
+a ring too (-mark), its "on_event" answered by the procedure of that name (-command), with its "ctx" before the value as
+the procedure's words.
 
     dgx_ui_tcl_page.py <page.json> <out.tcl> [<appearance.json>]
 
@@ -69,8 +70,10 @@ def main():
     def walk(widget):
         word = widget.get("id")
         value, handler, ctx = widget.get("value"), widget.get("on_event"), widget.get("ctx")
-        if value:
-            add(values, value)
+        mark = widget.get("mark")
+        for place in (value, mark):
+            if place:
+                add(values, place)
         if handler:
             add(handlers, handler)
         if word:
@@ -83,7 +86,7 @@ def main():
                 lines.append(f"    # {word}: a chart of the values {data}, the script's to take up: chart {path} -id {word} -count <places>")
             return
         command = command_of(widget, looks)
-        if (value or (handler and command in COMMANDED)) and not word:
+        if (value or mark or (handler and command in COMMANDED)) and not word:
             fail(f"{page_path}: a {widget.get('kind')} with a value or a handler and no id: give it an id to take it up")
         if word:
             if not command:
@@ -93,6 +96,8 @@ def main():
                 line = f"{command} {path} -id {word}"
                 if value and command in VALUED:
                     line += f" -variable ::{value}"  # global, as Tk's, though written in the procedure
+                if mark:
+                    line += f" -mark ::{mark}"
                 if handler and command in COMMANDED:
                     words = handler if ctx is None else f"{handler} {ctx}"
                     line += f" -command {words}" if ctx is None else f" -command {{{words}}}"

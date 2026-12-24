@@ -57,12 +57,15 @@ instance checkbutton configure @place @face @checkbutton {given given}
 
 # a slider, as Tk's scale: its -variable from -from to -to in steps of -resolution, written by the finger; -command
 # runs with the value as its last word at each step the finger moves it. With a -look that works it itself, a dial
-# (ring_dial), it is that look's widget, and with a body it holds widgets, the texts inside the ring
-options scale {-variable var} {-from int 0} {-to int 100} {-resolution int 0} {-command callback}
+# (ring_dial), it is that look's widget, and with a body it holds widgets, the texts inside the ring. The numbers may be
+# fractions, -resolution 0.5: the variable is then written as one, 21.5; at most 32767 steps from -from to -to.
+# -mark names a second variable, shown as a dot on the ring of a dial at its place between -from and -to, the room's
+# temperature beside the one asked for: the finger never writes it, and there is no dot while it holds no number
+options scale {-variable var} {-from float 0} {-to float 100} {-resolution float 0} {-command callback} {-mark var}
 command scale {path {new scale} {}} @place @face @holder @scale {-row} {-column} {given given} {body body {}}
 instance scale configure @place @face @holder @scale {given given}
 instance scale get
-instance scale set {value int}
+instance scale set {value float}
 
 # one of a group that shares a -variable: the finger writes its -value there; -command runs when the finger chooses it
 options radiobutton {-text any} {-variable var} {-value int 0} {-command script}
@@ -72,8 +75,9 @@ instance radiobutton select
 
 # a value shown and never moved by the finger, as Tk's ttk::progressbar: its -variable from -from to -to (0 to 100
 # unless it says) drawn by -look, the appearance's look "level" unless it names another, a ring as well; with a body it
-# holds widgets, the texts inside a ring
-options progressbar {-variable var} {-from int 0} {-to int 100}
+# holds widgets, the texts inside a ring. The numbers may be fractions, and as large as a float holds. -mark, for a look of a
+# ring, a second variable as a dot on it, as scale has it
+options progressbar {-variable var} {-from float 0} {-to float 100} {-mark var}
 command progressbar {path {new progressbar} {}} @place @face @holder @progressbar {-row} {-column} {given given} {body body {}}
 instance progressbar configure @place @face @holder @progressbar {given given}
 

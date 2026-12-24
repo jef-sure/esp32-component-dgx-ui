@@ -21,6 +21,9 @@
 
 #include <string.h>
 
+/* named weakly: a program that draws no ring carries none for a page's "mark" */
+extern const dgx_ui_mark_look_t dgx_ui_ring_mark __attribute__((weak));
+
 /* a load: the reading of its text and its first error; the tables; what the walk counts, or lays */
 typedef struct load_t {
     dgx_ui_read_t              read;
@@ -193,6 +196,7 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
     int             kind = -1, look = -2, style = -1, id = -1, on = -1, picture = -1, context = -1; /* look -2: not said, -1: null */
     bool            ctx_number = false;
     int             data = -1, series_count = 0; /* a chart's: its values, a context; its series */
+    int             marked = -1;                 /* a mark's place, a value */
     size_t          series_at = 0, series_bytes = 0;
     char            id_name[24] = "";
     if (dgx_ui_json_peek(&L->read.json) == '}') ++L->read.json.pos;
@@ -270,6 +274,7 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
             case K_TICK_MS: ok = dgx_ui_json_integer(&L->read.json, 1, TICK_MOST_MS, &tick_ms); break;
             case K_DATA: ok = (data = find(L, L->names->contexts, L->names->context_count, sizeof *L->names->contexts)) >= 0; break;
             case K_SERIES: ok = (dgx_ui_json_peek(&L->read.json), series_at = L->read.json.pos, series_list(L, &series_count, &series_bytes, NULL, NULL)); break;
+            case K_MARK: ok = (marked = find(L, L->names->values, L->names->value_count, sizeof *L->names->values)) >= 0; break;
             /* the children found and passed over, the editor's object passed over, by the levels the first pass gave */
             case K_CHILDREN: ok = (dgx_ui_json_peek(&L->read.json) == '[' ? (children_at = L->read.json.pos, dgx_ui_json_skip(&L->read.json, SKIP_LEVELS - 2 * depth)) : fail(L, DGX_UI_LOAD_SYNTAX, L->read.json.pos, NULL)); break;
             case K_EDITOR: ok = dgx_ui_json_peek(&L->read.json) == '{' ? dgx_ui_json_skip(&L->read.json, SKIP_LEVELS - 2 * depth) : fail(L, DGX_UI_LOAD_SYNTAX, L->read.json.pos, NULL); break;
@@ -298,6 +303,7 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
     if (charted && !(seen & 1u << K_DATA)) return fail(L, DGX_UI_LOAD_MISSING, key_at[K_SERIES], keys[K_DATA]);
     if (charted && !(seen & 1u << K_SERIES)) return fail(L, DGX_UI_LOAD_MISSING, key_at[K_DATA], keys[K_SERIES]);
     if (charted && (seen & 1u << K_VALUE)) return fail(L, DGX_UI_LOAD_FIELD, key_at[K_VALUE], keys[K_VALUE]);
+    if (charted && marked >= 0) return fail(L, DGX_UI_LOAD_FIELD, key_at[K_MARK], keys[K_MARK]);
     if (charted && L->names->contexts[data].page) return fail(L, DGX_UI_LOAD_FIELD, key_at[K_DATA], keys[K_DATA]);
     /* a scrolling box: a box of a column; its offset and its step a scrolling box's alone */
     const bool scrolls = (w.flags & DGX_UI_SCROLL) != 0;
@@ -334,6 +340,7 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
     dgx_ui_chart_t        *chart  = charted ? take_bytes(L, sizeof *chart, _Alignof(dgx_ui_chart_t)) : NULL;
     dgx_ui_chart_series_t *series = charted ? take_bytes(L, (size_t)series_count * sizeof *series, _Alignof(dgx_ui_chart_series_t)) : NULL;
     char                  *names  = charted ? take_bytes(L, series_bytes, 1) : NULL;
+    dgx_ui_mark_t         *mark   = marked >= 0 ? take_bytes(L, sizeof *mark, _Alignof(dgx_ui_mark_t)) : NULL;
     ++L->nodes;
     int self = -1;
     if (L->build) {
@@ -361,6 +368,10 @@ static bool widget(load_t *L, int parent, int depth, int *self_out, size_t *chil
             *chart  = (dgx_ui_chart_t){.series = series, .series_count = (uint8_t)series_count, .data = values};
             w.own   = chart;
             w.value = values ? &values->version : NULL;
+        }
+        if (mark) { /* on the widget's own range */
+            *mark = (dgx_ui_mark_t)DGX_UI_RING_MARK(L->names->values[marked].value, 0, 0);
+            w.own = mark, w.flags |= DGX_UI_MARKED;
         }
         *laid = w;
         self  = dgx_ui_add(L->ui, parent, laid);

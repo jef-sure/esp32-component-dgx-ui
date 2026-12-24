@@ -66,6 +66,7 @@ typedef struct dgx_ui_bits_t {
 
 typedef struct dgx_ui_state_t {
     uint8_t bits;
+    uint16_t mark;
     int32_t value;
 } dgx_ui_state_t;
 ```
@@ -78,7 +79,7 @@ typedef struct dgx_ui_state_t {
 | `DGX_UI_PRESSED` | pressed, by a finger on it or by the program |
 
 `dgx_ui_bits_t` is the bits of a state: as a widget starts, its `state`, and as it is, the `state` of its node.
-`dgx_ui_state_t` is a state as it was last drawn, the bits and the value: the node's `state_drawn`.
+`dgx_ui_state_t` is a state as it was last drawn, the bits, the value and where its mark was: the node's `state_drawn`.
 
 **The value** of a control, the row picked in a list, the picture of an icon, is not in the tree. It lives in an
 `int32_t` of the program's, its place, which the widget names by `value`.
@@ -177,6 +178,7 @@ of every member.
 | `DGX_UI_PERCENT_W`, `DGX_UI_PERCENT_H` | `want_w`, `want_h` in percent |
 | `DGX_UI_PERCENT_PAD`, `DGX_UI_PERCENT_GAP` | a box's `pad`, `gap` in percent |
 | `DGX_UI_SCROLL` | a box of a column whose children may be taller than it, a window over them: [A scrolling box](#a-scrolling-box) |
+| `DGX_UI_MARKED` | a widget of `DGX_UI_OWN` that shows a second value beside its first: its `own` is a `dgx_ui_mark_t`: [A mark on the ring](#a-mark-on-the-ring) |
 
 A button of `DGX_UI_REPEAT` is told `DGX_UI_EVENT_ACTIVATED` when the finger goes down on it, and again every
 `DGX_UI_REPEAT_MS` from `DGX_UI_REPEAT_FIRST_MS` on while the finger holds it, wherever the finger goes: it stays
@@ -289,7 +291,7 @@ A widget in a tree, 28 bytes<!-- sizeof dgx_ui_node_t --> of RAM on a 32-bit chi
 | `parent`, `child`, `next` | the numbers of its parent, its first child and its next sibling; -1 for none |
 | `x`, `y`, `w`, `h` | where it was laid, in pixels of the screen |
 | `state` | its bits as they are: `state.bits`. Its value lives where its widget says |
-| `state_drawn` | its bits and its value as they were last drawn: the painter's. Of a radio button the value is whether it was drawn chosen, 1 or 0 |
+| `state_drawn` | its bits and its value as they were last drawn: the painter's. Of a radio button the value is whether it was drawn chosen, 1 or 0. `mark` is where its mark was drawn, as `dgx_ui_mark_of()` says it |
 | `marks` | private: the library's and its own looks'. The marks below are named for `dgx_ui_dump()`, which prints them, and may change in a release; a look of the program's draws by `paint->whole` and `state_drawn` |
 
 | Mark | Meaning |
@@ -356,6 +358,7 @@ None of these tells `on_event()`.
 | ---- | ------------ |
 | `int32_t dgx_ui_value(const dgx_ui_t *ui, int i)` | The value of widget `i`, read from its place and kept within `min..max` when `min < max`; an icon's is not bound. 0 for a widget of no place and for a number that holds no widget. |
 | `int32_t dgx_ui_value_of(const dgx_ui_node_t *node)` | The same of a node, for an `on_event()` and a look, which are given the node. |
+| `int dgx_ui_mark_of(const dgx_ui_node_t *node)` | For a look: where the mark of a widget of `DGX_UI_MARKED` stands in its range, 1 at the start to `DGX_UI_MARK_END`, 32768, at the end; 0 when there is none to show. |
 | `bool dgx_ui_radio_chosen(const dgx_ui_node_t *node)` | Whether a radio button is the chosen one of its group: its place holds its `step`. An inline of the header. |
 | `void dgx_ui_set_value(dgx_ui_t *ui, int i, int value)` | The value written into the widget's place, within `min..max` when `min < max`. An icon's is not bound: outside its range it shows no picture. A widget of no place: nothing. The program may as well write its variable itself. |
 | `void dgx_ui_set_state(dgx_ui_t *ui, int i, unsigned bits, bool on)` | `DGX_UI_DISABLED` or `DGX_UI_PRESSED` set or cleared. Disabled, a widget loses the focus, and a press of the finger on it ends. |
@@ -1041,9 +1044,9 @@ The page [Pages in Tcl](tk.md) tells it as a guide, from a thermostat.
 | `label` | a text, `-text`; `cget -text` |
 | `button` | a button: `-text`, `-image` (a picture of the program's table), `-repeat`, `-command` a script run at each click; `invoke` |
 | `checkbutton` | a switch: its `-variable` 0 or 1, `-command` a script |
-| `scale` | a slider: its `-variable` from `-from` to `-to` (0 to 100) in steps of `-resolution`, `-command` a callback with the value as its last word; `get`, `set`. With a `-look` whose look works it itself, a dial (`ring_dial`), the widget of that look, and with a body it holds widgets |
+| `scale` | a slider: its `-variable` from `-from` to `-to` (0 to 100) in steps of `-resolution`, at most 32767 of them, fractions too, `-command` a callback with the value as its last word; `get`, `set`. With a `-look` whose look works it itself, a dial (`ring_dial`), the widget of that look, and with a body it holds widgets |
 | `radiobutton` | one of a group that shares a `-variable`: its `-value`, `-text`, `-command`; `select` |
-| `progressbar` | a value shown and never moved by the finger: its `-variable` from `-from` to `-to`, drawn by the look `level` unless `-look` names another, a ring as well; with a body it holds widgets |
+| `progressbar` | a value shown and never moved by the finger: its `-variable` from `-from` to `-to`, fractions too, drawn by the look `level` unless `-look` names another, a ring as well; with a body it holds widgets |
 | `chart` | a chart of the script's values with axes and a legend: `-count` places in each series, `-series` a list of 1 to 4 series, each a list of `-name`, `-kind` (`line`, `curve` or `bars`), `-area`, `-right`, `-hidden`, `-decimals` and `-unit`; `-mode` `shift` or `sweep`; `-step`, `-from`, `-to` as a page's `"step"`, `"min"` and `"max"`; the look `chart` unless `-look` names another. With `-id` it takes up the chart of a page, its series the page's, its values given `-count` places, no `-series` said. `push` a list of a value for each series, `{}` where one has none; `clear` |
 | `toplevel` | a page of its own, its body its widgets; `wm deiconify` opens it over the program's tree, `wm withdraw` closes it |
 | `destroy` | a widget and everything in it taken away, their paths too |
@@ -1502,6 +1505,8 @@ typedef struct dgx_ui_ring_look_t {
     const dgx_ui_band_t *bands;      /* the colours of the arc, the lowest band first */
     const struct dgx_ui_ring_soft_t *soft; /* NULL, hard edges; &dgx_ui_ring_soft, soft ones */
     bool                 buttons;    /* a dial's buttons - and + in the gap of the sweep */
+    uint8_t              mark;       /* the colour of the dot of a second value, a widget's of DGX_UI_MARKED */
+    uint8_t              mark_size;  /* its width in points; 0: half of the ring's, 4 at least */
 } dgx_ui_ring_look_t;
 
 typedef struct dgx_ui_spinner_look_t {
@@ -1746,6 +1751,37 @@ start its period again. A toggle writes the caret's rectangle alone, and the loo
 program that would sleep longer gives its field a look of `blink_ms` 0. A field without the focus, hidden, or under a
 modal popup asks for no time. A look of `"input"` in an appearance that does not say `"blink_ms"` has 0, steady, as any
 number left out.
+
+### A mark on the ring
+
+![A dial set to 22 degrees with a light dot on the rest of its ring, at 23.5: the temperature in the room](../images/dial-mark.png)
+
+A ring scale and a dial may show a second value as a dot on the ring: the temperature in the room on the dial of the
+one asked for. The widget has the flag `DGX_UI_MARKED`, and its `own` is a `dgx_ui_mark_t`, the place of the second
+value and its range:
+
+```c
+static int32_t             wanted = 21, room = DGX_UI_NO_MARK; /* degrees; tenths of a degree, none before the first reading */
+static const dgx_ui_mark_t room_on_dial = DGX_UI_RING_MARK(&room, 160, 310); /* 16 to 31 degrees, in tenths */
+static const dgx_ui_widget_t climate_dial = {.kind = DGX_UI_OWN, .flags = DGX_UI_MARKED, .min = 16, .max = 31, .value = &wanted,
+                                             .look = &dgx_ui_look_ring_dial, .own = (void *)&room_on_dial};
+```
+
+`min`..`max` of the mark lies along all of the sweep, as the widget's own range does, so the room may be in tenths
+where the dial goes by whole degrees; with `max` not above `min` it is the widget's range. A value outside it stands at
+the nearer end, and `DGX_UI_NO_MARK` in the place shows no dot. The program writes the place as it writes a value's,
+and the next pass draws the dot where it is now, writing only what it left and what it came to. The finger and the keys
+never change it, and no event is told.
+
+The dot is `mark` of `dgx_ui_ring_look_t` in colour, 1 in the library's looks, and `mark_size` points wide: at 0 half the
+width of the ring, 4 at least. It stands in the middle of the ring's width; one wider than the ring stands with its edge
+on the outer circle and reaches inside, where the children lie over it. With `.soft` its edge is soft too.
+What draws the dot is named by the mark, `.look` of `dgx_ui_mark_t`, as `DGX_UI_RING_MARK(place, min, max)` writes it:
+`&dgx_ui_ring_mark`. A program with no mark carries none of its 1.4 KB; a mark that names no look is not shown. A look
+of the program's own that draws a mark in its own way names a `dgx_ui_mark_look_t` of the program's,
+`{.of = dgx_ui_mark_of}`, which has the widget drawn when its mark moves, and asks `dgx_ui_mark_of(node)` where it
+stands. The recipe:
+[A second value on a dial](cookbook.md#a-second-value-on-a-dial).
 
 ## dgx_ui_chart.h
 
@@ -2164,6 +2200,7 @@ came before it gives any memory. A widget is an object of these keys, in any ord
 | `"ctx"` | a name of the contexts' table, or an integer for a handler whose entry says it takes a number: a stepper's 5 and -5; to the action `page` only a context marked a page |
 | `"id"` | a name the program finds the widget by; an id of the table on two widgets is an error |
 | `"data"`, `"series"` | a chart (`dgx_ui_chart.h`), both or neither, of a widget of the program's own: `"data"` a name of the contexts, the program's `dgx_ui_chart_data_t`, the widget's value its version, so no `"value"` beside it; `"series"` a list of 1 to 4 objects of `"name"` and `"unit"`, strings, `"kind"`, `"line"`, `"curve"` or `"bars"`, `"area"`, `"right"` and `"hidden"`, true or false, and `"decimals"`, 0 to 9; its look said |
+| `"mark"` | a second value of a widget of the program's own, shown as a dot on a ring ([A mark on the ring](#a-mark-on-the-ring)): the name of its place in the values' table, its range the widget's `"min"`..`"max"`; not beside `"data"` |
 | `"tick_ms"` | every so many ms, 1 to 2147483647, the widget's `"on_event"` is told `DGX_UI_EVENT_TICK` (`dgx_ui_tick()`): a clock, a reading shown anew; for a widget of any kind |
 | `"children"` | a list of widgets, for a box, a frame and a widget of the program's own |
 | `"editor"` | an object of the tool that edits the description, as at the top: for a widget of any kind |
@@ -2283,7 +2320,8 @@ values, the colours first, since the styles and the looks name them. A page refu
 | `"editor"` | an object of the tool that edits it, passed over as a page's is; at the top only |
 
 The parameters of the library's draws. A name alone is a colour, said by its name in `"colors"`; ° marks one that
-may be `null`, the colour under the widget (`DGX_UI_PAPER`); `bands` is a list of `[below, colour]`:
+may be `null`, the colour under the widget (`DGX_UI_PAPER`); `bands` is a list of `[below, colour]`. Every colour is
+to be said but the `mark` of a ring: unsaid, it is the second of `"colors"`.
 
 | Draw | Its parameters |
 | ---- | -------------- |
@@ -2307,8 +2345,8 @@ may be `null`, the colour under the widget (`DGX_UI_PAPER`); `bands` is a list o
 | `"radio"` | `mark`; `focused`°; `disabled`; `sign`; `inside`°; `pressed`°; `ink`; `ink_disabled`; `paper`° |
 | `"checkbox"` | `mark`; `focused`°; `disabled`; `sign`; `inside`°; `pressed`°; `ink`; `ink_disabled`; `paper`° |
 | `"level"` | `fill`; `track`°; `from`: `"left"`, `"bottom"`, `"right"`, `"top"`; `bands_by`: `"value"`, `"place"`; `bands` |
-| `"ring"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft`; `buttons` |
-| `"ring_dial"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft`; `buttons` |
+| `"ring"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft`; `buttons`; `mark`; `mark_size` 0…255 |
+| `"ring_dial"` | `fill`; `track`; `paper`°; `width` 0…255; `start` -360…360; `sweep` -360…360; `bands_by`: `"value"`, `"place"`; `bands`; `soft`; `buttons`; `mark`; `mark_size` 0…255 |
 | `"spinner"` | `fill`; `track`; `paper`°; `width` 0…255; `arc` 1…359; `steps` 1…360; `turn_ms` 1…65535; `soft` |
 | `"nine"` | `fill`; `ink`; `pieces`: a name of the program's pictures, 9 of them at least |
 | `"scroll"` | `track`; `knob`; `focused`°; `arrows`°; `width` 0…32 |
@@ -2388,7 +2426,8 @@ static const dgx_ui_params_t dial_described = DGX_UI_PARAMS(dial_params_t, 1u <<
 builder offers it by and a load does not check, the fields, and `behavior`, the behaviour a look of the draw carries,
 a scrolling box's, else `NULL`; `dgx_ui_field_t` is a field: its name in a
 description, the member's, where it lies and what it holds. The macros write one from the member:
-`DGX_UI_COLOR_FIELD`, `DGX_UI_COLOR_OR_UNDER_FIELD`, `DGX_UI_NUMBER_FIELD` with its bounds, `DGX_UI_BOOL_FIELD`,
+`DGX_UI_COLOR_FIELD`, `DGX_UI_COLOR_FIELD_OR` with the index it takes when a description leaves it unsaid,
+`DGX_UI_COLOR_OR_UNDER_FIELD`, `DGX_UI_NUMBER_FIELD` with its bounds, `DGX_UI_BOOL_FIELD`,
 `DGX_UI_WORD_FIELD` with its words, each ended by 0, `DGX_UI_BANDS_FIELD` with the member of the count,
 `DGX_UI_PICTURE_FIELD` with the count of pictures it needs, `DGX_UI_PART_FIELD` with the part of the library true
 names, over

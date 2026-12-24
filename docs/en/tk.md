@@ -173,13 +173,45 @@ The program runs on the computer too, in a window with the display of the board:
 | `label` | `label` | a text, `-text` |
 | `button` | `button` | a button: `-text`, `-image` (a picture of the program's table), `-command` run at each click, `-repeat` to run it again and again while it is held |
 | `checkbutton` | `checkbutton` | a switch: its `-variable` 0 or 1 |
-| `scale` | `scale` | a slider: its `-variable` from `-from` to `-to` (0 to 100) in steps of `-resolution`; with a `-look` that works itself, `ring_dial`, a dial, which holds widgets in its body |
+| `scale` | `scale` | a slider: its `-variable` from `-from` to `-to` (0 to 100) in steps of `-resolution`, fractions too (below); with a `-look` that works itself, `ring_dial`, a dial, which holds widgets in its body |
 | `radiobutton` | `radiobutton` | one of a group that shares a `-variable`: its `-value`, `-text` |
 | `progressbar` | `ttk::progressbar` | a value shown and never moved by the finger: its `-variable` from `-from` to `-to`, a bar, or a ring by `-look`, which holds widgets in its body |
 | `chart` | none | a chart of the script's values with axes and a legend: `-count`, `-series`, `-mode`; `push` and `clear` (below) |
 | `toplevel` | `toplevel` | a page of its own, not shown till `wm deiconify` |
 | `destroy` | `destroy` | a widget and everything in it taken away, their paths too |
 | `page` | | a page of JSON of the builder, loaded as dgx-ui loads one |
+
+The numbers of `scale` and `progressbar` may be fractions, as in Tk:
+
+```tcl
+set wanted 21.5
+set room 23.47
+scale .dial -look dial -variable wanted -from 16 -to 31 -resolution 0.5
+progressbar -look ring -variable room -from 16 -to 31
+```
+
+The finger moves the dial by half a degree, and `wanted` is then 22.0, a fraction, or a whole number when `-from` and
+`-resolution` are whole. A value the script writes between two steps is shown at the nearest one, and the variable stays
+as it was written. A scale has at most 32767 steps; more is an error, which says so. `progressbar` has no steps: it shows
+23.47 where it is, and its range may be as large as a float holds. The bands of colour of a look are given in the units of
+the variable.
+
+A dial or a ring may show a second variable as a dot on the ring, `-mark`: the temperature in the room beside the one
+asked for.
+
+![A dial set to 22 degrees with a light dot on the rest of its ring, at 23.5: the temperature in the room](../images/dial-mark.png)
+
+```tcl
+set wanted 22
+set room ""
+scale .dial -look dial -variable wanted -mark room -from 16 -to 31 -width 80 -height 80
+set room 23.5
+```
+
+The dot stands on the scale of `-from` and `-to` where the number is, fractions too, and at the nearer end when it is
+outside. While the variable holds no number, as before the first reading of the sensor, there is no dot. The finger
+never moves it. Its colour and its size are `"mark"` and `"mark_size"` of the look. A slider and a bar have no ring to
+show it on, and `-mark` is an error there.
 
 Every command that makes a widget takes:
 

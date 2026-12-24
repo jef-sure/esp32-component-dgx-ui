@@ -72,6 +72,15 @@ static inline int32_t dgx_ui_shown_inline(const dgx_ui_node_t *n)
 }
 int32_t dgx_ui_shown(const dgx_ui_node_t *n);
 
+/* where the mark of a widget of DGX_UI_MARKED stands, by the look the mark names; 0 none */
+int dgx_ui_mark_now(const dgx_ui_node_t *n);
+
+/* its mark is not where it was drawn: one test of a flag for a widget that has none */
+__attribute__((always_inline)) static inline bool dgx_ui_mark_moved(const dgx_ui_node_t *n)
+{
+    return (n->widget->flags & DGX_UI_MARKED) && dgx_ui_mark_now(n) != n->state_drawn.mark;
+}
+
 /* the user's idle (dgx_ui_idle.c), named by dgx_ui_idle(): the input calls and dgx_ui_time() reach it only through this
    pointer, so a program that names none carries its tests alone. An input of a kind below, at ms (0: none known), the
    pointer's state for the finger, the pad's buttons held, which it may take away while they are spent; true: the

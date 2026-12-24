@@ -136,6 +136,14 @@ static bool same_chart(const dgx_ui_chart_t *a, const dgx_ui_chart_t *b)
     return true;
 }
 
+/* what "own" holds: a ring's mark, on the same place and range, or a chart */
+static bool same_own(const dgx_ui_widget_t *a, const dgx_ui_widget_t *b)
+{
+    if (!(a->flags & DGX_UI_MARKED)) return same_chart(a->own, b->own);
+    const dgx_ui_mark_t *x = a->own, *y = b->own;
+    return x && y && x->value && x->value == y->value && x->min == y->min && x->max == y->max;
+}
+
 static bool same_widget(const dgx_ui_widget_t *loaded, const dgx_ui_widget_t *made, const dgx_ui_text_style_t *default_style)
 {
     const dgx_ui_widget_t *a = loaded, *b = made;
@@ -143,7 +151,7 @@ static bool same_widget(const dgx_ui_widget_t *loaded, const dgx_ui_widget_t *ma
     const bool own_offsets = (a->flags & DGX_UI_SCROLL) && a->value && b->value && !named_place(a->value) && !named_place(b->value) && !*a->value && !*b->value;
     if (a->kind != b->kind || a->flags != b->flags || a->pad != b->pad || a->gap != b->gap || a->at_x != b->at_x || a->at_y != b->at_y || a->want_w != b->want_w ||
         a->want_h != b->want_h || a->min != b->min || a->max != b->max || a->step != b->step || a->tag != b->tag || a->state.bits != b->state.bits || (a->value != b->value && !own_offsets) ||
-        a->picture != b->picture || a->look != b->look || a->take != b->take || a->on_event != b->on_event || a->ctx != b->ctx || !same_chart(a->own, b->own) || !a->text != !b->text)
+        a->picture != b->picture || a->look != b->look || a->take != b->take || a->on_event != b->on_event || a->ctx != b->ctx || !same_own(a, b) || !a->text != !b->text)
         return false;
     if (!a->text) return true;
     const bool same_style = a->text->style == b->text->style || (default_style && b->text->style == default_style && a->text->style == styles[0].style);

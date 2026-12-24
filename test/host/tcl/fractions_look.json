@@ -1,0 +1,14 @@
+{
+  "dgx-ui": 1,
+  "name": "fractions_look",
+  "colors": {"paper": "#12161e", "ink": "#e8e8de", "fill": "#2c3c56", "border": "#44556a", "accent": "#f0a03c", "cool": "#1e88e5", "warm": "#2e9e6b"},
+  "styles": {"text": {"fonts": ["text"], "flags": ["middle"]}},
+  "looks": {
+    "slider": {"draw": "slider", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border", "track_h": 6}},
+    "level": {"draw": "level", "params": {"fill": "accent", "track": "fill", "from": "left"}},
+    "dial": {"draw": "ring_dial", "params": {"fill": "accent", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true, "buttons": true, "bands_by": "value", "bands": [[200, "cool"], [250, "warm"]]}},
+    "dial_units": {"draw": "ring_dial", "params": {"fill": "accent", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true, "buttons": true, "bands_by": "value", "bands": [[20, "cool"], [25, "warm"]]}},
+    "ring": {"draw": "ring", "params": {"mark": "border", "mark_size": 9, "fill": "accent", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true, "bands_by": "place", "bands": [[200, "cool"], [250, "warm"]]}},
+    "ring_units": {"draw": "ring", "params": {"mark": "border", "mark_size": 9, "fill": "accent", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true, "bands_by": "place", "bands": [[20, "cool"], [25, "warm"]]}}
+  }
+}

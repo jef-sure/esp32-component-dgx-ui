@@ -84,7 +84,8 @@ What the [README](../../README.md#features) says in short, in full. What each pa
   line, and `dgx_ui_enable_tag()` turns every button of a command off and on.
 - **Scales** that show a value: a level bar and a ring scale, each with bands of colour, drawn by the library in
   whole pixels, with no memory for pixels. A spinner, an arc that turns by itself for a wait, is the ring's too, and
-  so is `dgx_ui_look_ring_dial`: a ring scale with - and + in its gap, its value set by a finger on the ring.
+  so is `dgx_ui_look_ring_dial`: a ring scale with - and + in its gap, its value set by a finger on the ring. A second
+  value may stand on either as a dot: the temperature in the room on the dial of the one asked for.
 - **Charts**: series of the program's values, lines, smooth curves or bars, over a grid, with the axes' marks and a
   legend of the series' names ([`dgx_ui_chart.h`](api.md#dgx_ui_charth)); the series are the page's, the values the
   program's, pushed in the task that owns the tree, and only the columns a new value takes are drawn again.
@@ -505,7 +506,8 @@ covers; a dialog or a list leaves the tree under it seen. See
 | the statistics of painting, when the program names them | about 1.8 KB for the measured pass and its line, and 104 bytes<!-- sizeof dgx_ui_paint_stats_t --> of the program's RAM |
 | a picture button, when a widget names the look | about 0.8 KB beside buttons with a text and pictures; 2.8 KB in a program with no picture yet, the drawing of pictures coming with it |
 | a level bar, when a widget names the look | about 0.9 KB |
-| a ring scale, when a widget names the look | about 3.8 KB |
+| a ring scale, when a widget names the look | about 4.2 KB |
+| a mark on a ring scale, when a widget has one | about 1.4 KB |
 | soft edges of a ring scale, when its look names them | about 1.7 KB |
 | a checkbox or radio buttons, when a widget names the look | about 1.9 KB for a checkbox, 1.7 KB for radio buttons; both, 2.1 KB |
 | the frame of the focus, once in a program that names the look of a button, a dropdown, a radio button or a checkbox | about 0.5 KB |

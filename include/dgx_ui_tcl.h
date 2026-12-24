@@ -51,10 +51,15 @@ typedef struct dgx_ui_tcl_binding_t {
     struct dgx_ui_tcl_binding_t *next;
     dgx_ui_tcl_t                *set;
     dgx_tcl_var_t                var;   ///< kept and watched while a widget shows it
-    int32_t                      value; ///< where the widgets' value points
+    int32_t                      value; ///< where the widgets' value points; of a fraction the nearest whole number
+    float                        number; ///< the variable's value as it is, for the widgets that count steps
+    bool                         known; ///< the variable has a number: without one a mark of it is not shown
     int                          users; ///< the widgets that show it
     char                         name[]; ///< its name, without a leading ::
 } dgx_ui_tcl_binding_t;
+
+/** The numbers of a scale or a progressbar, -from, -to and -resolution, and how its value counts them. The set's own. */
+typedef struct dgx_ui_tcl_steps_t dgx_ui_tcl_steps_t;
 
 /** A widget a script made: what the tree points to, and what the commands keep of it. The set's own. */
 typedef struct dgx_ui_tcl_widget_t {
@@ -63,6 +68,7 @@ typedef struct dgx_ui_tcl_widget_t {
     char                       *text;     ///< the bytes of the text box, box.size of them
     int32_t                     offset;   ///< a scrolling box's offset
     dgx_ui_tcl_binding_t       *binding;  ///< -variable; NULL when none
+    dgx_ui_tcl_steps_t         *steps;    ///< a scale's or a progressbar's numbers; NULL for any other
     dgx_tcl_value_t             command;  ///< -command, a script or a callback kept; the empty string when none
     char                       *path;     ///< its path, NULL when it has none
     void                       *chart;    ///< a chart's values, series and names, one block; NULL for any other

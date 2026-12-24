@@ -399,7 +399,8 @@ static const struct {
                   {DGX_UI_RELATIVE, "DGX_UI_RELATIVE"},             {DGX_UI_DRAG, "DGX_UI_DRAG"},         {DGX_UI_CANVAS, "DGX_UI_CANVAS"},
                   {DGX_UI_REST, "DGX_UI_REST"},               {DGX_UI_REPEAT, "DGX_UI_REPEAT"},     {DGX_UI_PERCENT_X, "DGX_UI_PERCENT_X"},
                   {DGX_UI_PERCENT_Y, "DGX_UI_PERCENT_Y"},     {DGX_UI_PERCENT_W, "DGX_UI_PERCENT_W"}, {DGX_UI_PERCENT_H, "DGX_UI_PERCENT_H"},
-                  {DGX_UI_PERCENT_PAD, "DGX_UI_PERCENT_PAD"}, {DGX_UI_PERCENT_GAP, "DGX_UI_PERCENT_GAP"}, {DGX_UI_SCROLL, "DGX_UI_SCROLL"}};
+                  {DGX_UI_PERCENT_PAD, "DGX_UI_PERCENT_PAD"}, {DGX_UI_PERCENT_GAP, "DGX_UI_PERCENT_GAP"}, {DGX_UI_SCROLL, "DGX_UI_SCROLL"},
+                  {DGX_UI_MARKED, "DGX_UI_MARKED"}};
 static const char *const kind_words[] = {
     [DGX_UI_BOX] = "DGX_UI_BOX",       [DGX_UI_FRAME] = "DGX_UI_FRAME",   [DGX_UI_LABEL] = "DGX_UI_LABEL",   [DGX_UI_PICTURE] = "DGX_UI_PICTURE",
     [DGX_UI_ICON] = "DGX_UI_ICON",     [DGX_UI_LIST] = "DGX_UI_LIST",     [DGX_UI_SWITCH] = "DGX_UI_SWITCH", [DGX_UI_SLIDER] = "DGX_UI_SLIDER",
@@ -836,13 +837,20 @@ static void write_c(const dgx_ui_t *ui, int root, const char *directory, const c
     }
     if (offsets) out(&c_file, "static int32_t          %s_offsets[%d];\n", prefix, offsets);
     offsets    = 0;
-    int charts = 0;
+    int charts = 0, marks = 0;
+    /* the marks of the rings, each its place among the values ("mark") */
+    for (int at = 0, mark = 0; at < laid; ++at) {
+        const dgx_ui_widget_t *w = dgx_ui_node(ui, order[at])->widget;
+        if (w->flags & DGX_UI_MARKED)
+            out(&c_file, "static const dgx_ui_mark_t %s_mark_%d = DGX_UI_RING_MARK(%s, 0, 0);\n", prefix, mark++,
+                c_of(T_VALUE, (uintptr_t)((const dgx_ui_mark_t *)w->own)->value, (uintptr_t)value_stand, sizeof *value_stand));
+    }
     /* the charts: their series and the values' context, as the loader laid them ("data", "series") */
     static const char *const series_kinds[] = {"DGX_CHART_LINE", "DGX_CHART_CURVE", "DGX_CHART_BARS"};
     for (int at = 0, chart = 0; at < laid; ++at) {
         const dgx_ui_widget_t *w = dgx_ui_node(ui, order[at])->widget;
         const dgx_ui_chart_t  *c = w->own;
-        if (!c) continue;
+        if (!c || (w->flags & DGX_UI_MARKED)) continue;
         out(&c_file, "static const dgx_ui_chart_series_t %s_series_%d[%d] = {\n", prefix, chart, c->series_count);
         for (int k = 0; k < c->series_count; ++k) {
             const dgx_ui_chart_series_t *se = &c->series[k];
@@ -899,7 +907,7 @@ static void write_c(const dgx_ui_t *ui, int root, const char *directory, const c
         }
         if ((w->flags & DGX_UI_SCROLL) && w->value && ((uintptr_t)w->value < (uintptr_t)value_stand || (uintptr_t)w->value >= (uintptr_t)(value_stand + tables[T_VALUE].count)))
             out(&c_file, ", .value = &%s_offsets[%d]", prefix, offsets++);
-        else if (w->own) out(&c_file, ", .value = &((dgx_ui_chart_data_t *)(%s))->version", c_of(T_CTX, (uintptr_t)((const dgx_ui_chart_t *)w->own)->data, (uintptr_t)ctx_stand, 1));
+        else if (w->own && !(w->flags & DGX_UI_MARKED)) out(&c_file, ", .value = &((dgx_ui_chart_data_t *)(%s))->version", c_of(T_CTX, (uintptr_t)((const dgx_ui_chart_t *)w->own)->data, (uintptr_t)ctx_stand, 1));
         else if (w->value) out(&c_file, ", .value = %s", c_of(T_VALUE, (uintptr_t)w->value, (uintptr_t)value_stand, sizeof *value_stand));
         if (w->picture) out(&c_file, ", .picture = %s", c_of(T_PICTURE, (uintptr_t)w->picture, (uintptr_t)picture_stand, sizeof *picture_stand));
         if (w->text) out(&c_file, ", .text = &%s_texts[%d]", prefix, text_of[at]);
@@ -911,7 +919,8 @@ static void write_c(const dgx_ui_t *ui, int root, const char *directory, const c
             if (dgx_ui_node(again, order[at])->widget->ctx != w->ctx) out(&c_file, ", .ctx = %s", c_of(T_CTX, (uintptr_t)w->ctx, (uintptr_t)ctx_stand, 1));
             else out(&c_file, ", .ctx = (void *)(intptr_t)%d", (int)(intptr_t)w->ctx);
         }
-        if (w->own) out(&c_file, ", .own = (void *)&%s_chart_%d", prefix, charts++);
+        if (w->flags & DGX_UI_MARKED) out(&c_file, ", .own = (void *)&%s_mark_%d", prefix, marks++);
+        else if (w->own) out(&c_file, ", .own = (void *)&%s_chart_%d", prefix, charts++);
         out(&c_file, "},\n");
     }
     out(&c_file, "};\nstatic const int16_t %s_parents[%d] = {", prefix, laid);

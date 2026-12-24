@@ -100,6 +100,7 @@ typedef struct dgx_ui_bits_t {
 /** @brief The state of a widget as it was last drawn: its bits and its value. */
 typedef struct dgx_ui_state_t {
     uint8_t bits;  ///< DGX_UI_HIDDEN, DGX_UI_DISABLED, DGX_UI_FOCUSED, DGX_UI_PRESSED
+    uint16_t mark; ///< where its mark was drawn, as dgx_ui_mark_of() says it; 0 none
     int32_t value; ///< the value of a control as it was last drawn
 } dgx_ui_state_t;
 
@@ -152,6 +153,8 @@ enum {
                                    ///< offset in pixels in its place (value), drawn by a look of scrolling
                                    ///< (dgx_ui_look_scroll, below); the column ends 32767 pixels below the screen's top,
                                    ///< the rows past it over each other at its end
+    DGX_UI_MARKED      = 1u << 15, ///< a widget of DGX_UI_OWN: its own is a dgx_ui_mark_t, a second value its look shows
+                                   ///< beside its first (a ring scale's and a dial's mark on the ring)
 };
 
 /*
@@ -344,6 +347,39 @@ static inline void dgx_ui_picture_size(const dgx_ui_picture_t *p, int *w, int *h
 }
 
 /**
+ * @brief A second value of a widget of DGX_UI_OWN, shown as a mark beside the first: the temperature in the room on the
+ * dial of the one asked for. The widget's own names it, with DGX_UI_MARKED among its flags:
+ *
+ *     static int32_t             wanted = 21, room_tenths = 234;
+ *     static const dgx_ui_mark_t room   = DGX_UI_RING_MARK(&room_tenths, 160, 310); // 16 to 31 degrees in tenths
+ *     static const dgx_ui_widget_t dial = {.kind = DGX_UI_OWN, .flags = DGX_UI_MARKED, .min = 16, .max = 31, .value = &wanted,
+ *                                          .look = &dgx_ui_look_ring_dial, .own = (void *)&room};
+ *
+ * The place is the program's memory, written as a value's is: the next pass draws the mark where it is now. The finger
+ * and the keys never change it. A value outside the range stands at the nearer end; DGX_UI_NO_MARK there shows none.
+ *
+ * What draws it is named by the mark itself, so a program that shows none carries none of it: a ring's dot by
+ * DGX_UI_RING_MARK() (dgx_ui_paint.h). A look of the program's own that draws a mark of its own names a
+ * dgx_ui_mark_look_t with `of` alone, dgx_ui_mark_of, and asks it where the mark stands.
+ */
+typedef struct dgx_ui_mark_look_t {
+    int (*of)(const struct dgx_ui_node_t *node); ///< dgx_ui_mark_of(): asked at every pass whether the mark moved
+    const struct dgx_ui_ring_dot_t *dot;         ///< the library's, how a ring draws it; NULL in the program's own
+} dgx_ui_mark_look_t;
+
+typedef struct dgx_ui_mark_t {
+    const int32_t *value;    ///< where the second value lives
+    int16_t        min, max; ///< its range, which lies along all of the widget's; max not above min: the widget's own
+    const dgx_ui_mark_look_t *look; ///< what draws it, &dgx_ui_ring_mark on a ring; NULL: it is not shown
+} dgx_ui_mark_t;
+
+/** In the place of a mark: no mark is shown, as before the first reading of a sensor. */
+#define DGX_UI_NO_MARK INT32_MIN
+
+/** The end of the range as dgx_ui_mark_of() says it. */
+enum { DGX_UI_MARK_END = 32768 };
+
+/**
  * @brief A text box: the string of a widget and how it is laid. Made by dgx_ui_text.h; the core reads its height.
  */
 typedef struct dgx_ui_textbox_t dgx_ui_textbox_t;
@@ -384,7 +420,7 @@ typedef struct dgx_ui_widget_t {
         or a key in the widget's place, dgx_ui_value_of(node) (a slider moved, a list's row taken); valid while the widget is in the tree */
     void (*on_event)(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx);
     void *ctx;                     ///< for on_event()
-    void *own;                     ///< OWN: its data
+    void *own;                     ///< OWN: its data; with DGX_UI_MARKED a dgx_ui_mark_t
 } dgx_ui_widget_t;
 
 /**
@@ -428,6 +464,10 @@ _Static_assert(sizeof(dgx_ui_node_t) == 28, "the node of a widget is 28 bytes of
  * changes it; its look tells it in the log, once a look.
  */
 int32_t dgx_ui_value_of(const dgx_ui_node_t *node);
+
+/** @brief Where the mark of a widget's node stands in its range: 1 at the range's start to DGX_UI_MARK_END at its end; 0
+ * with no mark: a widget not of DGX_UI_MARKED, or DGX_UI_NO_MARK in the mark's place. */
+int dgx_ui_mark_of(const dgx_ui_node_t *node);
 
 /** @brief Whether a RADIO's node is chosen: its place holds its number, step. One of no place is not. */
 static inline bool dgx_ui_radio_chosen(const dgx_ui_node_t *node)

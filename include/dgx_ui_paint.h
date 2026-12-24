@@ -483,6 +483,11 @@ extern const dgx_ui_look_t dgx_ui_look_level;
  * outside the sweep, and around the ring and inside it, is `paper`, laid less the widget's children: widgets stand
  * inside the ring as in a box. A program's own look of this draw whose `paper` is an index names the same index as
  * its look's `fill`, so that its children's paper is the ring's.
+ *
+ * A widget of DGX_UI_MARKED shows its second value (dgx_ui_mark_t) as a round dot over the ring, in the middle of its
+ * width, at the angle the arc would end at for that value. A dot wider than the ring stands with its edge on the outer
+ * circle and reaches inside, under the children. When only the mark moved, only the places it left and came to are
+ * written.
  */
 typedef struct dgx_ui_ring_look_t {
     uint8_t              fill, track; ///< the arc up to the value, with no bands or past the last band; the rest of the ring
@@ -496,6 +501,8 @@ typedef struct dgx_ui_ring_look_t {
     const struct dgx_ui_ring_soft_t *soft; ///< NULL, hard edges; &dgx_ui_ring_soft, soft ones (below)
     bool                 buttons;     ///< round buttons - and + in the gap of the sweep, by its start and its end, a dial's: the
                                       ///< face `track` and the sign `fill`, the two the other way round while held
+    uint8_t              mark;        ///< the mark of a widget of DGX_UI_MARKED (dgx_ui_mark_t): the colour of its dot
+    uint8_t              mark_size;   ///< the dot's width in points; 0: half of the ring's, 4 points at least
 } dgx_ui_ring_look_t;
 
 /**
@@ -512,10 +519,17 @@ typedef struct dgx_ui_ring_look_t {
 typedef struct dgx_ui_ring_soft_t dgx_ui_ring_soft_t;
 extern const dgx_ui_ring_soft_t dgx_ui_ring_soft;
 
+/** The dot of a mark on a ring scale and a dial, the look of a dgx_ui_mark_t; a program that names it not carries none
+ * of it. */
+extern const dgx_ui_mark_look_t dgx_ui_ring_mark;
+
+/** A mark shown so: the place of its value and its range, 0 and 0 for the widget's own. */
+#define DGX_UI_RING_MARK(place, lowest, highest) {.value = (place), .min = (lowest), .max = (highest), .look = &dgx_ui_ring_mark}
+
 /**
  * The look of a ring scale, `dgx_ui_look_ring`: of the colours 3 the arc, 2 the rest of the ring, the paper what lies
- * under the widget, 3 points wide, from -135 over 270, on a widget of DGX_UI_OWN with no behaviour, children inside it
- * as in a column or a row. Every pixel of the box once, its children's too; when only its value changed, only the
+ * under the widget, 3 points wide, from -135 over 270, a mark of 1, on a widget of DGX_UI_OWN with no behaviour,
+ * children inside it as in a column or a row. Every pixel of the box once, its children's too; when only its value changed, only the
  * pixels of the arc whose colour changed are written. A child hidden, shown or moved draws the ring whole with its
  * children. A program that names it not carries none of it.
  */

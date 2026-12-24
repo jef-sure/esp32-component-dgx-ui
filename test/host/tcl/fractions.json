@@ -1,0 +1,19 @@
+{
+  "dgx-ui": 1,
+  "name": "fractions",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "pad": 8,
+    "gap": 8,
+    "children": [
+      {"kind": "slider", "id": "slider", "value": "wanted", "min": 160, "max": 310, "step": 5, "want": ["100%", 24]},
+      {"kind": "own", "look": "level", "value": "part", "max": 100, "want": [0, 6]},
+      {"kind": "own", "look": "level", "value": "bytes", "max": 100, "want": [0, 6]},
+      {"kind": "box", "flags": ["row", "rest"], "gap": 8, "children": [
+        {"kind": "own", "id": "dial", "look": "dial", "value": "wanted", "mark": "outside", "min": 160, "max": 310, "step": 5, "flags": ["rest", "stretch"]},
+        {"kind": "own", "look": "ring", "value": "room", "mark": "wanted", "min": 160, "max": 310, "flags": ["rest", "stretch"]}
+      ]}
+    ]
+  }
+}

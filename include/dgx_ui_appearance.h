@@ -72,7 +72,8 @@ extern "C" {
 
 /** What a field of a draw's parameters holds, and how a description writes it. */
 enum {
-    DGX_UI_FIELD_COLOR,          ///< a colour's name: its index, a uint8_t
+    DGX_UI_FIELD_COLOR,          ///< a colour's name: its index, a uint8_t; when `high` is 1 it may be left unsaid, and is
+                                 ///< the index `low`, the colour of that place in the appearance
     DGX_UI_FIELD_COLOR_OR_UNDER, ///< the same, or null: DGX_UI_PAPER, what lies under the widget
     DGX_UI_FIELD_NUMBER,         ///< an integer within low..high, the member of 1, 2 or 4 bytes
     DGX_UI_FIELD_BOOL,           ///< true or false, a bool
@@ -124,6 +125,7 @@ typedef struct dgx_ui_params_t {
     {.name = #member, .offset = offsetof(type, member), .count_offset = 0, .kind = (field_kind), .size = sizeof(((type *)0)->member), \
      .low = (lowest), .high = (highest), .words = (field_words)}
 #define DGX_UI_COLOR_FIELD(type, member)               DGX_UI_FIELD_OF(type, member, DGX_UI_FIELD_COLOR, 0, 0, NULL)
+#define DGX_UI_COLOR_FIELD_OR(type, member, unsaid)    DGX_UI_FIELD_OF(type, member, DGX_UI_FIELD_COLOR, unsaid, 1, NULL)
 #define DGX_UI_COLOR_OR_UNDER_FIELD(type, member)      DGX_UI_FIELD_OF(type, member, DGX_UI_FIELD_COLOR_OR_UNDER, 0, 0, NULL)
 #define DGX_UI_NUMBER_FIELD(type, member, lowest, highest) DGX_UI_FIELD_OF(type, member, DGX_UI_FIELD_NUMBER, lowest, highest, NULL)
 #define DGX_UI_BOOL_FIELD(type, member)                DGX_UI_FIELD_OF(type, member, DGX_UI_FIELD_BOOL, 0, 1, NULL)

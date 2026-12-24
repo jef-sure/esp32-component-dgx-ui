@@ -108,6 +108,8 @@ EVERY = r'''{"tree": {"children": [
   {"kind": "picture", "picture": "DOT", "tick_ms": 2147483647},
   {"kind": "icon", "picture": "dots", "value": "picked", "max": 1, "look": "picture"},
   {"kind": "own", "look": "ring", "value": "volume", "max": 100, "want": [30, 30], "pad": 5, "children": [{"kind": "box", "look": null}]},
+  {"kind": "own", "look": "ring", "mark": "picked", "want": [30, 30]},
+  {"kind": "own", "look": "ring", "value": "picked", "mark": "volume", "min": -5, "max": 9, "want": [30, 30]},
   {"kind": "button", "picture": "dot", "look": "picture_button", "on_event": "page", "ctx": "settings", "id": "go", "state": ["hidden"]},
   {"kind": "button", "text": "Save \"q\"??= \\", "on_event": "SAVED", "ctx": "other"},
   {"kind": "own", "look": "chart", "data": "day", "step": 2, "want": [0, 40], "series": [{"name": "Temp \"t\"", "kind": "curve", "area": true,

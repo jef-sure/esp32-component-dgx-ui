@@ -343,8 +343,11 @@ static bool fields_said(appearance_load_t *A, const dgx_ui_params_t *described, 
     const int count = described ? described->field_count : 0;
     for (int k = 0; k < count; ++k) {
         const dgx_ui_field_t *field = &described->fields[k];
-        /* a colour, a font, a style's variants and pictures must be said: one forgotten would draw nothing, with no word */
-        if (!(said & 1u << k) && (field->kind <= DGX_UI_FIELD_COLOR_OR_UNDER || (field->kind == DGX_UI_FIELD_FONT && field->high != 1) ||
+        /* a colour, a font, a style's variants and pictures must be said: one forgotten would draw nothing, with no word;
+           a colour that may be left unsaid is then the one its field names */
+        const bool unsaid = !(said & 1u << k), spare = field->kind == DGX_UI_FIELD_COLOR && field->high == 1;
+        if (unsaid && spare && base) put_number(base, field, field->low);
+        if (unsaid && !spare && (field->kind <= DGX_UI_FIELD_COLOR_OR_UNDER || (field->kind == DGX_UI_FIELD_FONT && field->high != 1) ||
                                   field->kind == DGX_UI_FIELD_VARIANTS ||
                                   field->kind == DGX_UI_FIELD_PICTURE))
             return fail(A, DGX_UI_LOAD_MISSING, object, field->name);

@@ -4,6 +4,8 @@
  * values' version and its own the chart; the need counted as the load lays. Refused: series with no data and data with
  * no series, a "value" beside them, either on another kind, a page's tree as the values, no series or more than
  * DGX_UI_CHART_MOST, a key of a series unknown or twice, a kind unknown, decimals past 9, a string of the wrong type.
+ * And a ring's "mark", the other thing "own" holds: a value by its name, on the widget's range; refused beside a chart,
+ * on another kind, and by a name the values have not.
  */
 #include <string.h>
 
@@ -17,10 +19,10 @@ static dgx_ui_chart_data_t day = DGX_UI_CHART_DATA(8, temperature, rain);
 static dgx_ui_node_t       page_nodes[2];
 static dgx_ui_t            page;
 
-static const dgx_ui_look_name_t    looks[]    = {DGX_UI_LOOK_NAME(chart)};
+static const dgx_ui_look_name_t    looks[]    = {DGX_UI_LOOK_NAME(chart), DGX_UI_LOOK_NAME(ring)};
 static const dgx_ui_value_name_t   values[]   = {{"other", &other}};
 static const dgx_ui_context_name_t contexts[] = {{"day", &day, false}, {"settings", &page, true}};
-static const dgx_ui_load_names_t   names      = {.looks = looks, .look_count = 1, .values = values, .value_count = 1, .contexts = contexts, .context_count = 2};
+static const dgx_ui_load_names_t   names      = {.looks = looks, .look_count = 2, .values = values, .value_count = 1, .contexts = contexts, .context_count = 2};
 
 static dgx_ui_node_t nodes[8];
 static dgx_ui_t      tree;
@@ -92,6 +94,18 @@ int main(void)
     CHECK(refused(TOP("{\"kind\": \"own\", \"look\": \"chart\", \"data\": \"day\", \"series\": [{\"name\": 5}]}"), DGX_UI_LOAD_SYNTAX, NULL));
     CHECK(refused(TOP("{\"kind\": \"own\", \"look\": \"chart\", \"data\": \"day\", \"series\": [{\"area\": 1}]}"), DGX_UI_LOAD_SYNTAX, NULL));
     CHECK(refused(TOP("{\"kind\": \"own\", \"look\": \"chart\", \"data\": \"day\", \"series\": {}}"), DGX_UI_LOAD_SYNTAX, NULL));
+    const int ring = load(TOP("{\"kind\": \"own\", \"look\": \"ring\", \"flags\": [\"stretch\"], \"mark\": \"other\", \"min\": 10, \"max\": 20}"), &code, name);
+    CHECK(ring >= 0);
+    w = dgx_ui_widget(&tree, ring);
+    const dgx_ui_mark_t *mark = w->own;
+    CHECK(w->flags == (DGX_UI_STRETCH | DGX_UI_MARKED) && !w->value && mark && mark->value == &other && mark->min == mark->max);
+    CHECK((const uint8_t *)mark >= room && (const uint8_t *)(mark + 1) <= room + sizeof room);
+    other = 15;
+    CHECK(dgx_ui_mark_of(dgx_ui_node(&tree, ring)) == 1 + 32767 / 2);
+    dgx_ui_free(&tree);
+    CHECK(refused(TOP("{\"kind\": \"own\", \"look\": \"chart\", \"data\": \"day\", \"mark\": \"other\", \"series\": [{}]}"), DGX_UI_LOAD_FIELD, "mark"));
+    CHECK(refused(TOP("{\"kind\": \"slider\", \"look\": \"ring\", \"mark\": \"other\"}"), DGX_UI_LOAD_FIELD, "mark"));
+    CHECK(refused(TOP("{\"kind\": \"own\", \"look\": \"ring\", \"mark\": \"nobody\"}"), DGX_UI_LOAD_UNKNOWN, "nobody"));
     dgx_ui_free(&page);
     CHECK_DONE();
 }

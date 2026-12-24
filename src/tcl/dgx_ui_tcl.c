@@ -9,6 +9,7 @@
  */
 #include "dgx_ui_tcl.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -48,6 +49,7 @@ enum {
     O_SERIES,
     O_MODE,
     O_STEP,
+    O_MARK,
 };
 #define PLACE  O_WIDTH, O_HEIGHT, O_REST, O_STRETCH, O_HIDDEN, O_DISABLED, O_IN, O_ID
 #define FACE   O_STYLE, O_LOOK
@@ -57,8 +59,8 @@ static const uint8_t box_options[]              = {PLACE, FACE, HOLDER, O_ROW, O
 static const uint8_t label_options[]            = {PLACE, FACE, O_TEXT};
 static const uint8_t button_options[]           = {PLACE, FACE, O_TEXT, O_REPEAT, O_IMAGE, O_COMMAND};
 static const uint8_t checkbutton_options[]      = {PLACE, FACE, O_VARIABLE, O_COMMAND};
-static const uint8_t progressbar_options[]      = {PLACE, FACE, HOLDER, O_VARIABLE, O_FROM, O_TO, O_ROW, O_COLUMN};
-static const uint8_t scale_options[]            = {PLACE, FACE, HOLDER, O_VARIABLE, O_FROM, O_TO, O_RESOLUTION, O_COMMAND, O_ROW, O_COLUMN};
+static const uint8_t progressbar_options[]      = {PLACE, FACE, HOLDER, O_VARIABLE, O_FROM, O_TO, O_MARK, O_ROW, O_COLUMN};
+static const uint8_t scale_options[]            = {PLACE, FACE, HOLDER, O_VARIABLE, O_FROM, O_TO, O_RESOLUTION, O_COMMAND, O_MARK, O_ROW, O_COLUMN};
 static const uint8_t radiobutton_options[]      = {PLACE, FACE, O_TEXT, O_VARIABLE, O_VALUE, O_COMMAND};
 static const uint8_t chart_options[]            = {PLACE, FACE, O_COUNT, O_SERIES, O_MODE, O_STEP, O_FROM, O_TO};
 static const uint8_t chart_configure_options[]  = {PLACE, FACE, O_STEP, O_FROM, O_TO};
@@ -72,8 +74,11 @@ typedef struct {
     uint32_t         given;
     dgx_tcl_str_t    width, height, style, look, pad, gap, text, image, id;
     bool             rest, stretch, hidden, disabled, scroll, repeat, row, column;
-    int32_t          from, to, resolution, number;
+    float            from, to, resolution;
+    int32_t          number;
+    bool             numbered;   ///< a scale or a progressbar: from, to and resolution are its steps'
     dgx_tcl_var_t    variable;
+    dgx_tcl_var_t    mark;       ///< a second variable, a dot on a ring
     dgx_tcl_value_t  command;    ///< a script's, or a callback's when calls_back
     dgx_ui_tcl_widget_t *in;     ///< -in: the box to make it in
     bool             calls_back;
@@ -172,6 +177,93 @@ static const char *kind_word(int kind)
     }
 }
 
+/*
+ * The numbers of a scale and of a progressbar. The core's widget holds its range in int16_t and its value in int32_t.
+ * A scale of whole numbers within them has them there as they are, its value the variable's. Any other scale counts:
+ * its value is the number of the step from -from, of -resolution each, 21.5 from 16 by 0.5 the 11th, and the variable
+ * is written from + step x resolution. A progressbar, which no finger moves, counts parts of its range as fine as the
+ * widget holds, so a whole number stands where it stood in a range of whole numbers.
+ */
+struct dgx_ui_tcl_steps_t {
+    float                from, to, resolution; /* as the script said them; a resolution of 0: 1 */
+    float                step;                 /* what one step adds */
+    float                parts;                /* a power of ten, 1 to 10^6: every step is a whole number of 1/parts; 0: no such */
+    int32_t              at;                   /* the step shown, the widget's value */
+    bool                 counted;              /* the value is the number of a step */
+    const dgx_ui_look_t *look;                 /* the look the script named, whose bands are values */
+    struct banded_t     *banded;               /* that look with its bands in steps; NULL: it has none, or the values are the steps */
+    dgx_ui_tcl_binding_t *marked;              /* -mark; NULL when none */
+    int32_t              mark_at;              /* its place between from and to, in MARK_PARTS, or DGX_UI_NO_MARK */
+    dgx_ui_mark_t        mark;                 /* the widget's own */
+};
+enum { MARK_PARTS = INT16_MAX };
+
+typedef struct banded_t {
+    dgx_ui_look_t look;
+    union {
+        dgx_ui_level_look_t level;
+        dgx_ui_ring_look_t  ring;
+    } params;
+    dgx_ui_band_t bands[];
+} banded_t;
+
+/* the draws whose looks have bands: named weakly, so that a program without them does not carry them for this */
+extern bool dgx_ui_draw_level(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms) __attribute__((weak));
+extern bool dgx_ui_draw_ring(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms) __attribute__((weak));
+extern bool dgx_ui_draw_ring_dial(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms) __attribute__((weak));
+extern const dgx_ui_mark_look_t dgx_ui_ring_mark __attribute__((weak)); /* and the dot of a mark */
+
+/* the farthest a number of steps goes, far past any range and within int32_t */
+#define STEPS_FAR 1e9f
+
+static bool whole(float number)
+{
+    return fabsf(number) < STEPS_FAR && number == floorf(number);
+}
+
+/* a float's steps, a fraction's error off: 20.000002 is 20, 20.3 is 20 down and 21 up; NaN far below */
+static int32_t steps_down(float steps)
+{
+    if (!(steps > -STEPS_FAR)) return (int32_t)-STEPS_FAR;
+    return steps < STEPS_FAR ? (int32_t)floorf(steps + 0.01f) : (int32_t)STEPS_FAR;
+}
+
+static int32_t steps_up(float steps)
+{
+    return -steps_down(-steps);
+}
+
+static int32_t steps_nearest(float steps)
+{
+    if (!(steps > -STEPS_FAR)) return (int32_t)-STEPS_FAR;
+    return steps < STEPS_FAR ? (int32_t)lroundf(steps) : (int32_t)STEPS_FAR;
+}
+
+static bool counts(const dgx_ui_tcl_widget_t *w)
+{
+    return w->steps && w->steps->counted;
+}
+
+/* the value of a step, the shortest decimal of its digits: 16.7, not 16.700001 */
+static float number_of(const dgx_ui_tcl_steps_t *steps, int32_t at)
+{
+    const float number = steps->from + (float)at * steps->step, parts = number * steps->parts;
+    return steps->parts > 0 && fabsf(parts) < 8388608.0f ? roundf(parts) / steps->parts : number;
+}
+
+/* the value of a widget: what -command, get and the variable have, a whole number or not */
+static float number_shown(const dgx_ui_tcl_widget_t *w, bool *is_whole)
+{
+    *is_whole = !counts(w) || w->steps->parts == 1;
+    if (!w->binding) return 0;
+    return counts(w) ? number_of(w->steps, w->steps->at) : (float)w->binding->value;
+}
+
+static dgx_tcl_status_t write_number(dgx_tcl_t *tcl, dgx_tcl_var_t var, float number, bool is_whole)
+{
+    return is_whole ? dgx_tcl_var_set_int(tcl, var, steps_nearest(number)) : dgx_tcl_var_set_float(tcl, var, number);
+}
+
 /* the finger, or a key, did something to a widget of a script: a value it wrote goes to the -variable, then the
    -command runs, a button's at a click, a callback's with the value as its last word */
 static void told(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
@@ -179,28 +271,64 @@ static void told(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void 
     dgx_ui_tcl_widget_t  *w   = ctx;
     dgx_tcl_t            *tcl = w->set->tcl;
     dgx_ui_tcl_binding_t *b   = w->binding;
-    if (what == DGX_UI_EVENT_CHANGED && b) dgx_tcl_var_set_int(tcl, b->var, b->value);
+    bool                  is_whole;
+    const float           number = number_shown(w, &is_whole);
+    if (what == DGX_UI_EVENT_CHANGED && b) write_number(tcl, b->var, number, is_whole);
     const int  kind = w->widget.kind;
     const bool runs = (what == DGX_UI_EVENT_ACTIVATED && kind == DGX_UI_BUTTON) || (what == DGX_UI_EVENT_CHANGED && kind != DGX_UI_BUTTON);
     if (!runs || !w->commanded) return;
-    if (w->calls_back) dgx_tcl_callback_start(tcl, (dgx_tcl_callback_t){w->command}, b ? b->value : 0);
-    else dgx_tcl_script_start(tcl, (dgx_tcl_script_t){w->command});
+    if (!w->calls_back) dgx_tcl_script_start(tcl, (dgx_tcl_script_t){w->command});
+    else if (is_whole) dgx_tcl_callback_start(tcl, (dgx_tcl_callback_t){w->command}, steps_nearest(number));
+    else dgx_tcl_callback_start_float(tcl, (dgx_tcl_callback_t){w->command}, number);
+}
+
+/* a variable's value read, a whole number or a fraction; one that has none, or no number, keeps what was read before */
+static void read_number(dgx_tcl_t *tcl, dgx_tcl_var_t var, dgx_ui_tcl_binding_t *b)
+{
+    int32_t value;
+    float   number;
+    b->known = true;
+    if (dgx_tcl_var_int(tcl, var, &value) == DGX_TCL_OK) b->value = value, b->number = (float)value;
+    else if (dgx_tcl_var_float(tcl, var, &number) == DGX_TCL_OK) b->value = steps_nearest(number), b->number = number;
+    else b->known = false;
+}
+
+/* where a widget's value lives: the variable's, or its own number of the step */
+static void placed(dgx_ui_tcl_widget_t *w)
+{
+    if (!w->binding) return;
+    if (!counts(w)) {
+        w->widget.value = &w->binding->value;
+        return;
+    }
+    w->steps->at    = steps_nearest((w->binding->number - w->steps->from) / w->steps->step);
+    w->widget.value = &w->steps->at;
+}
+
+/* where a widget's mark stands on its numbers, a fraction as fine as the mark holds; none while its variable has no
+   number */
+static void mark_placed(dgx_ui_tcl_widget_t *w)
+{
+    dgx_ui_tcl_steps_t *steps = w->steps;
+    if (!steps || !steps->marked) return;
+    const float range = steps->to - steps->from;
+    steps->mark_at = !steps->marked->known ? DGX_UI_NO_MARK : range > 0 ? steps_down((steps->marked->number - steps->from) / range * MARK_PARTS) : 0;
 }
 
 /* a script wrote a variable widgets show: they show it at the next paint, which looks at their place */
 static void written(dgx_tcl_t *tcl, dgx_tcl_var_t var, void *ctx)
 {
     dgx_ui_tcl_binding_t *b = ctx;
-    int32_t               value;
-    if (dgx_tcl_var_int(tcl, var, &value) == DGX_TCL_OK) b->value = value;
+    read_number(tcl, var, b);
+    for (dgx_ui_tcl_widget_t *w = b->set->all; w; w = w->next) {
+        if (w->binding == b && b->known && counts(w)) placed(w);
+        if (w->steps && w->steps->marked == b) mark_placed(w);
+    }
 }
 
-/* a widget's -variable let go: the binding goes with its last widget */
-static void unbind(dgx_ui_tcl_widget_t *w)
+/* a binding let go by one of its widgets: it goes with the last */
+static void let_go(dgx_ui_tcl_binding_t *b)
 {
-    dgx_ui_tcl_binding_t *b = w->binding;
-    w->binding              = NULL;
-    w->widget.value         = NULL;
     if (!b || --b->users > 0) return;
     for (dgx_ui_tcl_binding_t **at = &b->set->bindings; *at; at = &(*at)->next)
         if (*at == b) {
@@ -211,37 +339,138 @@ static void unbind(dgx_ui_tcl_widget_t *w)
     free(b);
 }
 
-/* a widget's -variable: the binding of that variable, made with the first widget that shows it; the place of its value
-   the widget's. A variable with no value takes initial, the widget's least, as Tk's checkbutton makes its own */
-static dgx_tcl_status_t bind(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w, dgx_tcl_var_t var, int32_t initial)
+/* a widget's -variable let go */
+static void unbind(dgx_ui_tcl_widget_t *w)
 {
-    dgx_ui_tcl_t *set = w->set;
+    dgx_ui_tcl_binding_t *b = w->binding;
+    w->binding              = NULL;
+    w->widget.value         = NULL;
+    let_go(b);
+}
+
+/* the binding of a variable, made with the first widget that shows it, one user more; NULL: an error in the call */
+static dgx_ui_tcl_binding_t *binding_of(dgx_tcl_call_t *call, dgx_ui_tcl_t *set, dgx_tcl_var_t var)
+{
     dgx_tcl_str_t name;
-    if (dgx_tcl_value_str(call, var.name, &name) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (dgx_tcl_value_str(call, var.name, &name) != DGX_TCL_OK) return NULL;
     if (name.len >= 2 && name.text[0] == ':' && name.text[1] == ':') name.text += 2, name.len -= 2;
     dgx_ui_tcl_binding_t *b = set->bindings;
     while (b && !(strlen(b->name) == name.len && memcmp(b->name, name.text, name.len) == 0)) b = b->next;
     if (!b) {
         b = calloc(1, sizeof *b + name.len + 1);
-        if (!b) return dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+        if (!b) return dgx_tcl_error(call, DGX_TCL_LIT("no memory")), NULL;
         memcpy(b->name, name.text, name.len);
         b->set = set;
         b->var = var;
-        if (dgx_tcl_var_keep(call, &b->var) != DGX_TCL_OK) return free(b), DGX_TCL_ERROR;
-        if (dgx_tcl_var_int(set->tcl, b->var, &b->value) != DGX_TCL_OK) {
-            b->value = initial;
-            dgx_tcl_var_set_int(set->tcl, b->var, initial);
-        }
+        if (dgx_tcl_var_keep(call, &b->var) != DGX_TCL_OK) return free(b), NULL;
+        read_number(set->tcl, b->var, b);
         dgx_tcl_watch(set->tcl, b->var, written, b);
         b->next       = set->bindings;
         set->bindings = b;
     }
-    if (w->binding == b) return DGX_TCL_OK;
     b->users++;
+    return b;
+}
+
+/* a widget's -variable: the place of its value the widget's. A variable with no value takes initial, the widget's
+   least, as Tk's checkbutton makes its own */
+static dgx_tcl_status_t bind(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w, dgx_tcl_var_t var, float initial, bool is_whole)
+{
+    dgx_ui_tcl_binding_t *b = binding_of(call, w->set, var);
+    if (!b) return DGX_TCL_ERROR;
+    if (!b->known && w->binding != b) {
+        b->value = steps_nearest(initial), b->number = initial, b->known = true;
+        write_number(w->set->tcl, b->var, initial, is_whole);
+    }
     unbind(w);
-    w->binding      = b;
-    w->widget.value = &b->value;
+    w->binding = b;
+    placed(w);
     return DGX_TCL_OK;
+}
+
+static bool short_whole(float number)
+{
+    return whole(number) && number >= INT16_MIN && number <= INT16_MAX;
+}
+
+/* a widget's numbers made its range and its step: as they are, or counted */
+static dgx_tcl_status_t ranged(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w)
+{
+    dgx_ui_tcl_steps_t *steps  = w->steps;
+    dgx_ui_widget_t    *v      = &w->widget;
+    const bool          worked = v->kind == DGX_UI_SLIDER || (v->look && v->look->behavior); /* by the finger */
+    const float         range  = steps->to - steps->from;
+    if (worked && short_whole(steps->from) && short_whole(steps->to) && short_whole(steps->resolution)) {
+        steps->counted = false;
+        v->min = (int16_t)steps->from, v->max = (int16_t)steps->to, v->step = (int16_t)steps->resolution;
+        placed(w), mark_placed(w);
+        return DGX_TCL_OK;
+    }
+    const float resolution = steps->resolution > 0 ? steps->resolution : 1;
+    int32_t     most       = 0;
+    if (worked) {
+        if (range > 0) most = steps_down(range / resolution);
+        if (most > INT16_MAX)
+            return dgx_tcl_errorf(call, "more than %d steps of %g from %g to %g: give a larger -resolution", INT16_MAX, (double)resolution,
+                                  (double)steps->from, (double)steps->to);
+        steps->step = resolution;
+    } else {
+        /* a range of whole numbers in a whole number of parts each */
+        if (range > 0) most = whole(range) && range <= INT16_MAX ? (int32_t)range * (INT16_MAX / (int32_t)range) : INT16_MAX;
+        steps->step = most ? range / (float)most : 1;
+    }
+    steps->parts = 0;
+    for (float parts = 1; parts <= 1e6f; parts *= 10) {
+        const float step = resolution * parts, from = steps->from * parts;
+        if (roundf(step) >= 1 && fabsf(step - roundf(step)) < 1e-4f && fabsf(from - roundf(from)) <= fabsf(from) * 2e-7f) {
+            steps->parts = parts;
+            break;
+        }
+    }
+    steps->counted = true;
+    v->min = 0, v->max = (int16_t)most, v->step = 1;
+    placed(w), mark_placed(w);
+    return DGX_TCL_OK;
+}
+
+/* the look of a widget that counts: its bands, which are values, in steps, in a copy of the look the widget's own */
+static dgx_tcl_status_t banded(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w)
+{
+    dgx_ui_tcl_steps_t *steps = w->steps;
+    if (!steps) return DGX_TCL_OK;
+    if (!steps->banded || w->widget.look != &steps->banded->look) steps->look = w->widget.look;
+    const dgx_ui_look_t *look = w->widget.look = steps->look;
+    free(steps->banded), steps->banded = NULL;
+    if (!steps->counted || !look || !look->params) return DGX_TCL_OK;
+    const bool                 level = look->draw == dgx_ui_draw_level, ring = look->draw == dgx_ui_draw_ring || look->draw == dgx_ui_draw_ring_dial;
+    const dgx_ui_level_look_t *of_level = look->params;
+    const dgx_ui_ring_look_t  *of_ring  = look->params;
+    const int                  count    = level ? of_level->band_count : ring ? of_ring->band_count : 0;
+    const dgx_ui_band_t       *bands    = level ? of_level->bands : ring ? of_ring->bands : NULL;
+    if (!count) return DGX_TCL_OK;
+    banded_t *own = malloc(sizeof *own + (size_t)count * sizeof *bands);
+    if (!own) return dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+    own->look = *look;
+    if (level) own->params.level = *of_level, own->params.level.bands = own->bands;
+    else own->params.ring = *of_ring, own->params.ring.bands = own->bands;
+    own->look.params = &own->params;
+    /* a step is in the band when its value is below the band's: below the first step that is not */
+    for (int k = 0; k < count; ++k)
+        own->bands[k] = (dgx_ui_band_t){.below = steps_up(((float)bands[k].below - steps->from) / steps->step), .color = bands[k].color};
+    steps->banded  = own;
+    w->widget.look = &own->look;
+    return DGX_TCL_OK;
+}
+
+/* a look that draws a mark: a ring's or a dial's */
+static bool draws_mark(const dgx_ui_look_t *look)
+{
+    return look && (look->draw == dgx_ui_draw_ring || look->draw == dgx_ui_draw_ring_dial);
+}
+
+static dgx_tcl_status_t no_mark(dgx_tcl_call_t *call)
+{
+    return dgx_tcl_error(call, DGX_TCL_LIT("-mark is a dot on a ring: the look of this widget draws none"));
 }
 
 /* a widget's text box, empty, in the appearance's first style till -style names one */
@@ -299,6 +528,7 @@ static dgx_tcl_status_t apply(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w, cons
     if (said(s, O_LOOK)) {
         const dgx_ui_look_t *look = look_named(set->appearance, s->look.text, s->look.len);
         if (!look) return dgx_tcl_errorf(call, "unknown look \"%s\"", s->look.text);
+        if (w->node >= 0 && w->steps && w->steps->marked && !draws_mark(look)) return no_mark(call);
         /* a scale of a look that works it itself, a dial: that look's widget, made so */
         if (v->kind == DGX_UI_SLIDER && look->behavior) {
             if (w->node >= 0) return dgx_tcl_errorf(call, "the look \"%s\" works its scale itself: given when the scale is made", s->look.text);
@@ -320,10 +550,18 @@ static dgx_tcl_status_t apply(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w, cons
         if (k == set->picture_count) return dgx_tcl_errorf(call, "image \"%s\" doesn't exist", s->image.text);
         v->picture = set->pictures[k].picture;
     }
-    if (said(s, O_FROM)) v->min = clip16(s->from);
-    if (said(s, O_TO)) v->max = clip16(s->to);
-    /* a slider's step, a radio's number: the one field */
-    if (said(s, O_RESOLUTION)) v->step = clip16(s->resolution);
+    if (w->steps) {
+        const dgx_ui_tcl_steps_t before = *w->steps; /* what stays when they are refused */
+        if (said(s, O_FROM)) w->steps->from = s->from;
+        if (said(s, O_TO)) w->steps->to = s->to;
+        if (said(s, O_RESOLUTION)) w->steps->resolution = s->resolution;
+        if (s->given & (1u << O_FROM | 1u << O_TO | 1u << O_RESOLUTION | 1u << O_VARIABLE) && ranged(call, w) != DGX_TCL_OK)
+            return *w->steps = before, DGX_TCL_ERROR;
+    } else {
+        if (said(s, O_FROM)) v->min = clip16((int32_t)s->from);
+        if (said(s, O_TO)) v->max = clip16((int32_t)s->to);
+    }
+    /* a radio's number, a slider's step: the one field */
     if (said(s, O_VALUE)) v->step = clip16(s->number);
     if (said(s, O_STEP)) v->step = clip16(s->step < 0 ? 0 : s->step);
     if (said(s, O_COMMAND)) {
@@ -332,11 +570,25 @@ static dgx_tcl_status_t apply(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w, cons
         w->commanded  = true;
         w->calls_back = s->calls_back;
     }
-    if (said(s, O_VARIABLE) && bind(call, w, s->variable, v->min) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    if (said(s, O_VARIABLE)) {
+        const bool counted = counts(w);
+        if (bind(call, w, s->variable, counted ? w->steps->from : v->min, !counted || w->steps->parts == 1) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    }
+    if (said(s, O_MARK)) {
+        if (lives && !draws_mark(v->look)) return no_mark(call); /* one being made has its look after this */
+        dgx_ui_tcl_binding_t *marked = binding_of(call, set, s->mark);
+        if (!marked) return DGX_TCL_ERROR;
+        let_go(w->steps->marked);
+        w->steps->marked = marked;
+        w->steps->mark   = (dgx_ui_mark_t)DGX_UI_RING_MARK(&w->steps->mark_at, 0, MARK_PARTS);
+        mark_placed(w);
+        v->own = &w->steps->mark, v->flags |= DGX_UI_MARKED;
+    }
     if (lives) {
+        if (banded(call, w) != DGX_TCL_OK) return DGX_TCL_ERROR;
         if (said(s, O_HIDDEN)) dgx_ui_show(w->ui, w->node, !s->hidden);
         if (said(s, O_DISABLED)) dgx_ui_set_state(w->ui, w->node, DGX_UI_DISABLED, s->disabled);
-        if (s->given & ~(1u << O_TEXT | 1u << O_HIDDEN | 1u << O_DISABLED | 1u << O_COMMAND | 1u << O_VARIABLE)) {
+        if (s->given & ~(1u << O_TEXT | 1u << O_HIDDEN | 1u << O_DISABLED | 1u << O_COMMAND | 1u << O_VARIABLE | 1u << O_MARK)) {
             dgx_ui_relayout(w->ui);
             dgx_ui_redraw(w->ui, w->node);
         }
@@ -359,6 +611,7 @@ static void drop(dgx_ui_tcl_widget_t *w)
             break;
         }
     unbind(w);
+    if (w->steps) let_go(w->steps->marked), free(w->steps->banded), free(w->steps);
     if (w->commanded) dgx_tcl_value_release(set->tcl, &w->command);
     if (w->page) dgx_ui_free(w->page), free(w->page);
     free(w->text);
@@ -426,7 +679,7 @@ dgx_tcl_status_t dgx_ui_tcl_page(dgx_tcl_call_t *call, dgx_tcl_str_t json, dgx_t
         const dgx_ui_tcl_widget_t *box = set->open[set->depth - 1];
         if (!box) return dgx_tcl_error(call, DGX_TCL_LIT("its box was destroyed"));
         if (box->page) tree = box->page;
-        else parent = box->node;
+        else tree = box->ui, parent = box->node;
     }
     /* the names, copied: the values' places, the ids' indices, the handlers answered by their widgets */
     const size_t       text = values.len + 1 + ids.len + 1 + handlers.len + 1 + charts.len + 1;
@@ -533,6 +786,10 @@ static dgx_tcl_status_t taken_up(dgx_tcl_call_t *call, int kind, dgx_tcl_str_t p
     if (from->text) w->box = *from->text, w->widget.text = &w->box; /* its text box the record's, the page's bytes till it grows */
     w->widget.on_event = told, w->widget.ctx = w;
     w->set = set, w->ui = tree, w->node = (int16_t)node, w->next = set->all, set->all = w;
+    if (s->numbered) {
+        if (!(w->steps = calloc(1, sizeof *w->steps))) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+        w->steps->from = from->min, w->steps->to = from->max, w->steps->resolution = from->step;
+    }
     if (page_chart) { /* its values given their places: count of each series of the page, empty */
         const dgx_ui_chart_t *chart = from->own;
         dgx_ui_chart_data_t  *data  = chart->data;
@@ -607,6 +864,7 @@ static dgx_tcl_status_t make(dgx_tcl_call_t *call, int kind, uint32_t flags, dgx
     /* a text box for the kinds of a text; a button of a picture has none till it is given a text */
     const bool texted = kind == DGX_UI_LABEL || kind == DGX_UI_RADIO || (kind == DGX_UI_BUTTON && !said(s, O_IMAGE));
     if (texted && !textbox(w)) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
+    if (s->numbered && !(w->steps = calloc(1, sizeof *w->steps))) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
     if (s->chart) { /* a chart's values and series, the widget's from now */
         w->chart = s->chart, w->widget.own = s->charted, w->widget.value = &s->charted->data->version;
     }
@@ -618,6 +876,8 @@ static dgx_tcl_status_t make(dgx_tcl_call_t *call, int kind, uint32_t flags, dgx
         w->widget.look = look_named(set->appearance, word, strlen(word));
         if (!w->widget.look) return drop(w), dgx_tcl_errorf(call, "no look \"%s\" in the appearance", word);
     }
+    if (w->steps && w->steps->marked && !draws_mark(w->widget.look)) return no_mark(call), drop(w), DGX_TCL_ERROR;
+    if (banded(call, w) != DGX_TCL_OK) return drop(w), DGX_TCL_ERROR;
     if (path.len && !(w->path = malloc(path.len + 1))) return drop(w), dgx_tcl_error(call, DGX_TCL_LIT("no memory"));
     if (path.len) memcpy(w->path, path.text, path.len + 1);
     const int node = dgx_ui_add(tree, parent, &w->widget);
@@ -698,9 +958,9 @@ dgx_tcl_status_t dgx_ui_tcl_checkbutton(dgx_tcl_call_t *call, dgx_tcl_str_t path
 
 dgx_tcl_status_t dgx_ui_tcl_progressbar(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch,
                                         bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t id, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad, dgx_tcl_str_t gap, bool scroll,
-                                        dgx_tcl_var_t variable, int32_t from, int32_t to, bool row, bool column, uint32_t given, dgx_tcl_body_t body)
+                                        dgx_tcl_var_t variable, float from, float to, dgx_tcl_var_t mark, bool row, bool column, uint32_t given, dgx_tcl_body_t body)
 {
-    said_t s = {.given = spread(given, progressbar_options, COUNT(progressbar_options)), .variable = variable, .from = from, .to = to, .row = row, .column = column};
+    said_t s = {.numbered = true, .given = spread(given, progressbar_options, COUNT(progressbar_options)), .variable = variable, .from = from, .to = to, .mark = mark, .row = row, .column = column};
     SAID_PLACE(s), SAID_HOLDER(s);
     /* from 0 to 100 unless it says, as Tk's progressbar */
     if (!said(&s, O_ID)) s.given |= 1u << O_FROM | 1u << O_TO; /* a widget taken up keeps its page's */
@@ -824,15 +1084,17 @@ dgx_tcl_status_t dgx_ui_tcl_button_invoke(dgx_tcl_call_t *call, dgx_ui_tcl_widge
 
 dgx_tcl_status_t dgx_ui_tcl_scale(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest, bool stretch, bool hidden,
                                   bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t id, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad, dgx_tcl_str_t gap, bool scroll,
-                                  dgx_tcl_var_t variable, int32_t from, int32_t to, int32_t resolution, dgx_tcl_callback_t command, bool row, bool column,
+                                  dgx_tcl_var_t variable, float from, float to, float resolution, dgx_tcl_callback_t command, dgx_tcl_var_t mark, bool row, bool column,
                                   uint32_t given, dgx_tcl_body_t body)
 {
-    said_t s = {.given      = spread(given, scale_options, COUNT(scale_options)),
+    said_t s = {.numbered   = true,
+                .given      = spread(given, scale_options, COUNT(scale_options)),
                 .variable   = variable,
                 .from       = from,
                 .to         = to,
                 .resolution = resolution,
                 .command    = command.value,
+                .mark       = mark,
                 .calls_back = true,
                 .row        = row,
                 .column     = column};
@@ -844,15 +1106,17 @@ dgx_tcl_status_t dgx_ui_tcl_scale(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_
 
 dgx_tcl_status_t dgx_ui_tcl_scale_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest,
                                             bool stretch, bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t id, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad,
-                                            dgx_tcl_str_t gap, bool scroll, dgx_tcl_var_t variable, int32_t from, int32_t to, int32_t resolution, dgx_tcl_callback_t command,
+                                            dgx_tcl_str_t gap, bool scroll, dgx_tcl_var_t variable, float from, float to, float resolution, dgx_tcl_callback_t command, dgx_tcl_var_t mark,
                                             uint32_t given)
 {
-    said_t s = {.given      = spread(given, scale_options, COUNT(scale_options) - 2),
+    said_t s = {.numbered   = true,
+                .given      = spread(given, scale_options, COUNT(scale_options) - 2),
                 .variable   = variable,
                 .from       = from,
                 .to         = to,
                 .resolution = resolution,
                 .command    = command.value,
+                .mark       = mark,
                 .calls_back = true};
     SAID_PLACE(s), SAID_HOLDER(s);
     return apply(call, self, &s);
@@ -861,15 +1125,21 @@ dgx_tcl_status_t dgx_ui_tcl_scale_configure(dgx_tcl_call_t *call, dgx_ui_tcl_wid
 /* a slider's value, as Tk's scale get; 0 for one of no -variable */
 dgx_tcl_status_t dgx_ui_tcl_scale_get(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self)
 {
-    return dgx_tcl_return_int(call, self->binding ? self->binding->value : 0);
+    if (!counts(self)) return dgx_tcl_return_int(call, self->binding ? self->binding->value : 0);
+    bool        is_whole;
+    const float number = number_shown(self, &is_whole);
+    return is_whole ? dgx_tcl_return_int(call, steps_nearest(number)) : dgx_tcl_return_float(call, number);
 }
 
-/* the value set, within -from and -to, into the -variable, as Tk's scale set */
-dgx_tcl_status_t dgx_ui_tcl_scale_set(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, int32_t value)
+/* the value set, within -from and -to, on the nearest step of a scale that counts, into the -variable, as Tk's scale set */
+dgx_tcl_status_t dgx_ui_tcl_scale_set(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, float value)
 {
     if (!self->binding) return dgx_tcl_error(call, DGX_TCL_LIT("the scale has no -variable"));
-    const dgx_ui_widget_t *v = &self->widget;
-    const int32_t          held = value < v->min ? v->min : value > v->max ? v->max : value;
+    const dgx_ui_widget_t    *v     = &self->widget;
+    const dgx_ui_tcl_steps_t *steps = self->steps;
+    const int32_t             asked = steps_nearest(counts(self) ? (value - steps->from) / steps->step : value);
+    const int32_t             held  = asked < v->min ? v->min : asked > v->max ? v->max : asked;
+    if (counts(self)) return write_number(call->tcl, self->binding->var, number_of(steps, held), steps->parts == 1);
     return dgx_tcl_var_set_int(call->tcl, self->binding->var, held);
 }
 
@@ -1064,9 +1334,9 @@ dgx_tcl_status_t dgx_ui_tcl_checkbutton_configure(dgx_tcl_call_t *call, dgx_ui_t
 
 dgx_tcl_status_t dgx_ui_tcl_progressbar_configure(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_str_t width, dgx_tcl_str_t height, bool rest,
                                                   bool stretch, bool hidden, bool disabled, dgx_ui_tcl_widget_t *in, dgx_tcl_str_t id, dgx_tcl_str_t style, dgx_tcl_str_t look, dgx_tcl_str_t pad,
-                                                  dgx_tcl_str_t gap, bool scroll, dgx_tcl_var_t variable, int32_t from, int32_t to, uint32_t given)
+                                                  dgx_tcl_str_t gap, bool scroll, dgx_tcl_var_t variable, float from, float to, dgx_tcl_var_t mark, uint32_t given)
 {
-    said_t s = {.given = spread(given, progressbar_options, COUNT(progressbar_options) - 2), .variable = variable, .from = from, .to = to};
+    said_t s = {.numbered = true, .given = spread(given, progressbar_options, COUNT(progressbar_options) - 2), .variable = variable, .from = from, .to = to, .mark = mark};
     SAID_PLACE(s), SAID_HOLDER(s);
     return apply(call, self, &s);
 }

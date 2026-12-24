@@ -66,7 +66,9 @@ static const dgx_ui_field_t ring_fields[]    = {COLOR(dgx_ui_ring_look_t, fill),
                                                 DGX_UI_WORD_FIELD(dgx_ui_ring_look_t, bands_by, bands_by),
                                                 DGX_UI_BANDS_FIELD(dgx_ui_ring_look_t, bands, band_count),
                                                 DGX_UI_PART_FIELD(dgx_ui_ring_look_t, soft, PART(dgx_ui_ring_soft)),
-                                                DGX_UI_BOOL_FIELD(dgx_ui_ring_look_t, buttons)};
+                                                DGX_UI_BOOL_FIELD(dgx_ui_ring_look_t, buttons),
+                                                DGX_UI_COLOR_FIELD_OR(dgx_ui_ring_look_t, mark, 1), /* the ink */
+                                                BYTE(dgx_ui_ring_look_t, mark_size)};
 
 static const dgx_ui_field_t spinner_fields[] = {COLOR(dgx_ui_spinner_look_t, fill),
                                                 COLOR(dgx_ui_spinner_look_t, track),

@@ -14,7 +14,8 @@
  * timer's +; the radio On, the group of three sharing one -variable as the JSON's share one place. The menu: its tiles
  * of pictures, -image by the program's table, stood in; the tile Light, which opens the JSON's page by the action page
  * and the Tcl's toplevel by wm deiconify; on the page its switch and the radio Night; its <, which closes the one by
- * the action back and the other by wm withdraw.
+ * the action back and the other by wm withdraw. The fractions, tcl/fractions.json and tcl/fractions.tcl: scales by 0.5,
+ * a ring and a dial with bands, progressbars of 0 to 1 and of 0 to 1000000, held to the same page in whole numbers.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -115,15 +116,13 @@ static void *load_page(both_t *b, const char *file, dgx_ui_t *tree)
 /* the example's files read, its appearance loaded and its JSON on the program's tables, the tables' looks and styles
    the appearance's; the pictures of the tables given to the commands of Tcl as well; its module of Tcl started. False
    when a file is missing */
-static bool begin_of(both_t *b, const char *name, const char *module, dgx_ui_load_names_t tables)
+static bool begin_files(both_t *b, const char *name, const char *module, const char *page_path, const char *look_path, dgx_ui_load_names_t tables)
 {
     char path[512];
     snprintf(path, sizeof path, "%s/%s.dgxt", modules_dir, module);
     b->module = read_file(path, &b->module_size);
-    snprintf(path, sizeof path, "%s/%s/main/%s.json", examples_dir, name, name);
-    b->page = read_file(path, &b->page_size);
-    snprintf(path, sizeof path, "%s/%s/main/%s_look.json", examples_dir, name, name);
-    b->look = read_file(path, &b->look_size);
+    b->page   = read_file(page_path, &b->page_size);
+    b->look   = read_file(look_path, &b->look_size);
     if (!b->module || !b->page || !b->look) {
         fprintf(stderr, "test_tcl: the files of %s cannot be read\n", name);
         return false;
@@ -156,6 +155,14 @@ static bool begin_of(both_t *b, const char *name, const char *module, dgx_ui_loa
     CHECK(dgx_tcl_load(&b->tcl, b->module, b->module_size, &b->unit) == DGX_TCL_OK);
     CHECK(dgx_tcl_start(&b->tcl, &b->unit, 0) == DGX_TCL_OK);
     return true;
+}
+
+static bool begin_of(both_t *b, const char *name, const char *module, dgx_ui_load_names_t tables)
+{
+    char page[512], look[512];
+    snprintf(page, sizeof page, "%s/%s/main/%s.json", examples_dir, name, name);
+    snprintf(look, sizeof look, "%s/%s/main/%s_look.json", examples_dir, name, name);
+    return begin_files(b, name, module, page, look, tables);
 }
 
 /* the example's module, of its name */
@@ -565,6 +572,64 @@ static void menu(void)
     free(light_memory);
 }
 
+/* ---- numbers that are fractions ---- */
+
+static int32_t whole_wanted = 215, whole_room = 235, whole_part = 45, whole_bytes = 45, whole_outside = 187;
+static int     whole_slider, whole_dial;
+
+static void fractions(void)
+{
+    static const dgx_ui_value_name_t values[] = {{"wanted", &whole_wanted}, {"room", &whole_room}, {"part", &whole_part}, {"bytes", &whole_bytes}, {"outside", &whole_outside}};
+    static const dgx_ui_id_name_t    ids[]    = {{"slider", &whole_slider}, {"dial", &whole_dial}};
+    static both_t b;
+    if (!begin_files(&b, "fractions", "fractions", "tcl/fractions.json", "tcl/fractions_look.json",
+                     (dgx_ui_load_names_t){.values = values, .value_count = 5, .ids = ids, .id_count = 2})) {
+        ++check_failures;
+        return;
+    }
+    /* what the script found wrong, the value of the whole page after a touch, for the script to compare, and how many
+       times its -command ran */
+    static int32_t wrong, tenths, moves;
+    CHECK(dgx_tcl_link_int(&b.tcl, "wrong", &wrong) == DGX_TCL_OK && dgx_tcl_link_int(&b.tcl, "tenths_now", &tenths) == DGX_TCL_OK &&
+          dgx_tcl_link_int(&b.tcl, "moves", &moves) == DGX_TCL_OK);
+    CHECK(dgx_tcl_step(&b.tcl, 0, 1000000) == 3000); /* the script's first after */
+    CHECK(wrong == 0 && script_errors == 0);
+    /* wanted, room, outside, part and bytes held for the widgets there; what those destroyed showed let go, a mark's too */
+    int held = 0;
+    for (const dgx_ui_tcl_binding_t *shown = b.set.bindings; shown; shown = shown->next) ++held;
+    CHECK(held == 5);
+    int inked;
+    CHECK(differ(&b, 0, &inked) == 0 && inked > 2000);
+    /* the dial a step up by the key */
+    more(&b, whole_dial);
+    tenths = whole_wanted;
+    dgx_tcl_step(&b.tcl, 50, 100000);
+    CHECK(whole_wanted == 220 && moves == 1);
+    CHECK(differ(&b, 100, NULL) == 0);
+    /* the slider touched along its length: the same step on both, the dial after it in the band of the value */
+    const dgx_ui_node_t *slider = dgx_ui_node(&b.json_ui, whole_slider);
+    for (int k = 0; k <= 20; ++k) {
+        const uint32_t ms     = 200u + 100u * (uint32_t)k;
+        const int32_t  before = whole_wanted, moved = moves;
+        tap_at(&b, slider->x + (slider->w - 1) * k / 20, slider->y + slider->h / 2, ms);
+        tenths = whole_wanted;
+        dgx_tcl_step(&b.tcl, ms + 60, 100000);
+        CHECK(moves == moved + (whole_wanted != before));
+        CHECK(differ(&b, ms + 70, NULL) == 0);
+    }
+    CHECK(whole_wanted == 310 && wrong == 0 && script_errors == 0);
+    /* the mark of the dial alone moved: by the script at these times, here by hand */
+    static const int32_t marks[] = {253, 990, DGX_UI_NO_MARK, 161};
+    for (uint32_t k = 0; k < 4; ++k) {
+        const int before = differ(&b, 2990 + 100 * k, NULL);
+        whole_outside = marks[k];
+        dgx_tcl_step(&b.tcl, 3000 + 100 * k, 100000);
+        CHECK(before == 0 && differ(&b, 3010 + 100 * k, NULL) == 0);
+    }
+    CHECK(script_errors == 0);
+    end(&b);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 3) {
@@ -578,5 +643,6 @@ int main(int argc, char **argv)
     dashboard();
     dashboard_json();
     menu();
+    fractions();
     CHECK_DONE();
 }

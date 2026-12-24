@@ -367,6 +367,7 @@ static void collect_widget(dgx_ui_json_t *json, int depth)
         const bool data  = strcmp(key, "data") == 0; /* a chart's values: a context */
         while (table < TABLES && strcmp(table_keys[table], key) != 0) ++table;
         if (data) table = T_CTX;
+        if (strcmp(key, "mark") == 0) table = T_VALUE; /* a ring's mark: a second value */
         if (table < TABLES && dgx_ui_json_peek(json) == '"') {
             const size_t at = json->pos;
             if (!dgx_ui_json_string(json, name, 23, &length)) return;

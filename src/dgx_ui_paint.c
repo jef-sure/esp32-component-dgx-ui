@@ -53,16 +53,18 @@ static bool fills_around(const dgx_ui_t *ui, const dgx_ui_node_t *n, const dgx_u
     return true;
 }
 
-/* the bits it shows (dgx_ui_bits_shown()), or what it shows of its place (dgx_ui_shown()), are not what was drawn */
+/* the bits it shows (dgx_ui_bits_shown()), what it shows of its place (dgx_ui_shown()), or its mark, are not what was
+   drawn */
 static bool differs(const dgx_ui_t *ui, const dgx_ui_node_t *n)
 {
-    return dgx_ui_bits_shown(ui, n) != n->state_drawn.bits || dgx_ui_shown(n) != n->state_drawn.value;
+    return dgx_ui_bits_shown(ui, n) != n->state_drawn.bits || dgx_ui_shown(n) != n->state_drawn.value || dgx_ui_mark_moved(n);
 }
 
-/* drawn as it is now: the bits it shows, and what it shows of its place */
+/* drawn as it is now: the bits it shows, what it shows of its place, and its mark */
 static void drawn_now(const dgx_ui_t *ui, dgx_ui_node_t *n)
 {
     n->state_drawn.bits = dgx_ui_bits_shown(ui, n), n->state_drawn.value = dgx_ui_shown(n);
+    if (n->widget->flags & DGX_UI_MARKED) n->state_drawn.mark = (uint16_t)dgx_ui_mark_now(n);
 }
 
 /* a rectangle of the tree's screen composed (below); left_to_walk: a place a cover left, composed by the painter before
