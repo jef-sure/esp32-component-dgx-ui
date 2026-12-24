@@ -1,7 +1,7 @@
 /*
  * dgx_ui_preview.js: the preview of a description, dgx-ui built to WebAssembly, in one file a page loads with no
  * server (editor/preview/dgx_ui_preview.h, preview_class.js). Made by editor/preview/Makefile, not to be edited:
- * dgx-ui 0.1.22, DGX 0.12.25 of the registry, 6e1a0cde33d35d5f,
+ * dgx-ui 0.1.23, DGX 0.12.25 of the registry, 6e1a0cde33d35d5f,
  * clang 21.1.8, wasi-libc 0.0~git20250726.3f7eb4c-4, libclang-rt-21-dev-wasm32 1:21.1.8-6ubuntu1, lld-21 1:21.1.8-6ubuntu1,
  * sources sha256 4da6f0d902a4b48e7dfe60cab6142c313d5951acbfd0f6c0520635f0d567b369.
  * The module, 498485 bytes, is MIT as dgx-ui and DGX, with code of wasi-libc and compiler-rt and five fonts of
@@ -5459,7 +5459,7 @@ const DGX_UI_PREVIEW_MODULE = [
     'cyI6IHsic2Nyb2xsIjogeyJraW5kcyI6IFsiYm94Il0sICJmbGFncyI6IFsiY29sdW1uIl19fQAlc3sibmFtZSI6ICIlcyIsICJj',
     'b3VudCI6ICV1fQAsICJkZWNpbWFscyI6IFswLCA5XX0ALCAia2luZF9mbGFncyI6IHsiYm94IjogWyJjb2x1bW4iLCAic2Nyb2xs',
     'Il19ACwgInBlcmNlbnQiOiB7Im1pbiI6ICVsZCwgIm1heCI6IDEyNy45OX0AdGhlIHJhbmdlcyBkbyBub3QgZW5kIGluIHswLCAw',
-    'LCAwfQB7ImRneF91aSI6ICIwLjEuMjIiLCAiZGd4IjogIjAuMTIuMjUgb2YgdGhlIHJlZ2lzdHJ5LCA2ZTFhMGNkZTMzZDM1ZDVm',
+    'LCAwfQB7ImRneF91aSI6ICIwLjEuMjMiLCAiZGd4IjogIjAuMTIuMjUgb2YgdGhlIHJlZ2lzdHJ5LCA2ZTFhMGNkZTMzZDM1ZDVm',
     'IiwgInRvb2xjaGFpbiI6ICJjbGFuZyAyMS4xLjgsIHdhc2ktbGliYyAwLjB+Z2l0MjAyNTA3MjYuM2Y3ZWI0Yy00LCBsaWJjbGFu',
     'Zy1ydC0yMS1kZXYtd2FzbTMyIDE6MjEuMS44LTZ1YnVudHUxLCBsbGQtMjEgMToyMS4xLjgtNnVidW50dTEiLCAic291cmNlcyI6',
     'ICJzaGEyNTYgNGRhNmYwZDkwMmE0YjQ4ZTdkZmU2MGNhYjYxNDJjMzEzZDU5NTFhY2JmZDBmNmMwNTIwNjM1ZjBkNTY3YjM2OSJ9',

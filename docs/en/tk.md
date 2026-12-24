@@ -71,7 +71,7 @@ and runs the script a step at a time between its passes: the `while` wakes every
 `wanted_changed` runs whenever the finger moves the dial.
 
 `-look dial`, `-style small` and the rest name looks and styles of the page's appearance,
-[`thermostat_look.json`](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.22/examples/thermostat/main/thermostat_look.json)
+[`thermostat_look.json`](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.1.23/examples/thermostat/main/thermostat_look.json)
 of the example thermostat, which is the same page made in the builder.
 
 ## Build it

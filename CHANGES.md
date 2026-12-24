@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.23 - 2026-12-24
 
 - `dgx_ui_pixels_half()`: at a point of a pixel and a half pictures, frames of nine pictures and pixel fonts grow by it
   too, as `DGX_VSCREEN_SCALE(1.5)` of DGX shows a game of 320x200 on a display of 480x320.
