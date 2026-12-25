@@ -1199,7 +1199,7 @@ const { chrome, devtools } = require('./chrome');
         server?.kill('SIGKILL');
         protocol?.close();
         browser.kill('SIGKILL');
-        await new Promise((done) => (browser.exitCode !== null ? done() : browser.once('exit', done)));
+        await new Promise((done) => (browser.exitCode !== null || browser.signalCode !== null ? done() : browser.once('exit', done)));
         /* Chrome's helpers may still write the profile after it is gone: removed when they let it be, else left to the
            system's temporary folder, which is no failure of the page */
         try {
