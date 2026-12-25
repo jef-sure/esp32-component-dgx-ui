@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.2.0 - 2026-12-25
 
 - dgx-ui takes DGX 0.13.0 or a later 0.13. Nothing of dgx-ui itself is renamed. A script that calls the commands `dgx`
   of DGX takes their new names, `dgx text size` for `dgx textsize` among them: see the CHANGES of DGX. A C program

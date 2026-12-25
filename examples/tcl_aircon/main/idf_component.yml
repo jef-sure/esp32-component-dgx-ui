@@ -3,4 +3,4 @@ dependencies:
     version: ">=5.5"
   jef-sure/boards: "^0.2.11"
   jef-sure/dgx-tcl-extra: "^0.2.0"
-  jef-sure/dgx-ui: "^0.1.23"
+  jef-sure/dgx-ui: "^0.2.0"
