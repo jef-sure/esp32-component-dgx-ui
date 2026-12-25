@@ -18,7 +18,7 @@
  * fits above it.
  *
  * The fonts are made at build time from a face of the build machine (main/CMakeLists.txt and fonts.rules): the
- * widgets' of 14 px with soft edges, the keypad's digits of 20 px and one bit.
+ * widgets' of 14 px with soft edges, the keypad's digits of 20 px.
  */
 #include <stdio.h>
 #include <stdlib.h>

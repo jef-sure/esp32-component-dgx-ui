@@ -331,7 +331,7 @@ idf.py --preset jc3248w535 -p /dev/ttyACM0 build flash monitor
 Добавьте компонент:
 
 ```sh
-idf.py add-dependency "jef-sure/board-setup^0.0.2"
+idf.py add-dependency "jef-sure/board-setup^0.2.0"
 idf.py reconfigure
 ```
 

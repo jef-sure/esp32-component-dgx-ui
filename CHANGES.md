@@ -7,6 +7,8 @@
   that calls DGX itself, `dgx_spi_init()` for one, finds what changed in
   [The API of DGX 1.0](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/changes-1.0-en.md). A program
   that stays on DGX 0.12 stays on dgx-ui 0.1.
+- The examples take boards 0.2.11, DGX-DI 0.3.0, board-setup 0.2.0 and DGX Tcl Extra 0.2.0, the first of each that
+  take DGX 0.13; the beginner's guide takes that board-setup.
 - The example tcl_aircon tells which air conditioners it works with, the wiring of a USB-A socket of TCL, which is not
   USB, and the level of 5 V on the lines.
 

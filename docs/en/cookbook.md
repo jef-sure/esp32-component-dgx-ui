@@ -4058,7 +4058,7 @@ static void mirror(dgx_ui_t *ui, dgx_ui_paint_t *paint, const dgx_di_keyboard_t 
 - **The keyboard and the pad of DGX-DI** draw themselves past the tree, so the painter does not put them in the
   picture. DGX-DI from 0.1.8 on draws them onto the same strip, after the tree: the keyboard as above, with the
   display's pixel at the strip's corner given, and the pad before it by `dgx_di_pad_draw_to(pad, band, 0, y)`. The
-  program's `main/idf_component.yml` then asks for `jef-sure/dgx-di` 0.2.0 or later, the first on DGX 0.12.
+  program's `main/idf_component.yml` then asks for `jef-sure/dgx-di` 0.3.0 or later, the first on DGX 0.13.
 
 ## The tree as a layer in another compositor's strips
 

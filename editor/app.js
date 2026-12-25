@@ -816,7 +816,7 @@ const dgxUiBuilderMount = (() => {
                 }
             };
             const BOARDS_LINE = 'idf.py add-dependency "jef-sure/boards"';
-            const SETUP_LINE = 'idf.py add-dependency "jef-sure/board-setup^0.0.2"';
+            const SETUP_LINE = 'idf.py add-dependency "jef-sure/board-setup^0.2.0"';
             return { ...words, one, copied, copy, PLAN_WORDS, BOARDS_LINE, SETUP_LINE };
         },
         template: `

@@ -15,7 +15,7 @@ concurrency:
 
 env:
   # the DGX-DI of the registry the tests of the keyboard and the pages' code run on
-  DGX_DI_VERSION: "0.2.2"
+  DGX_DI_VERSION: "0.3.0"
 
 jobs:
   host:

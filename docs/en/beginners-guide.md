@@ -338,7 +338,7 @@ The display shows the clock, but the time is wrong: it counts from midnight of 1
 Add the component:
 
 ```sh
-idf.py add-dependency "jef-sure/board-setup^0.0.2"
+idf.py add-dependency "jef-sure/board-setup^0.2.0"
 idf.py reconfigure
 ```
 
