@@ -7,6 +7,7 @@
     "text": {"fonts": ["text"], "align": "center", "flags": ["middle"]},
     "small": {"fonts": ["small"], "align": "center"},
     "large": {"fonts": ["large"], "align": "center"},
+    "state": {"fonts": ["state"], "align": "center"},
     "icon": {"fonts": ["icons"], "align": "center", "flags": ["middle"]},
     "name": {"fonts": ["small"], "flags": ["middle"]},
     "value": {"fonts": ["text"], "flags": ["middle"]}

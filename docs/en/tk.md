@@ -183,6 +183,7 @@ The program runs on the computer too, in a window with the display of the board:
 | `chart` | none | a chart of the script's values with axes and a legend: `-count`, `-series`, `-mode`; `push` and `clear` (below) |
 | `toplevel` | `toplevel` | a page of its own, not shown till `wm deiconify` |
 | `destroy` | `destroy` | a widget and everything in it taken away, their paths too |
+| `winfo screenwidth`, `winfo screenheight` | the same, of a window | the size of the screen in points, by which a script chooses its page for a screen that lies or stands |
 | `page` | | a page of JSON of the builder, loaded as dgx-ui loads one |
 
 The numbers of `scale` and `progressbar` may be fractions, as in Tk:

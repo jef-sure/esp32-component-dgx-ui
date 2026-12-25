@@ -260,6 +260,7 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
         scripts->ui   = &ui;
         scripts->loop = queue;
         if (!scripts->appearance) scripts->appearance = run->appearance;
+        dgx_ui_screen(&ui, run->scr->width, run->scr->height, 0); /* what winfo tells them; the painter tells the turn too */
     }
     if (scripts_page) {
         /* the page made by the scripts: their first step, until each of them pauses or ends */

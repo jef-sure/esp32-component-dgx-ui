@@ -16,6 +16,7 @@
  * and the Tcl's toplevel by wm deiconify; on the page its switch and the radio Night; its <, which closes the one by
  * the action back and the other by wm withdraw. The fractions, tcl/fractions.json and tcl/fractions.tcl: scales by 0.5,
  * a ring and a dial with bands, progressbars of 0 to 1 and of 0 to 1000000, held to the same page in whole numbers.
+ * The screen, tcl/screen.tcl, held to no page: the size winfo tells in points, and the page the script chose by it.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -630,6 +631,38 @@ static void fractions(void)
     end(&b);
 }
 
+/* what winfo tells of a screen of width x height pixels at a point of so many sixteenths of a pixel, no screen told when
+   width is 0, and whether the script's page stacks down */
+static void screen(int width, int height, int sixteenths, int wide, int high, bool down)
+{
+    char   path[512];
+    size_t size = 0;
+    snprintf(path, sizeof path, "%s/screen.dgxt", modules_dir);
+    char *module = read_file(path, &size);
+    CHECK(module != NULL);
+    if (!module) return;
+    dgx_ui_node_t nodes[4];
+    dgx_ui_t      ui;
+    dgx_ui_init16(&ui, nodes, 4, sixteenths);
+    if (width) dgx_ui_screen(&ui, width, height, 0);
+    dgx_tcl_memory_t       memory = DGX_TCL_MEMORY_HEAP(256 * 1024);
+    const dgx_tcl_config_t config = {.memory = &memory, .output = output, .error = failed};
+    dgx_tcl_t              tcl;
+    dgx_tcl_unit_t         unit;
+    dgx_ui_tcl_t           set;
+    int32_t                told_wide = -1, told_high = -1;
+    CHECK(dgx_tcl_init(&tcl, &config) == DGX_TCL_OK && dgx_ui_tcl_begin(&set, &tcl, &ui, NULL) == DGX_TCL_OK);
+    CHECK(dgx_tcl_link_int(&tcl, "wide", &told_wide) == DGX_TCL_OK && dgx_tcl_link_int(&tcl, "high", &told_high) == DGX_TCL_OK);
+    CHECK(dgx_tcl_load(&tcl, module, size, &unit) == DGX_TCL_OK && dgx_tcl_start(&tcl, &unit, 0) == DGX_TCL_OK);
+    dgx_tcl_step(&tcl, 0, 100000);
+    CHECK(script_errors == 0 && told_wide == wide && told_high == high);
+    CHECK(ui.count == 2 && ((dgx_ui_node(&ui, 0)->widget->flags & DGX_UI_COLUMN) != 0) == down);
+    dgx_ui_tcl_end(&set);
+    dgx_tcl_deinit(&tcl);
+    dgx_ui_free(&ui);
+    free(module);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 3) {
@@ -644,5 +677,10 @@ int main(int argc, char **argv)
     dashboard_json();
     menu();
     fractions();
+    screen(320, 240, 16, 320, 240, false);
+    screen(320, 480, 16, 320, 480, true);
+    screen(800, 1280, 40, 320, 512, true);
+    screen(480, 320, 24, 320, 213, false); /* the whole points that fit */
+    screen(0, 0, 16, 0, 0, false);         /* no screen told yet */
     CHECK_DONE();
 }

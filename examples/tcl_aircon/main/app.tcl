@@ -133,6 +133,11 @@ proc degrees {tenths} {
     format "%s%d.%d °C" [expr {$tenths < 0 ? "-" : ""}] [expr {abs($tenths) / 10}] [expr {abs($tenths) % 10}]
 }
 
+# "24°" for the middle of the dial: an en space, as wide as the sign of degrees, before the digits keeps them in the middle
+proc large_degrees {value} {
+    return \u2002$value°
+}
+
 # the state on the dial and on the tiles
 proc show {} {
     global wanted modes mode presets preset fans fan swings swing
@@ -141,7 +146,7 @@ proc show {} {
     .mode_icon configure -text $icon
     .state configure -text $name
     .dial configure -look $dial
-    .wanted configure -text $wanted°
+    .wanted configure -text [large_degrees $wanted]
     .preset configure -text [lindex $presets $preset 0]
     .preset_icon configure -text [lindex $presets $preset 1]
     .fan configure -text [lindex $fans $fan 0]
@@ -162,52 +167,66 @@ proc next_value {name} {
 proc wanted_changed {value} {
     global sends
     set sends 3
-    .wanted configure -text $value°
+    .wanted configure -text [large_degrees $value]
 }
 
-row -pad 8 -gap 8 {
-    column -rest -stretch {
-        label .about -look dim -style small -text "Demo" -width 100%
-        label .room -style text -text [degrees $room] -width 100%
-        scale .dial -look dial_off -variable wanted -from 16 -to 31 -resolution 1 -command wanted_changed -column -rest -width 100% {
-            box -rest
-            label .state -look dim -style text -text Off
-            label .wanted -style large -text $wanted°
-            box -rest
-        }
+# where the dial and the tiles stand: on a screen that stands the tiles two by two under the dial, on one that lies in a
+# column at its right
+if {[winfo screenwidth] < [winfo screenheight]} {
+    column -pad 8 -gap 6 {
+        column .main -rest -stretch
+        row .upper -gap 6 -height 52 -stretch
+        row .lower -gap 6 -height 52 -stretch
     }
-    # a tile: three buttons of one face, its icon, its name and its value, which do the same
-    column -width 118 -stretch -gap 6 {
-        row -look tile -rest -width 100% -pad 4 {
-            button .mode_icon -look tile_value -style icon -text \uf8c7 -width 30 -stretch -command {next_value mode}
-            column -rest -stretch {
-                button -look tile_name -style name -text Mode -rest -width 100% -command {next_value mode}
-                button .mode -look tile_value -style value -text Off -rest -width 100% -command {next_value mode}
-            }
-        }
-        row -look tile -rest -width 100% -pad 4 {
-            button .preset_icon -look tile_value -style icon -text \ue429 -width 30 -stretch -command {next_value preset}
-            column -rest -stretch {
-                button -look tile_name -style name -text Preset -rest -width 100% -command {next_value preset}
-                button .preset -look tile_value -style value -text None -rest -width 100% -command {next_value preset}
-            }
-        }
-        row -look tile -rest -width 100% -pad 4 {
-            button -look tile_value -style icon -text \uf168 -width 30 -stretch -command {next_value fan}
-            column -rest -stretch {
-                button -look tile_name -style name -text Fan -rest -width 100% -command {next_value fan}
-                button .fan -look tile_value -style value -text Auto -rest -width 100% -command {next_value fan}
-            }
-        }
-        row -look tile -rest -width 100% -pad 4 {
-            button .swing_icon -look tile_value -style icon -text \uf154 -width 30 -stretch -command {next_value swing}
-            column -rest -stretch {
-                button -look tile_name -style name -text Swing -rest -width 100% -command {next_value swing}
-                button .swing -look tile_value -style value -text Off -rest -width 100% -command {next_value swing}
-            }
+} else {
+    row -pad 8 -gap 8 {
+        column .main -rest -stretch
+        column -width 118 -stretch -gap 6 {
+            column .upper -rest -stretch -gap 6
+            column .lower -rest -stretch -gap 6
         }
     }
 }
+
+label .about -in .main -look dim -style small -text "Demo" -width 100%
+label .room -in .main -style text -text [degrees $room] -width 100%
+scale .dial -in .main -look dial_off -variable wanted -from 16 -to 31 -resolution 1 -command wanted_changed -column -rest -width 100% {
+    box -rest
+    label .state -look dim -style state
+    label .wanted -style large -text [large_degrees $wanted]
+    box -width 10 -height 4% ;# the texts so far above - and +: the digits near the middle of the ring
+}
+
+# a tile: three buttons of one face, its icon, its name and its value, which do the same
+row -in .upper -look tile -rest -stretch -pad 4 {
+    button .mode_icon -look tile_value -style icon -text \uf8c7 -width 30 -stretch -command {next_value mode}
+    column -rest -stretch {
+        button -look tile_name -style name -text Mode -rest -width 100% -command {next_value mode}
+        button .mode -look tile_value -style value -rest -width 100% -command {next_value mode}
+    }
+}
+row -in .upper -look tile -rest -stretch -pad 4 {
+    button .preset_icon -look tile_value -style icon -text \ue429 -width 30 -stretch -command {next_value preset}
+    column -rest -stretch {
+        button -look tile_name -style name -text Preset -rest -width 100% -command {next_value preset}
+        button .preset -look tile_value -style value -rest -width 100% -command {next_value preset}
+    }
+}
+row -in .lower -look tile -rest -stretch -pad 4 {
+    button -look tile_value -style icon -text \uf168 -width 30 -stretch -command {next_value fan}
+    column -rest -stretch {
+        button -look tile_name -style name -text Fan -rest -width 100% -command {next_value fan}
+        button .fan -look tile_value -style value -rest -width 100% -command {next_value fan}
+    }
+}
+row -in .lower -look tile -rest -stretch -pad 4 {
+    button .swing_icon -look tile_value -style icon -text \uf154 -width 30 -stretch -command {next_value swing}
+    column -rest -stretch {
+        button -look tile_name -style name -text Swing -rest -width 100% -command {next_value swing}
+        button .swing -look tile_value -style value -rest -width 100% -command {next_value swing}
+    }
+}
+show
 
 # ---- twice a second: a command at once, a status every 5 seconds; the room of the demo played ----
 

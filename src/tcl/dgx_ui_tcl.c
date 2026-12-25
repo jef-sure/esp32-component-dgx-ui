@@ -1001,6 +1001,24 @@ dgx_tcl_status_t dgx_ui_tcl_destroy(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w
     return DGX_TCL_OK;
 }
 
+/* pixels of the screen in whole points of the tree */
+static int32_t in_points(const dgx_ui_t *ui, int pixels)
+{
+    return ui ? pixels * 16 / dgx_ui_unit16(ui) : 0;
+}
+
+dgx_tcl_status_t dgx_ui_tcl_screenwidth(dgx_tcl_call_t *call)
+{
+    const dgx_ui_tcl_t *set = call->ctx;
+    return dgx_tcl_return_int(call, in_points(set->ui, set->ui ? set->ui->screen_w : 0));
+}
+
+dgx_tcl_status_t dgx_ui_tcl_screenheight(dgx_tcl_call_t *call)
+{
+    const dgx_ui_tcl_t *set = call->ctx;
+    return dgx_tcl_return_int(call, in_points(set->ui, set->ui ? set->ui->screen_h : 0));
+}
+
 /* a page of its own: its tree, the widgets its body makes in it, the first of them its top */
 dgx_tcl_status_t dgx_ui_tcl_toplevel(dgx_tcl_call_t *call, dgx_tcl_str_t path, dgx_tcl_body_t body)
 {

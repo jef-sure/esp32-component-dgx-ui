@@ -1,5 +1,12 @@
 # Changes
 
+## Unreleased
+
+- `winfo screenwidth` and `winfo screenheight` of Tcl: the size of the screen in points, by which a script chooses its
+  page for a screen that lies or stands.
+- The example tcl_aircon has a page for a screen that stands: the tiles two by two under the dial; the
+  texts in the dial are sized by the dial.
+
 ## 0.2.0 - 2026-12-25
 
 - dgx-ui takes DGX 0.13.0 or a later 0.13. Nothing of dgx-ui itself is renamed. A script that calls the commands `dgx`

@@ -301,7 +301,7 @@ $(BUILD)/test_tcl: test_tcl.c check.h $(ROOT)/src/tcl/dgx_ui_tcl.c $(ROOT)/inclu
 		$(TCL_OUT)/dgx_ui_cmds_tcl.c $(PAINT) $(DGX_SRCS) $(DGX_HOST_SRCS_TCL) -lm
 
 TCL_PAGES := thermostat controls_page dashboard menu
-run-test_tcl: $(BUILD)/test_tcl $(addprefix $(TCL_OUT)/,$(addsuffix .dgxt,$(TCL_PAGES))) $(TCL_OUT)/thermostat_json.dgxt $(TCL_OUT)/dashboard_json.dgxt $(TCL_OUT)/fractions.dgxt tcl/fractions.json tcl/fractions_look.json $(foreach p,$(TCL_PAGES),$(ROOT)/examples/$(p)/main/$(p).json)
+run-test_tcl: $(BUILD)/test_tcl $(addprefix $(TCL_OUT)/,$(addsuffix .dgxt,$(TCL_PAGES))) $(TCL_OUT)/thermostat_json.dgxt $(TCL_OUT)/dashboard_json.dgxt $(TCL_OUT)/fractions.dgxt $(TCL_OUT)/screen.dgxt tcl/fractions.json tcl/fractions_look.json $(foreach p,$(TCL_PAGES),$(ROOT)/examples/$(p)/main/$(p).json)
 	timeout 120 $(BUILD)/test_tcl $(TCL_OUT) $(ROOT)/examples
 
 # dgx_ui_c against the loader (test_generate.py): the tool built into this build by tools/dgx_ui_c.py, the one way it

@@ -104,6 +104,11 @@ command wm withdraw {w widget}
 # a widget and everything in it taken away, their paths too; a toplevel closed and its page with it
 command destroy {w widget}
 
+# the screen's size as Tk's winfo tells it, but in points of the page, the measure of -width and -height, whole ones:
+# a script chooses by it the page for a screen that lies or stands. 0 while no screen is told, dgx_ui_screen()
+command winfo screenwidth
+command winfo screenheight
+
 # a page of JSON, as the builder writes it, loaded by dgx-ui as it loads one: under the box whose body runs, else at the
 # top of the tree; its looks and styles the appearance's, its pictures the program's. Its values, ids and handlers are
 # named, each list a text of names between spaces: a value is a place the widget that takes it up by -id and
