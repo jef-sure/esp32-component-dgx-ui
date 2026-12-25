@@ -1100,6 +1100,7 @@ typedef struct dgx_ui_tcl_page_t dgx_ui_tcl_page_t;       /* a page of JSON page
 | ------------ | ------------ |
 | `dgx_tcl_status_t dgx_ui_tcl_begin(dgx_ui_tcl_t *set, dgx_tcl_t *tcl, dgx_ui_t *ui, const dgx_ui_appearance_t *appearance)` | The commands added to the interpreter, to make widgets in the tree, styled by the appearance; under `dgx_ui_run()` (its `tcl`), the tree and the appearance may be `NULL`: the loop's. `DGX_TCL_ERROR` when the interpreter would not take them |
 | `void dgx_ui_tcl_pictures(dgx_ui_tcl_t *set, const dgx_ui_picture_name_t *pictures, int count)` | The pictures `-image` names, by their names; the table must live as long as the set |
+| `void dgx_ui_tcl_pointer(dgx_ui_tcl_t *set, int x, int y, bool down)` | Where the finger is, in pixels of the screen, for `winfo pointerx` and `pointery`, and whether it is down. `dgx_ui_run()` tells it; a program with a loop of its own does beside `dgx_ui_pointer()`, in the task of the scripts |
 | `void dgx_ui_tcl_end(dgx_ui_tcl_t *set)` | The widgets the scripts made taken out of the tree and freed, their paths and variables let go, the pages loaded freed. Before `dgx_tcl_deinit()` |
 | `void dgx_ui_tcl_widget_free(dgx_ui_tcl_widget_t *w)` | The release of the type of widgets: the interpreter let go of a widget's path; the widget stays in its tree |
 | `DGX_UI_TCL_DEPTH` | 16: the boxes whose bodies may run one inside another |

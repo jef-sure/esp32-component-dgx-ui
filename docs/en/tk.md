@@ -183,7 +183,12 @@ The program runs on the computer too, in a window with the display of the board:
 | `chart` | none | a chart of the script's values with axes and a legend: `-count`, `-series`, `-mode`; `push` and `clear` (below) |
 | `toplevel` | `toplevel` | a page of its own, not shown till `wm deiconify` |
 | `destroy` | `destroy` | a widget and everything in it taken away, their paths too |
-| `winfo screenwidth`, `winfo screenheight` | the same, of a window | the size of the screen in points, by which a script chooses its page for a screen that lies or stands |
+| `winfo screenwidth`, `winfo screenheight` | the same | the size of the screen, by which a script chooses its page for a screen that lies or stands: `winfo screenwidth .`. In points, as `-width` is, where Tk tells pixels |
+| `winfo screenmmwidth`, `winfo screenmmheight` | the same | the size of the screen in millimetres; 0 when the program has not told it |
+| `winfo pointerx`, `winfo pointery` | the same | where the finger is, in points from the corner of the screen; -1 while no finger is on it, so in the `-command` of a button too, which runs when the finger is up |
+| `winfo exists` | the same | 1 when a widget of the path is there, 0 when there is none or it was destroyed |
+| `winfo width`, `winfo height`, `winfo x`, `winfo y` | the same | the size of a widget, and its place in the box it is in, in points. The page is laid after the script's first step: till then the size is 1 and the place 0 |
+| `winfo ismapped`, `winfo viewable` | the same | whether a widget itself is not hidden, a `toplevel` whether it is open; whether it is seen: the boxes it is in are not hidden and its `toplevel` is open |
 | `page` | | a page of JSON of the builder, loaded as dgx-ui loads one |
 
 The numbers of `scale` and `progressbar` may be fractions, as in Tk:

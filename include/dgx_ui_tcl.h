@@ -100,6 +100,8 @@ struct dgx_ui_tcl_t {
     int                        picture_count;
     dgx_ui_tcl_page_t         *pages;    ///< the pages of JSON loaded, the last first
     dgx_tcl_queue_t            events;   ///< the queue of the scripts' events in the loop of dgx_ui_run(): dgx_ui_tcl_queue()
+    int16_t                    pointer_x, pointer_y; ///< where the finger is, in pixels of the screen: dgx_ui_tcl_pointer()
+    bool                       pointer_down;         ///< it is on the screen
     void *volatile             loop;     ///< that loop's queue while it runs; NULL: an event is lost
 };
 
@@ -116,6 +118,10 @@ dgx_tcl_status_t dgx_ui_tcl_begin(dgx_ui_tcl_t *set, dgx_tcl_t *tcl, dgx_ui_t *u
 /** @brief The pictures -image names, by their names: the table of the program's, as a page's description names them
     (dgx_ui_load.h). It must live as long as the set. */
 void dgx_ui_tcl_pictures(dgx_ui_tcl_t *set, const dgx_ui_picture_name_t *pictures, int count);
+
+/** @brief Where the finger is, in pixels of the screen, for winfo pointerx and pointery, and whether it is down.
+    dgx_ui_run() tells it; a program with a loop of its own does beside dgx_ui_pointer(), in the task of the scripts. */
+void dgx_ui_tcl_pointer(dgx_ui_tcl_t *set, int x, int y, bool down);
 
 /** @brief The widgets the scripts made taken out of the tree and freed, their paths and variables let go. Before
     dgx_tcl_deinit(). */

@@ -53,6 +53,9 @@ static inline dgx_ui_node_t *dgx_ui_node_rw(const dgx_ui_t *ui, int i)
  */
 void dgx_ui_touched(dgx_ui_t *ui, int i);
 
+/* the size of the display in millimetres as dgx_ui_screen_mm() was told it, 0 and 0 when it was not */
+void dgx_ui_screen_mm_told(int *mm_w, int *mm_h);
+
 /* what a widget shows of its place, the one question the painter's look at the places and its walk both ask, kept in
    state_drawn.value when it is drawn: a RADIO whether it is chosen, 1 or 0, so that a button the change of its group
    did not touch is neither marked nor drawn; any other its value. Inline in the look at the places, which asks it of

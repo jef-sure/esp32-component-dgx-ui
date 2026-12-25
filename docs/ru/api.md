@@ -1113,6 +1113,7 @@ typedef struct dgx_ui_tcl_page_t dgx_ui_tcl_page_t;       /* a page of JSON page
 | ------------- | ---------- |
 | `dgx_tcl_status_t dgx_ui_tcl_begin(dgx_ui_tcl_t *set, dgx_tcl_t *tcl, dgx_ui_t *ui, const dgx_ui_appearance_t *appearance)` | Добавляет команды в интерпретатор: виджеты делаются в дереве, в оформлении; под `dgx_ui_run()` (его `tcl`) дерево и оформление могут быть `NULL` — тогда они цикла. `DGX_TCL_ERROR`, если интерпретатор их не взял |
 | `void dgx_ui_tcl_pictures(dgx_ui_tcl_t *set, const dgx_ui_picture_name_t *pictures, int count)` | Картинки, которые называет `-image`, по их именам; таблица должна жить, пока живёт набор |
+| `void dgx_ui_tcl_pointer(dgx_ui_tcl_t *set, int x, int y, bool down)` | Где палец, в пикселях экрана, для `winfo pointerx` и `pointery`, и на экране ли он. `dgx_ui_run()` сообщает это сам; программа со своим циклом вызывает рядом с `dgx_ui_pointer()`, в задаче скриптов |
 | `void dgx_ui_tcl_end(dgx_ui_tcl_t *set)` | Виджеты скриптов убраны из дерева и освобождены, их пути и переменные отпущены, загруженные страницы освобождены. До `dgx_tcl_deinit()` |
 | `void dgx_ui_tcl_widget_free(dgx_ui_tcl_widget_t *w)` | Освобождение у типа виджетов: интерпретатор отпустил путь виджета; виджет остаётся в своём дереве |
 | `DGX_UI_TCL_DEPTH` | 16: столько тел контейнеров может выполняться одно внутри другого |

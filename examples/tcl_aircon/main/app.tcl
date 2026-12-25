@@ -172,7 +172,7 @@ proc wanted_changed {value} {
 
 # where the dial and the tiles stand: on a screen that stands the tiles two by two under the dial, on one that lies in a
 # column at its right
-if {[winfo screenwidth] < [winfo screenheight]} {
+if {[winfo screenwidth .] < [winfo screenheight .]} {
     column -pad 8 -gap 6 {
         column .main -rest -stretch
         row .upper -gap 6 -height 52 -stretch

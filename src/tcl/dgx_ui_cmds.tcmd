@@ -104,10 +104,28 @@ command wm withdraw {w widget}
 # a widget and everything in it taken away, their paths too; a toplevel closed and its page with it
 command destroy {w widget}
 
-# the screen's size as Tk's winfo tells it, but in points of the page, the measure of -width and -height, whole ones:
-# a script chooses by it the page for a screen that lies or stands. 0 while no screen is told, dgx_ui_screen()
-command winfo screenwidth
-command winfo screenheight
+# the screen's size as Tk's winfo tells it, of the screen window is on: . or the path of a widget, and every widget is on
+# the one screen. In points of the page, the measure of -width and -height, whole ones, where Tk tells pixels: a script
+# chooses by it the page for a screen that lies or stands. 0 while no screen is told, dgx_ui_screen()
+command winfo screenwidth {window any}
+command winfo screenheight {window any}
+# in millimetres, as the screen lies or stands; 0 while they are not told, dgx_ui_screen_mm()
+command winfo screenmmwidth {window any}
+command winfo screenmmheight {window any}
+# where the finger is, in points from the corner of the screen; -1 while none is on it, as Tk tells of a pointer on
+# another screen
+command winfo pointerx {window any}
+command winfo pointery {window any}
+# of a widget, a toplevel or . as Tk's winfo tells it: whether the path is there; its size and the place of its top left
+# corner in the box it is in, in points, once the page is laid: till then 1 and 0, as in Tk; whether it is itself not
+# hidden, a toplevel whether it is open; whether it is seen: neither it nor a box it is in is hidden, its toplevel open
+command winfo exists {window any}
+command winfo width {window any}
+command winfo height {window any}
+command winfo x {window any}
+command winfo y {window any}
+command winfo ismapped {window any}
+command winfo viewable {window any}
 
 # a page of JSON, as the builder writes it, loaded by dgx-ui as it loads one: under the box whose body runs, else at the
 # top of the tree; its looks and styles the appearance's, its pictures the program's. Its values, ids and handlers are

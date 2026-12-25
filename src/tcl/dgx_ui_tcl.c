@@ -1004,19 +1004,156 @@ dgx_tcl_status_t dgx_ui_tcl_destroy(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *w
 /* pixels of the screen in whole points of the tree */
 static int32_t in_points(const dgx_ui_t *ui, int pixels)
 {
-    return ui ? pixels * 16 / dgx_ui_unit16(ui) : 0;
+    return pixels * 16 / dgx_ui_unit16(ui);
 }
 
-dgx_tcl_status_t dgx_ui_tcl_screenwidth(dgx_tcl_call_t *call)
+/* the widget a window's path names, NULL for ., the program's tree; false: there is none of the path */
+static bool window_of(const dgx_ui_tcl_t *set, dgx_tcl_str_t window, dgx_ui_tcl_widget_t **found)
 {
-    const dgx_ui_tcl_t *set = call->ctx;
-    return dgx_tcl_return_int(call, in_points(set->ui, set->ui ? set->ui->screen_w : 0));
+    *found = NULL;
+    if (window.len == 1 && window.text[0] == '.') return true;
+    for (dgx_ui_tcl_widget_t *w = set->all; w; w = w->next)
+        if (w->named && strlen(w->path) == window.len && !memcmp(w->path, window.text, window.len)) return *found = w, true;
+    return false;
 }
 
-dgx_tcl_status_t dgx_ui_tcl_screenheight(dgx_tcl_call_t *call)
+static dgx_tcl_status_t no_window(dgx_tcl_call_t *call, dgx_tcl_str_t window)
 {
-    const dgx_ui_tcl_t *set = call->ctx;
-    return dgx_tcl_return_int(call, in_points(set->ui, set->ui ? set->ui->screen_h : 0));
+    return dgx_tcl_errorf(call, "bad window path name \"%s\"", window.text);
+}
+
+/* one side of the screen a window is on, in points or in millimetres */
+static dgx_tcl_status_t screen_side(dgx_tcl_call_t *call, dgx_tcl_str_t window, bool height, bool mm)
+{
+    const dgx_ui_tcl_t  *set = call->ctx;
+    dgx_ui_tcl_widget_t *w;
+    if (!window_of(set, window, &w)) return no_window(call, window);
+    if (!set->ui) return dgx_tcl_return_int(call, 0);
+    const int wide = set->ui->screen_w, high = set->ui->screen_h;
+    if (!mm) return dgx_tcl_return_int(call, in_points(set->ui, height ? high : wide));
+    int mm_w, mm_h;
+    dgx_ui_screen_mm_told(&mm_w, &mm_h);
+    /* the display may be told standing while the screen lies, and the other way */
+    if ((wide > high && mm_w < mm_h) || (wide < high && mm_w > mm_h)) height = !height;
+    return dgx_tcl_return_int(call, height ? mm_h : mm_w);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_screenwidth(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return screen_side(call, window, false, false);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_screenheight(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return screen_side(call, window, true, false);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_screenmmwidth(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return screen_side(call, window, false, true);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_screenmmheight(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return screen_side(call, window, true, true);
+}
+
+/* a coordinate of the finger on the screen a window is on, in points; -1 while no finger is on it */
+static dgx_tcl_status_t pointer_at(dgx_tcl_call_t *call, dgx_tcl_str_t window, bool down)
+{
+    const dgx_ui_tcl_t  *set = call->ctx;
+    dgx_ui_tcl_widget_t *w;
+    if (!window_of(set, window, &w)) return no_window(call, window);
+    if (!set->ui || !set->pointer_down) return dgx_tcl_return_int(call, -1);
+    return dgx_tcl_return_int(call, in_points(set->ui, down ? set->pointer_y : set->pointer_x));
+}
+
+dgx_tcl_status_t dgx_ui_tcl_pointerx(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return pointer_at(call, window, false);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_pointery(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return pointer_at(call, window, true);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_exists(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    dgx_ui_tcl_widget_t *w;
+    return dgx_tcl_return_int(call, window_of(call->ctx, window, &w));
+}
+
+/* pixels of a tree in the nearest whole points: what -width asked comes back */
+static int32_t near_points(const dgx_ui_t *ui, int pixels)
+{
+    const int unit16 = dgx_ui_unit16(ui), half = pixels < 0 ? -unit16 / 2 : unit16 / 2;
+    return (pixels * 16 + half) / unit16;
+}
+
+/* the place of a window in its box, or its size: of a widget its node's, of . and of a toplevel its tree's */
+static dgx_tcl_status_t window_place(dgx_tcl_call_t *call, dgx_tcl_str_t window, bool size, bool down)
+{
+    const dgx_ui_tcl_t  *set = call->ctx;
+    dgx_ui_tcl_widget_t *w;
+    if (!window_of(set, window, &w)) return no_window(call, window);
+    const dgx_ui_t      *ui = !w ? set->ui : w->page ? w->page : w->ui;
+    const dgx_ui_node_t *n  = w && !w->page ? dgx_ui_node(ui, w->node) : NULL;
+    if (!ui) return dgx_tcl_return_int(call, size);
+    const dgx_ui_rect_t at = n ? dgx_ui_rect(n->x, n->y, n->w, n->h) : ui->root_rect;
+    if (size) {
+        const int pixels = down ? at.h : at.w;
+        return dgx_tcl_return_int(call, pixels > 0 ? near_points(ui, pixels) : 1); /* not laid yet: 1, as in Tk */
+    }
+    int from = 0;
+    if (n) {
+        const dgx_ui_node_t *box = n->parent >= 0 ? dgx_ui_node(ui, n->parent) : NULL;
+        from = box ? (down ? box->y : box->x) : (down ? ui->root_rect.y : ui->root_rect.x);
+    }
+    return dgx_tcl_return_int(call, near_points(ui, (down ? at.y : at.x) - from));
+}
+
+dgx_tcl_status_t dgx_ui_tcl_width(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return window_place(call, window, true, false);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_height(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return window_place(call, window, true, true);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_x(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return window_place(call, window, false, false);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_y(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return window_place(call, window, false, true);
+}
+
+/* whether a window is itself mapped, and with above whether it is seen: every box it is in and its toplevel too */
+static dgx_tcl_status_t window_mapped(dgx_tcl_call_t *call, dgx_tcl_str_t window, bool above)
+{
+    const dgx_ui_tcl_t  *set = call->ctx;
+    dgx_ui_tcl_widget_t *w;
+    if (!window_of(set, window, &w)) return no_window(call, window);
+    bool mapped = true;
+    if (w && w->page) mapped = w->page->under != NULL;
+    else if (w && above) mapped = !dgx_ui_hidden(w->ui, w->node) && (w->ui == set->ui || w->ui->under);
+    else if (w) mapped = !(dgx_ui_node(w->ui, w->node)->state.bits & DGX_UI_HIDDEN);
+    return dgx_tcl_return_int(call, mapped);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_ismapped(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return window_mapped(call, window, false);
+}
+
+dgx_tcl_status_t dgx_ui_tcl_viewable(dgx_tcl_call_t *call, dgx_tcl_str_t window)
+{
+    return window_mapped(call, window, true);
 }
 
 /* a page of its own: its tree, the widgets its body makes in it, the first of them its top */
@@ -1383,6 +1520,11 @@ void dgx_ui_tcl_pictures(dgx_ui_tcl_t *set, const dgx_ui_picture_name_t *picture
 {
     set->pictures      = pictures;
     set->picture_count = count;
+}
+
+void dgx_ui_tcl_pointer(dgx_ui_tcl_t *set, int x, int y, bool down)
+{
+    set->pointer_x = (int16_t)x, set->pointer_y = (int16_t)y, set->pointer_down = down;
 }
 
 void dgx_ui_tcl_end(dgx_ui_tcl_t *set)

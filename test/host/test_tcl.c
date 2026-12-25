@@ -17,6 +17,7 @@
  * the action back and the other by wm withdraw. The fractions, tcl/fractions.json and tcl/fractions.tcl: scales by 0.5,
  * a ring and a dial with bands, progressbars of 0 to 1 and of 0 to 1000000, held to the same page in whole numbers.
  * The screen, tcl/screen.tcl, held to no page: the size winfo tells in points, and the page the script chose by it.
+ * The window, tcl/window.tcl: what winfo tells of a widget before the tree is laid, laid, hidden and destroyed.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -631,9 +632,15 @@ static void fractions(void)
     end(&b);
 }
 
+#define CHECK_TOLD(expected) \
+    do { \
+        if (strcmp(told, expected)) fprintf(stderr, "told %s\n", told); \
+        CHECK(!strcmp(told, expected)); \
+    } while (0)
+
 /* what winfo tells of a screen of width x height pixels at a point of so many sixteenths of a pixel, no screen told when
-   width is 0, and whether the script's page stacks down */
-static void screen(int width, int height, int sixteenths, int wide, int high, bool down)
+   width is 0, in points and in millimetres, and whether the script's page stacks down */
+static void screen(int width, int height, int sixteenths, int wide, int high, int wide_mm, int high_mm, bool down)
 {
     char   path[512];
     size_t size = 0;
@@ -650,13 +657,62 @@ static void screen(int width, int height, int sixteenths, int wide, int high, bo
     dgx_tcl_t              tcl;
     dgx_tcl_unit_t         unit;
     dgx_ui_tcl_t           set;
-    int32_t                told_wide = -1, told_high = -1;
+    int32_t                told_wide = -1, told_high = -1, told_wide_mm = -1, told_high_mm = -1, by_widget = -1, refused = -1;
     CHECK(dgx_tcl_init(&tcl, &config) == DGX_TCL_OK && dgx_ui_tcl_begin(&set, &tcl, &ui, NULL) == DGX_TCL_OK);
     CHECK(dgx_tcl_link_int(&tcl, "wide", &told_wide) == DGX_TCL_OK && dgx_tcl_link_int(&tcl, "high", &told_high) == DGX_TCL_OK);
+    CHECK(dgx_tcl_link_int(&tcl, "wide_mm", &told_wide_mm) == DGX_TCL_OK && dgx_tcl_link_int(&tcl, "high_mm", &told_high_mm) == DGX_TCL_OK);
+    CHECK(dgx_tcl_link_int(&tcl, "by_widget", &by_widget) == DGX_TCL_OK && dgx_tcl_link_int(&tcl, "refused", &refused) == DGX_TCL_OK);
     CHECK(dgx_tcl_load(&tcl, module, size, &unit) == DGX_TCL_OK && dgx_tcl_start(&tcl, &unit, 0) == DGX_TCL_OK);
     dgx_tcl_step(&tcl, 0, 100000);
     CHECK(script_errors == 0 && told_wide == wide && told_high == high);
+    CHECK(told_wide_mm == wide_mm && told_high_mm == high_mm && by_widget == wide && refused == 1);
     CHECK(ui.count == 2 && ((dgx_ui_node(&ui, 0)->widget->flags & DGX_UI_COLUMN) != 0) == down);
+    dgx_ui_tcl_end(&set);
+    dgx_tcl_deinit(&tcl);
+    dgx_ui_free(&ui);
+    free(module);
+}
+
+/* what winfo tells of the widgets of a tree at a point of a pixel and a half */
+static void window(void)
+{
+    char   path[512];
+    size_t size = 0;
+    snprintf(path, sizeof path, "%s/window.dgxt", modules_dir);
+    char *module = read_file(path, &size);
+    CHECK(module != NULL);
+    if (!module) return;
+    dgx_ui_node_t nodes[8];
+    dgx_ui_t      ui;
+    dgx_ui_init16(&ui, nodes, 8, 24);
+    dgx_ui_screen(&ui, 480, 360, 0);
+    dgx_tcl_memory_t       memory = DGX_TCL_MEMORY_HEAP(256 * 1024);
+    const dgx_tcl_config_t config = {.memory = &memory, .output = output, .error = failed};
+    dgx_tcl_t              tcl;
+    dgx_tcl_unit_t         unit;
+    dgx_ui_tcl_t           set;
+    char                   told[160] = "";
+    CHECK(dgx_tcl_init(&tcl, &config) == DGX_TCL_OK && dgx_ui_tcl_begin(&set, &tcl, &ui, NULL) == DGX_TCL_OK);
+    CHECK(dgx_tcl_link_str(&tcl, "told", told, sizeof told) == DGX_TCL_OK);
+    CHECK(dgx_tcl_load(&tcl, module, size, &unit) == DGX_TCL_OK && dgx_tcl_start(&tcl, &unit, 0) == DGX_TCL_OK);
+    /* not laid yet: 1, as Tk; the page not open: neither it is shown nor what is in it, though that is mapped */
+    dgx_tcl_step(&tcl, 0, 100000);
+    CHECK_TOLD("1 1 1 1 1 1 1 11 11 11 00 10 0 0 0 0 -1 -1");
+    dgx_ui_layout(&ui);
+    dgx_ui_tcl_pointer(&set, 150, 61, true); /* the finger down, and up before the next step */
+    dgx_tcl_step(&tcl, 20, 100000);
+    dgx_ui_tcl_pointer(&set, 150, 61, false);
+    CHECK_TOLD("51 20 40 1 1 320 240 11 11 11 00 10 10 10 71 5 100 40");
+    /* the box hidden: what is in it is mapped and not seen. The page open */
+    dgx_ui_layout(&ui);
+    for (dgx_ui_tcl_widget_t *w = set.all; w; w = w->next)
+        if (w->page) CHECK(dgx_ui_layout(w->page));
+    dgx_tcl_step(&tcl, 40, 100000);
+    CHECK_TOLD("51 20 40 70 320 320 240 11 11 10 11 11 10 10 71 5 -1 -1");
+    /* the page closed, the box destroyed */
+    dgx_tcl_step(&tcl, 60, 100000);
+    CHECK_TOLD("00 1 1 1 0 0 0 1 {bad window path name \".inside\"}");
+    CHECK(script_errors == 0);
     dgx_ui_tcl_end(&set);
     dgx_tcl_deinit(&tcl);
     dgx_ui_free(&ui);
@@ -677,10 +733,12 @@ int main(int argc, char **argv)
     dashboard_json();
     menu();
     fractions();
-    screen(320, 240, 16, 320, 240, false);
-    screen(320, 480, 16, 320, 480, true);
-    screen(800, 1280, 40, 320, 512, true);
-    screen(480, 320, 24, 320, 213, false); /* the whole points that fit */
-    screen(0, 0, 16, 0, 0, false);         /* no screen told yet */
+    screen(320, 240, 16, 320, 240, 0, 0, false); /* no millimetres told yet */
+    dgx_ui_screen_mm(49, 73);
+    screen(320, 480, 16, 320, 480, 49, 73, true);
+    screen(800, 1280, 40, 320, 512, 49, 73, true);
+    screen(480, 320, 24, 320, 213, 73, 49, false); /* the whole points that fit; the display told standing, the screen lies */
+    screen(0, 0, 16, 0, 0, 49, 73, false);         /* no screen told yet: the millimetres as they were told */
+    window();
     CHECK_DONE();
 }

@@ -313,6 +313,13 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
 #if __has_include("dgx_di.h")
                     if (run->pointer) {
                         dgx_di_pointer_read(run->pointer, now);
+#if CONFIG_DGX_ENABLE_TCL
+                        if (scripts) {
+                            int        x = 0, y = 0;
+                            const bool down = dgx_di_pointer_first(run->pointer, &x, &y);
+                            dgx_ui_tcl_pointer(scripts, x, y, down);
+                        }
+#endif
                         dgx_ui_di_gestures_t g;
                         dgx_ui_di_pointer(&ui, run->pointer, &touch, now, &g);
                         if (run->gestures && (g.edge || g.swipe || g.long_press)) run->gestures(&ui, &g, run->ctx);

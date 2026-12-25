@@ -273,6 +273,12 @@ void dgx_ui_screen_mm(int mm_w, int mm_h)
     program_mm = (uint32_t)mm_w << 16 | (uint32_t)mm_h;
 }
 
+void dgx_ui_screen_mm_told(int *mm_w, int *mm_h)
+{
+    const uint32_t told = program_mm;
+    *mm_w = (int)(told >> 16), *mm_h = (int)(told & 0xffff);
+}
+
 /* the root of a square, the greatest whose square is not past v */
 static uint32_t root_of(uint32_t v)
 {
@@ -284,8 +290,8 @@ static uint32_t root_of(uint32_t v)
 
 int dgx_ui_mm(const dgx_ui_t *ui, int mm)
 {
-    const uint32_t told = program_mm;
-    const int32_t  mm_w = (int32_t)(told >> 16), mm_h = (int32_t)(told & 0xffff);
+    int mm_w, mm_h;
+    dgx_ui_screen_mm_told(&mm_w, &mm_h);
     if (mm_w <= 0 || mm_h <= 0 || ui->screen_w <= 0 || ui->screen_h <= 0) return mm * 6;
     const uint32_t pixels = root_of((uint32_t)(ui->screen_w * ui->screen_w + ui->screen_h * ui->screen_h));
     const uint32_t mms    = root_of((uint32_t)(mm_w * mm_w + mm_h * mm_h));

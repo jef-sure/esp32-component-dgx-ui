@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- `winfo screenwidth` and `winfo screenheight` of Tcl: the size of the screen in points, by which a script chooses its
-  page for a screen that lies or stands.
+- `winfo` of Tcl, as Tk has it, in points where Tk tells pixels: `screenwidth` and `screenheight`, by which a script
+  chooses its page for a screen that lies or stands, `screenmmwidth` and `screenmmheight`; of a widget `exists`, `width`,
+  `height`, `x`, `y`, `ismapped` and `viewable`; of the finger `pointerx` and `pointery`.
+- `dgx_ui_tcl_pointer()`: a program with a loop of its own tells `winfo` by it where the finger is.
 - The example tcl_aircon has a page for a screen that stands: the tiles two by two under the dial; the
   texts in the dial are sized by the dial.
 
