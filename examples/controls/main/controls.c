@@ -42,6 +42,7 @@
 #include "boards_dgx_di.h"
 
 #ifdef DGX_HOST_WINDOW
+#include "dgx_host_input.h"
 #include "dgx_host_screen.h"
 /* the keys of the computer as the buttons of a pad: the arrows, Enter A, Escape BACK (USB HID numbers, as SDL's) */
 static uint32_t buttons_held(void)

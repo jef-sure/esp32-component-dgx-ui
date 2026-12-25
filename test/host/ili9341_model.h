@@ -86,9 +86,9 @@ static uint16_t lcd_shows(int row, int col)
 }
 
 static uint8_t lcd_bus_buffer[1024];
-static void    lcd_bus_command(struct _dgx_bus_protocols_t *bus, uint8_t cmd) { (void)bus, lcd_command(cmd); }
-static void    lcd_bus_data(struct _dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len) { (void)bus, lcd_data(data, len / 8); }
-static void    lcd_bus_sync(struct _dgx_bus_protocols_t *bus) { (void)bus; }
+static void    lcd_bus_command(struct dgx_bus_protocols_t *bus, uint8_t cmd) { (void)bus, lcd_command(cmd); }
+static void    lcd_bus_data(struct dgx_bus_protocols_t *bus, const uint8_t *data, uint32_t len) { (void)bus, lcd_data(data, len / 8); }
+static void    lcd_bus_sync(struct dgx_bus_protocols_t *bus) { (void)bus; }
 
 static dgx_bus_protocols_t lcd_bus = {.bus_type = DGX_BUS_I2C, .write_command = lcd_bus_command, .write_data = lcd_bus_data, .write_data_async = lcd_bus_data,
                                       .sync_write = lcd_bus_sync, .buffer = lcd_bus_buffer, .buffer_len = sizeof lcd_bus_buffer};
@@ -97,7 +97,7 @@ static dgx_bus_protocols_t lcd_bus = {.bus_type = DGX_BUS_I2C, .write_command = 
 static dgx_screen_t *lcd_make(bool lying)
 {
     lcd_tfa = 0, lcd_vsa = LCD_PAGES, lcd_bfa = 0, lcd_vsp = 0;
-    dgx_screen_t *scr = dgx_panel_init(&lcd_bus, &dgx_panel_ili9341, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB);
+    dgx_screen_t *scr = dgx_panel_init(&lcd_bus, GPIO_NUM_NC, GPIO_NUM_NC, 16, DgxScreenRGB, &dgx_panel_ili9341);
     if (scr && lying) dgx_screen_orientation(scr, DgxScreenLeftRight, DgxScreenTopBottom, true);
     return scr;
 }

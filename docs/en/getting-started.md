@@ -25,7 +25,7 @@ assumed: every part of the program is explained where it appears.
   240 on SPI.
 - A Sensirion SCD41 CO2 sensor on I2C. An SCD40 or an SCD43 does too: the commands are the same, they differ in
   accuracy and modes.
-- DGX 0.12.25 or a later 0.12. It comes by itself with dgx-ui.
+- DGX 0.13.0 or a later 0.13. It comes by itself with dgx-ui.
 - On the build machine, beside ESP-IDF: a C compiler of its own, the development files of FreeType, `pkg-config`,
   fontconfig and one of the faces DejaVu Sans, Liberation Sans, Noto Sans, FreeSans and Arial, of which DGX makes the
   program's fonts as it builds it. On Debian and Ubuntu:
@@ -143,7 +143,7 @@ static dgx_screen_t *display_init(void)
 static dgx_screen_t *display_init(void)
 {
     dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_6, GPIO_NUM_NC, GPIO_NUM_4, GPIO_NUM_7,
-                                            GPIO_NUM_1, 40 * 1000 * 1000, 0);
+                                            GPIO_NUM_1, 40 * 1000 * 1000);
     return bus ? dgx_gc9a01_init(bus, GPIO_NUM_2, GPIO_NUM_NC, 16, DgxScreenBGR) : NULL;
 }
 #endif

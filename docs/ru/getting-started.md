@@ -24,7 +24,7 @@ dgx-ui — это лёгкий слой виджетов на [DGX](https://gith
 - Дисплей, с которым работает [DGX](https://github.com/jef-sure/esp32-component-dgx). Здесь это круглый GC9A01
   240 на 240 на SPI.
 - Датчик CO2 Sensirion SCD41 по I2C. Подойдёт и SCD40 или SCD43: команды одни и те же, разница в точности и режимах.
-- DGX 0.12.25 или новее из ветки 0.12. Она подтянется сама вместе с dgx-ui.
+- DGX 0.13.0 или новее из ветки 0.13. Она подтянется сама вместе с dgx-ui.
 - На машине сборки, кроме ESP-IDF: свой компилятор C, файлы разработки FreeType, `pkg-config`, fontconfig и одна из
   гарнитур DejaVu Sans, Liberation Sans, Noto Sans, FreeSans и Arial — из неё DGX при сборке делает шрифты
   программы. В Debian и Ubuntu:
@@ -140,7 +140,7 @@ static dgx_screen_t *display_init(void)
 static dgx_screen_t *display_init(void)
 {
     dgx_bus_protocols_t *bus = dgx_spi_init(SPI2_HOST, SPI_DMA_CH_AUTO, GPIO_NUM_6, GPIO_NUM_NC, GPIO_NUM_4, GPIO_NUM_7,
-                                            GPIO_NUM_1, 40 * 1000 * 1000, 0);
+                                            GPIO_NUM_1, 40 * 1000 * 1000);
     return bus ? dgx_gc9a01_init(bus, GPIO_NUM_2, GPIO_NUM_NC, 16, DgxScreenBGR) : NULL;
 }
 #endif

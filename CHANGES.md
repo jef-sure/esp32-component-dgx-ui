@@ -1,5 +1,15 @@
 # Changes
 
+## Unreleased
+
+- dgx-ui takes DGX 0.13.0 or a later 0.13. Nothing of dgx-ui itself is renamed. A script that calls the commands `dgx`
+  of DGX takes their new names, `dgx text size` for `dgx textsize` among them: see the CHANGES of DGX. A C program
+  that calls DGX itself, `dgx_spi_init()` for one, finds what changed in
+  [The API of DGX 1.0](https://github.com/jef-sure/esp32-component-dgx/blob/main/docs/changes-1.0-en.md). A program
+  that stays on DGX 0.12 stays on dgx-ui 0.1.
+- The example tcl_aircon tells which air conditioners it works with, the wiring of a USB-A socket of TCL, which is not
+  USB, and the level of 5 V on the lines.
+
 ## 0.1.23 - 2026-12-24
 
 - `dgx_ui_pixels_half()`: at a point of a pixel and a half pictures, frames of nine pictures and pixel fonts grow by it
