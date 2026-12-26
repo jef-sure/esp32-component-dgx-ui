@@ -33,8 +33,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { spawn, execFileSync } = require('child_process');
-const { chrome, devtools } = require('./chrome');
+const { execFileSync } = require('child_process');
+const { chrome, start, devtools } = require('./chrome');
 
 const ROOT = path.join(__dirname, '../..');
 const PROJECT = path.join(ROOT, 'test', 'hook', 'project');
@@ -101,12 +101,11 @@ function madeOf(png, bits) {
 
 /* one run: the pictures as PNG bytes by their names */
 async function run(binary, sun) {
-    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dgx-ui-builder-shots-'));
-    const flags = ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check',
+    const flags = ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check',
                    '--disable-gpu', '--disable-extensions', `--window-size=${WIDTH},${HEIGHT}`, '--force-device-scale-factor=1',
                    '--font-render-hinting=none', '--disable-lcd-text', '--disable-font-subpixel-positioning', '--force-color-profile=srgb',
                    '--hide-scrollbars', 'about:blank'];
-    const browser = spawn(binary, flags, { stdio: 'ignore' });
+    const { browser, profile } = start(binary, os.tmpdir(), 'dgx-ui-builder-shots-', flags);
     let protocol = null;
     const shots = {};
     try {

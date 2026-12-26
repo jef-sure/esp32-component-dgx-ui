@@ -36,7 +36,7 @@ const check = (held, what) => {
     return held;
 };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-const { chrome, devtools } = require('./chrome');
+const { chrome, start, devtools } = require('./chrome');
 
 (async () => {
     const binary = chrome();
@@ -48,10 +48,9 @@ const { chrome, devtools } = require('./chrome');
         console.error('test_page.js: no Chrome: CHROME=<its path>, or BUILDER_PAGE_NO_CHROME=skip on a machine that has none');
         process.exit(1);
     }
-    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dgx-ui-builder-page-'));
-    const flags = ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check',
-                   '--disable-gpu', '--disable-extensions', '--window-size=1400,900', 'about:blank'];
-    const browser = spawn(binary, flags, { stdio: 'ignore' });
+    const flags = ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-extensions',
+                   '--window-size=1400,900', 'about:blank'];
+    const { browser, profile } = start(binary, os.tmpdir(), 'dgx-ui-builder-page-', flags);
     let protocol = null, server = null;
     try {
         let port = null;

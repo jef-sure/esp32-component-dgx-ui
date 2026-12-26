@@ -22,7 +22,7 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { spawn } = require('child_process');
 const [ui, boards, dgx, work, out, language] = process.argv.slice(2);
-const { chrome, devtools } = require(path.join(ui, 'test/editor/chrome.js'));
+const { chrome, start, devtools } = require(path.join(ui, 'test/editor/chrome.js'));
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 // what a copy of a component leaves out: what git keeps, builds, the copies of a build's components
 const SKIP = /(^|\/)(\.git|build|build[-_][^/]*|__pycache__|CHECKSUMS\.json|node_modules|dist|managed_components)$/;
@@ -80,9 +80,8 @@ function copyWithSums(from, to, skip) {
         });
         setTimeout(() => fail(new Error('no link: ' + text + said)), 20000);
     });
-    const profile = fs.mkdtempSync(path.join(work, 'chrome-'));
-    const browser = spawn(chrome(), ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--disable-gpu',
-                                     '--window-size=1280,900', '--hide-scrollbars', '--force-device-scale-factor=1', 'about:blank'], { stdio: 'ignore' });
+    const { browser, profile } = start(chrome(), work, 'chrome-', ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--disable-gpu',
+                                                                   '--window-size=1280,900', '--hide-scrollbars', '--force-device-scale-factor=1', 'about:blank']);
     try {
         let port = null;
         for (let k = 0; k < 600 && !port; ++k) {
@@ -179,5 +178,6 @@ function copyWithSums(from, to, skip) {
     } finally {
         browser.kill(), server.kill();
         await sleep(500);
+        fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); /* Chrome's helpers may still write it */
     }
 })().catch((error) => (console.error(error), process.exit(1)));
