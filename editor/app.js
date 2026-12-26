@@ -770,7 +770,7 @@ const dgxUiBuilderMount = (() => {
                 <p v-if="store.examples === null" class="note">{{ t('Examples need the builder’s server.') }}</p>
                 <div class="cards">
                     <div v-for="one in store.examples ?? []" :key="one.key" class="card" :data-key="one.key">
-                        <canvas :data-key="one.key" :width="store.screen.width" :height="store.screen.height" aria-hidden="true"></canvas>
+                        <canvas :data-key="one.key" :class="{ smaller: store.screen.width >= 320 }" :width="store.screen.width" :height="store.screen.height" aria-hidden="true"></canvas>
                         <button v-if="reaches(one)" class="card-name" @click="store.lookAt(one.key)">{{ t(one.name) }}</button>
                         <span v-else class="card-name">{{ t(one.name) }}</span>
                         <p class="note">{{ t(one.say) }}</p>

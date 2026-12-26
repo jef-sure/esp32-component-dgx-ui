@@ -417,8 +417,32 @@ const dgxUiBuilderStore = (() => {
     // the pixels of a size in points at so many sixteenths of a pixel a point, halves up, as DGX makes a font in pt
     const pointPixels = (points, sixteenths) => Math.floor((points * sixteenths) / 16 + 0.5);
 
-    // the rule of an example's lines, its main/CMakeLists.txt after idf_component_register(); null none
-    const exampleScale = (files) => cmakeCalls('main/CMakeLists.txt', ['idf_component_register()', ...files.lines].join('\n')).scale;
+    // what dgx_ui_tcl_program() says when no line of its CMakeLists does: the scale of points, and the needs of the fonts
+    // the styles of its appearance, a text, name, but those known already
+    const TCL_SCALE = { fit: [320, 240], fraction: true };
+    function tclFontNeeds(look, from, known) {
+        let styles = {};
+        try {
+            styles = JSON.parse(look ?? '{}')?.styles ?? {};
+        } catch { /* an appearance that does not read: its fonts unknown */ }
+        const fonts = Object.values(styles).flatMap((style) => (Array.isArray(style?.fonts) ? style.fonts : []))
+            .map((variant) => (typeof variant === 'string' ? variant : variant && !variant.hand ? variant.font : null))
+            .filter((font) => typeof font === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(font) && !known.some((need) => need.name === font));
+        return [...new Set(fonts)].map((font) => ({
+            name: font, from: null, implied: from, folder: from.split('/CMakeLists.txt:')[0], size: TCL_FONT_SIZES[font] ?? 16, unit: 'pt', bits: 4,
+            postscript: 'DejaVuSans', dgx: null, texts: [], pageTexts: [font], icons: [], letters: TCL_LETTERS, except: '', other: false, made: 'now', percent: null,
+        }));
+    }
+
+    // what an example's lines say, its main/CMakeLists.txt after idf_component_register(): {look, scale, fontNeeds}; look
+    // the file of its appearance, from main/, and scale the rule of its points, null none
+    function exampleSays(files) {
+        const { calls, fontNeeds, scale } = cmakeCalls('main/CMakeLists.txt', ['idf_component_register()', ...files.lines].join('\n'));
+        const tcl = calls.find((one) => one.call === 'dgx_ui_tcl_program');
+        const look = (tcl ? tcl.look : calls.find((one) => one.call === 'dgx_ui_appearance')?.file)?.replace(/^main\//, '') ?? null;
+        if (!tcl) return { look, scale, fontNeeds };
+        return { look, scale: scale ?? TCL_SCALE, fontNeeds: [...fontNeeds, ...tclFontNeeds(look && files.files[look], tcl.from, fontNeeds)] };
+    }
 
     // the words of a need of DGX; a variable a dgx_ui_texts() set, the texts of the pages drawn in a font, as
     // PAGE_TEXTS and that font
@@ -819,20 +843,8 @@ const dgxUiBuilderStore = (() => {
             for (const page of call.pages)
                 if (!project.pages.some((one) => one.path === page)) project.pages.push({ path: page, names: null, appearance: look ?? null, from: call.from, script: call.file });
             // its scale of points and its fonts, when the CMakeLists says none of them
-            project.scale ??= { fit: [320, 240], fraction: true };
-            let styles = {};
-            try {
-                styles = look ? JSON.parse(textOf(await host.read(look)) ?? '{}')?.styles ?? {} : {};
-            } catch { /* an appearance that does not read: its fonts unknown */ }
-            const fonts = Object.values(styles).flatMap((style) => (Array.isArray(style?.fonts) ? style.fonts : []))
-                .map((variant) => (typeof variant === 'string' ? variant : variant && !variant.hand ? variant.font : null))
-                .filter((font) => typeof font === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(font));
-            for (const font of [...new Set(fonts)]) {
-                if (project.fontNeeds.some((need) => need.name === font)) continue;
-                project.fontNeeds.push({ name: font, from: null, implied: call.from, folder: call.from.split('/CMakeLists.txt:')[0], size: TCL_FONT_SIZES[font] ?? 16,
-                                         unit: 'pt', bits: 4, postscript: 'DejaVuSans', dgx: null, texts: [], pageTexts: [font], icons: [], letters: TCL_LETTERS,
-                                         except: '', other: false, made: 'now', percent: null });
-            }
+            project.scale ??= TCL_SCALE;
+            project.fontNeeds.push(...tclFontNeeds(look ? textOf(await host.read(look)) : null, call.from, project.fontNeeds));
         }
         for (const call of calls.filter((one) => one.call === 'dgx_image_needs_file'))
             if (!project.needsFiles.includes(call.file)) project.needsFiles.push(call.file);
@@ -1390,19 +1402,20 @@ const dgxUiBuilderStore = (() => {
                     }
                 }
                 // each example's fonts asked in a call of its own, as two examples may name a font alike and one font not
-                // made fails its call; kept by the example, given to the module before its picture is drawn
-                this.raw.exampleFonts = {};
+                // made fails its call; kept by the example, given to the module before its picture is drawn. A drawing begun
+                // since, for another screen, leaves this one nothing to say
+                const fonts = (this.raw.exampleFonts = {});
                 if (this.canMakeFonts) {
                     for (const { one, files } of all) {
                         const asked = [];
-                        const read = cmakeCalls('main/CMakeLists.txt', ['idf_component_register()', ...files.lines].join('\n'));
+                        const says = exampleSays(files);
                         const letters = new Set(), walk = (node) => {
                             if (Array.isArray(node)) node.forEach(walk);
                             else if (node && typeof node === 'object') for (const [name, value] of Object.entries(node)) name === 'text' && typeof value === 'string' ? lettersOfText('', value).forEach((c) => letters.add(c)) : walk(value);
                         };
                         for (const [rel, text] of Object.entries(files.files)) if (rel.endsWith('.json')) try { walk(JSON.parse(text).tree); } catch { /* no page */ }
-                        const sixteenths = sixteenthsOf(read.scale, this.screen) ?? 16;
-                        for (const need of read.fontNeeds.filter((one) => one.made === 'now')) {
+                        const sixteenths = sixteenthsOf(says.scale, this.screen) ?? 16;
+                        for (const need of says.fontNeeds.filter((one) => one.made === 'now')) {
                             const size = need.percent ? pixelsOf(need.percent, this.screen) : need.unit === 'pt' ? pointPixels(need.size, sixteenths) : need.size;
                             asked.push({ name: need.name, size, bits: need.bits, postscript: need.postscript, letters: [...letters, ...need.letters].join('') || '0' });
                         }
@@ -1410,11 +1423,12 @@ const dgxUiBuilderStore = (() => {
                             const made = asked.length ? await host.makeFonts(asked) : { files: {} };
                             for (const { name } of asked) {
                                 const encoded = made.files?.[`dgx_font_${name}`];
-                                if (encoded) (this.raw.exampleFonts[one.key] ??= {})[`dgx_font_${name}`] = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+                                if (encoded) (fonts[one.key] ??= {})[`dgx_font_${name}`] = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
                             }
                         } catch {
                             /* its picture drawn in the stand-in fonts */
                         }
+                        if (this.raw.thumbsKey !== key) return true;
                     }
                 }
                 // each example's pictures made once by DGX's writer, as its build makes them, where the host makes pictures
@@ -1434,12 +1448,13 @@ const dgxUiBuilderStore = (() => {
                         }
                         this.raw.examplePictures[one.key] = made;
                     }
+                if (this.raw.thumbsKey !== key) return true;
                 this.raw.thumbs = {};
                 let now = 1000;
                 for (const { one, files } of all) {
-                    const look = files.lines.map((line) => /^dgx_ui_appearance\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
+                    const { look, scale } = exampleSays(files);
                     const page = one.pages?.[0], names = dgxUiExampleNames(files.lines, page);
-                    side.screen(width, height, depth, this.unitOf(exampleScale(files)));
+                    side.screen(width, height, depth, this.unitOf(scale));
                     for (const [name, bytes] of Object.entries(this.raw.exampleFonts[one.key] ?? {})) side.font(name, bytes);
                     for (const [asset, bytes] of Object.entries(this.raw.examplePictures[one.key] ?? {})) side.picture(asset, bytes);
                     // its appearance by the rule, as its dgx_ui_appearance() names no file; its page on its names file
@@ -1569,12 +1584,11 @@ const dgxUiBuilderStore = (() => {
                 }
                 const about = (this.examples ?? []).find((one) => one.key === key) ?? { key };
                 // the panel given the screen, which a project of no page has not given it yet, and the example's fonts
-                const { width, height, depth } = this.screen;
-                preview.screen(width, height, depth, this.unitOf(exampleScale(files)));
+                const { width, height, depth } = this.screen, { look, scale } = exampleSays(files);
+                preview.screen(width, height, depth, this.unitOf(scale));
                 await this.drawThumbs();
                 for (const [name, bytes] of Object.entries(this.raw.exampleFonts?.[key] ?? {})) preview.font(name, bytes);
                 for (const [asset, bytes] of Object.entries(this.raw.examplePictures?.[key] ?? {})) preview.picture(asset, bytes);
-                const look = files.lines.map((line) => /^dgx_ui_appearance\(\s*"?([^\s")]+)/.exec(line)?.[1]).find(Boolean);
                 const page = about.pages?.[0] ?? Object.keys(files.files).find((rel) => rel.endsWith('.json') && rel !== look);
                 this.example = { ...about, ...files, page, look };
                 this.startRefused = [];

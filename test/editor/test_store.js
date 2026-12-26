@@ -1118,6 +1118,57 @@ const boxOf = (store, widgetPath) => {
         check(given.at(-1)?.[0] === 'logo' && given.at(-1)?.[1], 'left: the picture taken from the panel: ' + JSON.stringify(given));
     }
 
+    /* ---- an example in Tcl, tcl_page of the pool: drawn and looked at as its build draws it, on the appearance of LOOK, in
+       points of a frame of 320 x 240, in the fonts dgx_ui_tcl_program() makes of the appearance's styles ---- */
+    {
+        const main = path.join(ROOT, 'examples', 'tcl_page', 'main'), read = (name) => fs.readFileSync(path.join(main, name), 'utf8');
+        const example = { files: Object.fromEntries(['app.tcl', 'app.json', 'look.json'].map((name) => [name, read(name)])), binary: {}, main: read('main.c'),
+                          lines: read('CMakeLists.txt').split('\n').slice(1).filter((line) => line.trim()) };
+        const fontFile = fs.readFileSync(path.join(fontDirectory, 'DejaVuSansBook32.dgxf')).toString('base64'), made = [];
+        const { store } = await storeOf({ 'main/CMakeLists.txt': bytes('idf_component_register(SRCS "main.c")\n'), 'main/main.c': bytes('void app_main(void) {}\n') },
+                                        'project', true, { examples: async () => [{ key: 'tcl_page', name: 'Tcl', say: 'a page', code: 'tcl', pages: ['app.json'], order: 1 }],
+                                                           exampleFiles: async () => example,
+                                                           makeFonts: async (fonts) => (made.push(fonts), { files: Object.fromEntries(fonts.map((one) => [`dgx_font_${one.name}`, fontFile])) }) });
+        store.setScreen({ width: 640, height: 480, depth: 16, unit: 1 });
+        made.length = 0;
+        await store.drawThumbs();
+        const asked = made.flat().map((one) => [one.name, one.size, one.postscript]);
+        check(same(asked, [['text', 32, 'DejaVuSans'], ['small', 26, 'DejaVuSans'], ['mid', 52, 'DejaVuSans']]) &&
+              same(Object.keys(store.raw.exampleFonts.tcl_page ?? {}), ['dgx_font_text', 'dgx_font_small', 'dgx_font_mid']),
+              'its three fonts made at two pixels a point, kept by the example: ' + JSON.stringify(asked));
+        check(same(store.raw.thumbs.tcl_page?.verdicts, [0, 0]), 'its page drawn on its own appearance: ' + JSON.stringify(store.raw.thumbs.tcl_page?.verdicts));
+        check(await store.lookAt('tcl_page') && store.example.look === 'look.json' && store.example.page === 'app.json' && store.verdicts.appearance?.code === 0,
+              'looked at: its appearance the panel\'s: ' + JSON.stringify([store.example?.look, store.verdicts.appearance]));
+    }
+
+    /* ---- the screen chosen anew while the gallery is drawn: the pictures are of the screen chosen last, whichever drawing
+       ends last ---- */
+    {
+        const example = { files: { 'one.json': '{"dgx-ui": 1, "name": "one", "tree": {"kind": "label", "text": "12"}}\n' }, binary: {}, main: 'void app_main(void) {}\n',
+                          lines: ['dgx_ui_tree(one.json)', 'dgx_font_need(big SIZE 20pt BITS 4 POSTSCRIPT DejaVuSans LETTERS "12")', 'dgx_fonts_scale(FIT 320 240)', 'dgx_fonts_files()'] };
+        const fontFile = fs.readFileSync(path.join(fontDirectory, 'DejaVuSansBook32.dgxf')).toString('base64'), waiting = [];
+        const { store } = await storeOf({ 'main/CMakeLists.txt': bytes('idf_component_register(SRCS "main.c")\n'), 'main/main.c': bytes('void app_main(void) {}\n') },
+                                        'project', true, { examples: async () => [{ key: 'one', name: 'One', say: 'a page', code: 'none', pages: ['one.json'], order: 1 }],
+                                                           exampleFiles: async () => example,
+                                                           makeFonts: (fonts) => new Promise((done) => waiting.push({ size: fonts[0].size, done: () => done({ files: { dgx_font_big: fontFile } }) })) });
+        const asked = async (count) => {
+            for (let k = 0; k < 200 && waiting.length < count; ++k) await new Promise((done) => setTimeout(done, 5));
+        };
+        store.raw.thumbsKey = null, waiting.length = 0;
+        store.setScreen({ width: 320, height: 240, depth: 16, unit: 1 });
+        const first = store.drawThumbs();
+        await asked(1);
+        store.setScreen({ width: 640, height: 480, depth: 16, unit: 1 });
+        const second = store.drawThumbs();
+        await asked(2);
+        waiting.find((one) => one.size === 40)?.done();
+        await second;
+        waiting.filter((one) => one.size !== 40).forEach((one) => one.done());
+        await first;
+        check(same(waiting.map((one) => one.size), [20, 40]) && store.raw.thumbs.one?.width === 640 && store.raw.thumbs.one.height === 480,
+              'the pictures of the screen chosen last: ' + JSON.stringify([waiting.map((one) => one.size), store.raw.thumbs.one?.width, store.raw.thumbs.one?.height]));
+    }
+
     /* ---- the names a page asks the program to define, by the rule, and their stubs ---- */
     {
         const page = '{"dgx-ui": 1, "name": "home", "tree": {"kind": "box", "flags": ["column"], "children": [' +

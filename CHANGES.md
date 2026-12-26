@@ -8,6 +8,10 @@
 - `dgx_ui_tcl_pointer()`: a program with a loop of its own tells `winfo` by it where the finger is.
 - The example tcl_aircon has a page for a screen that stands: the tiles two by two under the dial; the
   texts in the dial are sized by the dial.
+- Fixed: the builder's gallery drew the example in Tcl without its appearance, its fonts and its scale; it draws it now as
+  the device does.
+- Fixed: in the builder's gallery a page drawn smaller than it is lost its thin lines, the minus of a button among them,
+  and a screen chosen while the gallery was being drawn could leave the pictures of the screen before it.
 
 ## 0.2.0 - 2026-12-25
 

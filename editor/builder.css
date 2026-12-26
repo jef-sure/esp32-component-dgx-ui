@@ -56,6 +56,8 @@
 .dgx-ui-builder .gallery .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-items: start; }
 .dgx-ui-builder .gallery .card { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--back); }
 .dgx-ui-builder .gallery .card canvas { width: 100%; height: auto; border-radius: 3px; image-rendering: pixelated; background: #12161e; }
+/* a page wider than its card is drawn smaller: smoothed, or its thin lines fall out */
+.dgx-ui-builder .gallery .card canvas.smaller { image-rendering: auto; }
 .dgx-ui-builder .gallery .card .empty-picture { width: 100%; border: 1px dashed var(--line); border-radius: 3px; background: #12161e; }
 .dgx-ui-builder .gallery .card-name { align-self: flex-start; padding: 0; border: 0; background: none; font-weight: 600; font-size: 14px; color: var(--text); }
 .dgx-ui-builder .gallery button.card-name { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
