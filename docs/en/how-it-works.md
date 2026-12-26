@@ -53,7 +53,7 @@ What the [README](../../README.md#features) says in short, in full. What each pa
   by their properties, added, moved, wrapped, with undo; their appearance and names file by forms. Only the files
   edited are saved. Served from a terminal by `tools/dgx_ui_serve.py`, it has the project open at once in any
   browser, VS Code's too; served by `tools/dgx_ui_mcp.py`, it has an agent beside it over MCP. In a project with
-  jef-sure/boards, the page of boards holds it. It starts a page from one of seven examples, and
+  jef-sure/boards, the page of boards holds it. It starts a page from one of eight examples, and
   `dgx_ui_program()` joins the program's part it writes to the component by a line.
 - **Pages in Tcl**: with the Tcl of DGX, a page is a script in the words of Tk, `column`, `label`, `scale`,
   `checkbutton`, compiled when the firmware is built and run by the loop of dgx-ui; a page of the builder can be

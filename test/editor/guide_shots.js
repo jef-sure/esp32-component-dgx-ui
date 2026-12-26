@@ -8,12 +8,13 @@
  * opens its link (chrome.js), the browser's theme dark, the language the one given. Six pictures, beginners-*.png for
  * ru and beginners-en-*.png for en:
  *
- *     gallery    the gallery a project of no page opens, every example drawn in its fonts and pictures
+ *     gallery    the gallery a project of no page opens, whole, every example drawn in its fonts and pictures at the
+ *                display of the guide, 320 x 480 standing
  *     example    the sheet of the example Clock
  *     new-page   the empty page home, the form of a font the agent proposed beside it
  *     font       the form of the font timer, its sample drawn
  *     page       the page of the time, the label selected, the group of the program's code open
- *     sign       the page with a sign of the program's own over the time
+ *     sign       the page with a button of an icon over the time, the button selected
  *
  * The fonts are made by the DGX given with the computer's FreeType and DejaVu fonts; another machine's faces may draw
  * the letters otherwise. The work directory is removed first. GUIDE_ONLY_POOL=1 takes the first two alone.
@@ -56,7 +57,7 @@ function copyWithSums(from, to, skip) {
     for (const name of ['CMakeLists.txt', 'main.c']) fs.copyFileSync(path.join(boards, 'examples', 'hello', 'main', name), path.join(project, 'main', name));
     const uiCopy = path.join(project, 'managed_components', 'jef-sure__dgx-ui');
     fs.mkdirSync(uiCopy, { recursive: true });
-    for (const part of ['editor', 'tools', 'examples', 'idf_component.yml', 'project_include.cmake'])
+    for (const part of ['editor', 'tools', 'examples', 'icons', 'idf_component.yml', 'project_include.cmake'])
         fs.cpSync(path.join(ui, part), path.join(uiCopy, part), { recursive: true, filter: (one) => !SKIP.test(one) });
     // the pool as the package has it: the folders of an example.json, those held out left out
     for (const entry of fs.readdirSync(path.join(uiCopy, 'examples'))) {
@@ -126,17 +127,25 @@ function copyWithSums(from, to, skip) {
         const store = "dgxUiBuilderStore(document.querySelector('#dgx-ui-builder').__vue_app__.config.globalProperties.$pinia)";
         await until(`typeof dgxUiBuilderStore === 'function' && ${store}.ready && ${store}.project?.name === 'my_ui_project'`, 'the builder: ' + said.slice(-500));
 
-        // the gallery a project of no page opens at once, every example in its fonts and its pictures; the sheet of Clock
-        await until(`!!document.querySelector('.dgx-ui-builder .gallery') && (${store}.examples?.length ?? 0) >= 6 && ${store}.thumbsDrawn >= ${store}.examples.length &&
-                     Object.keys(${store}.raw.exampleFonts ?? {}).length >= ${store}.examples.length && !!${store}.raw.examplePictures?.menu`,
+        // the gallery a project of no page opens at once, at the display of the guide, every example in its fonts and its
+        // pictures, down to the card of an empty page; the sheet of Clock
+        await until(`!!document.querySelector('.dgx-ui-builder .gallery') && (${store}.examples?.length ?? 0) >= 6`, 'the gallery');
+        await evaluate(`(${store}.setScreen({ width: 320, height: 480, depth: 16, unit: 1 }), true)`);
+        await until(`${store}.examples.every((one) => ${store}.raw.thumbs?.[one.key]?.height === 480 && ${store}.raw.exampleFonts?.[one.key]) && !!${store}.raw.examplePictures?.menu`,
                     'the gallery drawn in its fonts and pictures', 240000);
+        const view = (height) => send('Emulation.setDeviceMetricsOverride', { width: 1280, height, deviceScaleFactor: 1, mobile: false });
+        await view(3000);
         await sleep(1500);
-        await shot('gallery', { x: 0, y: 0, width: 1280, height: 760 });
-        await evaluate(`${store}.lookAt('clock')`);
+        const whole = Math.ceil(await evaluate(`Math.max(...[...document.querySelectorAll('.dgx-ui-builder .gallery *')].map((one) => one.getBoundingClientRect().bottom))`)) + 12;
+        await view(whole);
+        await shot('gallery', { x: 0, y: 0, width: 1280, height: whole });
+        await view(900);
+        await evaluate(`(${store}.setZoom(1), ${store}.lookAt('clock'))`);
         await until(`${store}.example?.key === 'clock' && !!document.querySelector('.dgx-ui-builder .sheet')`, 'the sheet of Clock');
         await sleep(1500);
         await shot('example', { x: 0, y: 0, width: 1280, height: 760 });
         if (process.env.GUIDE_ONLY_POOL) return;
+        await evaluate(`(${store}.setZoom(2), true)`);
 
         // the page of the time, as part 1 makes it: the font the agent proposes, the form, the font made, the appearance
         await evaluate(`(${store}.leaveExample(), ${store}.closeGallery(), true)`);
@@ -168,12 +177,28 @@ function copyWithSums(from, to, skip) {
         await sleep(1000);
         await until(`${store}.fontsNow.timer?.state === 'made' && !${store}.fontsBusy`, 'the fonts made again', 90000);
         await evaluate(`document.querySelector('.dgx-ui-builder .group.code').open = true`);
-        await shot('page', { x: 0, y: 0, width: 1280, height: 740 });
-        // the sign of step 11: a widget of the program's own over the time
-        const sign = '{"kind": "box", "flags": ["rest"], "children": [{"kind": "own", "id": "wifi", "look": "wifi_sign", "value": "wifi_shown", "at": [4, 4], "want": [48, 48], "on_event": "wifi_event", "tick_ms": 100}]}';
-        await evaluate(`(${store}.setText('page', ${JSON.stringify(page(sign))}), ${store}.select([0, 0, 0]), ${store}.setTab('properties'), true)`);
-        await until(`${store}.selection.join() === '0,0,0'`, 'the sign selected');
-        await shot('sign', { x: 0, y: 0, width: 1280, height: 620 });
+        await shot('page', { x: 0, y: 0, width: 1280, height: 780 });
+        // the sign of step 11: the font of the icons with those the program writes, a style in it, a button of an icon over the
+        // time, the whole page on the panel
+        const codes = new Map(fs.readFileSync(path.join(ui, 'icons', 'material_symbols.codepoints'), 'utf8').trim().split('\n').map((line) => line.split(' ')));
+        const icon = (name) => String.fromCodePoint(parseInt(codes.get(name), 16));
+        const letters = ['settings', 'wifi_1_bar', 'wifi_2_bar', 'wifi'].map(icon).join('');
+        await evaluate(`(${store}.openFontForm(${JSON.stringify({ name: 'icons', postscript: 'dgx-ui.icons', size: { value: 12.5, unit: 'width' }, bits: 4, letters })}), true)`);
+        await evaluate(`${store}.addFont(${store}.fontFormFont())`);
+        await until(`${store}.fontsNow.icons?.state === 'made' && !${store}.fontForm`, 'the font of the icons made', 90000);
+        await evaluate(`(() => { const store = ${store}, look = JSON.parse(store.files['main/main_time.json'].text);
+                                 look.styles.icon = { fonts: ['icons'], align: 'center', flags: ['middle'] };
+                                 store.setText('appearance', JSON.stringify(look, null, 2) + '\\n'); return true; })()`);
+        const button = { kind: 'button', id: 'wifi', look: 'text', style: 'icon', text: icon('settings'), text_size: 8, at: [4, 4], want: [48, 48], on_event: 'wifi_event', tick_ms: 300 };
+        const sign = JSON.stringify({ kind: 'box', flags: ['rest'], children: [button] });
+        await evaluate(`(${store}.setText('page', ${JSON.stringify(page(sign))}), ${store}.setZoom(1), true)`);
+        await until(`${store}.verdicts.page.code === 0`, 'the page of the sign taken');
+        await evaluate(`${store}.save(true, true)`);
+        await until(`!${store}.dirtyPaths.length`, 'the sign saved');
+        await evaluate(`(${store}.select([0, 0, 0]), ${store}.setTab('properties'), ${store}.makeFontsNow(), true)`);
+        await sleep(1000);
+        await until(`${store}.selection.join() === '0,0,0' && ${store}.fontsNow.icons?.state === 'made' && !${store}.fontsBusy`, 'the sign selected', 90000);
+        await shot('sign', { x: 0, y: 0, width: 1280, height: 700 });
         protocol.close();
     } finally {
         browser.kill(), server.kill();

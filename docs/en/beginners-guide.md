@@ -532,7 +532,7 @@ examples are drawn in points of a frame of 320 x 240 and grow with the display, 
 
 1. In the tab "pages", press "+ New page" under the pages. A project of no page shows the gallery at once.
 
-   ![The gallery: seven pages drawn at the screen of the project, 320 x 480 standing, and the card of an empty page with its name and its button](../images/beginners-en-gallery.png)
+   ![The gallery: eight pages drawn at the screen of the project, 320 x 480 standing, and the card of an empty page with its name and its button](../images/beginners-en-gallery.png)
 
 2. Click Clock. Its sheet shows the page live, what its program's part does, and the files Start writes.
 
@@ -555,7 +555,7 @@ To go on with the guide, make the empty page of step 6.
 The builder names the properties in words; the key of the file and what a property does show when the mouse is over its
 name. While a field is edited, a line about it stands under it.
 
-**The page.** At the right, in the gallery's card "An empty page", leave the name `home` and press "Make the page". An
+**The page.** In the last card of the gallery, "An empty page", leave the name `home` and press "Make the page". An
 empty page shows on the panel, with the buttons of its first widget. The foot of the builder says what was written, with
 "Undo", which takes it back.
 
