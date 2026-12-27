@@ -1853,6 +1853,7 @@ typedef struct dgx_ui_chart_data_t {
     int32_t  drawn_min[2], drawn_max[2]; ///< private: the scales the chart was last drawn with
     const void *drawn_by;     ///< private: the tree whose widget drew it last, NULL none yet
     int16_t     drawn_at;     ///< private: and that widget
+    uint32_t    drawn_shifted; ///< private: shifted, as it was then
 } dgx_ui_chart_data_t;
 ```
 
@@ -1908,10 +1909,12 @@ takes is not drawn. With no font there are no labels and no legend.
 | `dgx_ui_params_chart` | its parameters described, for an appearance (`dgx_ui_appearance.h`) |
 
 On a display behind a bus the chart is drawn in strips of rows through the paint's buffer, each strip sent once, every
-pixel once; with no buffer, as under `dgx_ui_run()`, or no room in it for a row, through a band of the heap of 4 KB at
-most, taken while it is drawn and given back; with no memory for that, straight, its paper first. When the values changed by
-one change since the widget drew them, only the columns they reach are drawn; any other change, or a scale that moved
-with it, draws the whole box with the marks.
+pixel once; with no buffer, as under `dgx_ui_run()`, or no room in it for a row, through a band of the heap of 16 KB at
+most, less while the heap has no such block, taken while it is drawn and given back. That is with
+`CONFIG_DGX_ENABLE_VSCREEN=y`, the virtual screens of DGX: without them, or with no memory for a row, the chart is drawn
+straight, its paper first, and flickers at every change. When some of the values changed by one change since the widget
+drew them, only the columns they reach are drawn; other changes draw the field alone; a scale that moved with them, or a
+bottom axis whose labels move or are the program's, draws the whole box with the marks.
 
 A page says the same with the keys `"data"`, a name of the contexts, the program's `dgx_ui_chart_data_t`, and
 `"series"`, a list of objects of `"name"`, `"kind"` (`"line"`, `"curve"` or `"bars"`), `"area"`, `"right"`,

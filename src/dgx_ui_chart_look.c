@@ -237,8 +237,10 @@ static void draw_what(const what_t *what, dgx_ui_paint_t *paint)
     dgx_chart_draw(paint->scr, &chart);
 }
 
-/* the most a chart takes of the heap for its strips while it is drawn, when the paint gives no buffer: a band of rows */
-enum { OWN_STRIP_BYTES = 4096 };
+/* the most a chart takes of the heap for its strips while it is drawn, when the paint gives no buffer: a band of rows.
+   Every strip draws all of the lines anew, so few high ones are drawn sooner: a field of 269 x 103 pixels with two lines
+   on an ESP32 in 134 ms by bands of 4 KB, 57 ms of 16 KB. Halved while the heap has no such block */
+enum { OWN_STRIP_BYTES = 16384 };
 
 /* the part r of the box (pixels of the tree's screen) drawn through the paint's buffer in strips of rows, each a virtual
    screen of the display's depth over it, sent by one transfer; with no buffer, or no room in it for a row, through a
@@ -246,6 +248,9 @@ enum { OWN_STRIP_BYTES = 4096 };
 static bool in_strips(const what_t *what, dgx_ui_paint_t *paint, dgx_ui_rect_t r)
 {
 #if DGX_UI_NO_VSCREEN
+    static atomic_bool told; /* once for the program, every tree and task */
+    if (paint->scr->screen_subtype == DgxPhysicalScreenWithBus && DGX_UI_FIRST(told))
+        ESP_LOGW(TAG, "a chart is drawn straight on the display and flickers: CONFIG_DGX_ENABLE_VSCREEN=y draws it in memory first");
     return false;
 #else
     dgx_screen_t *scr  = paint->scr;
@@ -258,7 +263,8 @@ static bool in_strips(const what_t *what, dgx_ui_paint_t *paint, dgx_ui_rect_t r
     if (fit < 1 && row) { /* a band of its own: as many rows as OWN_STRIP_BYTES hold, one at least */
         fit = row < OWN_STRIP_BYTES ? (int)(OWN_STRIP_BYTES / row) : 1;
         if (fit > r.h) fit = r.h;
-        if (!(own = malloc((size_t)fit * row))) return false;
+        while (!(own = malloc((size_t)fit * row)) && fit > 1) fit /= 2;
+        if (!own) return false;
         buffer = own;
     }
     const int rows = fit < r.h ? fit : r.h;
@@ -309,13 +315,17 @@ bool dgx_ui_draw_chart(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
         scales_moved |= s.min != data->drawn_min[side] || s.max != data->drawn_max[side];
         d.chart.min[side] = s.min, d.chart.max[side] = s.max; /* the same scale in every strip and part */
     }
-    /* one change since this widget drew the values: its columns alone; anything else, the whole box */
+    /* one change of some places since this widget drew the values: its columns alone; other changes, the field; what the
+       axes and the legend show another, or no change of the values at all, the whole box */
     const bool mine  = data->drawn_by == ui && data->drawn_at == i;
-    const bool whole = paint->whole || scales_moved || !mine || dgx_ui_value_of(n) != n->state_drawn.value + 1 ||
-                       data->changed_count >= data->count || dgx_ui_bits_shown(ui, n) != n->state_drawn.bits;
+    const bool marks = d.axis[2].side >= 0 && p->font && (data->label || data->shifted != data->drawn_shifted); /* the bottom axis's */
+    const bool whole = paint->whole || scales_moved || !mine || marks || dgx_ui_value_of(n) == n->state_drawn.value ||
+                       dgx_ui_bits_shown(ui, n) != n->state_drawn.bits;
+    const bool all   = dgx_ui_value_of(n) != n->state_drawn.value + 1 || data->changed_count >= data->count;
     what_t        what = {.d = &d, .whole = whole};
     dgx_ui_rect_t r    = d.box;
-    if (!whole) { /* the columns of the places changed, and of two places either side: a line or a curve through them */
+    if (!whole && all) r = (dgx_ui_rect_t){d.chart.x, d.chart.y, d.chart.w, d.chart.h};
+    else if (!whole) { /* the columns of the places changed, and of two places either side: a line or a curve through them */
         const int from = data->changed_from - 2 > 0 ? data->changed_from - 2 : 0;
         const int to   = data->changed_from + data->changed_count + 1 < data->count ? data->changed_from + data->changed_count + 1 : data->count - 1;
         const int x0   = dgx_chart_x_of(&d.chart, from) / DGX_SUBPIXEL - 1, x1 = dgx_chart_x_of(&d.chart, to) / DGX_SUBPIXEL + 2;
@@ -332,7 +342,7 @@ bool dgx_ui_draw_chart(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
     /* remembered in the last part of the painter's own pass */
     if (paint->part == paint->parts - 1 && !paint->composing) {
         for (int side = 0; side < 2; ++side) data->drawn_min[side] = d.chart.min[side], data->drawn_max[side] = d.chart.max[side];
-        data->drawn_by = ui, data->drawn_at = (int16_t)i;
+        data->drawn_by = ui, data->drawn_at = (int16_t)i, data->drawn_shifted = data->shifted;
     }
     return false;
 }

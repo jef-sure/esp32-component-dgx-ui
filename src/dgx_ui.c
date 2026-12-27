@@ -795,6 +795,9 @@ static void set_value_as_user(dgx_ui_t *ui, int i, int value)
     tell(ui, i, DGX_UI_EVENT_CHANGED);
 }
 
+/* weak: a program that names no chart carries none of it (dgx_ui_chart.h) */
+extern bool dgx_ui_draw_chart(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms) __attribute__((weak));
+
 int32_t dgx_ui_value_of(const dgx_ui_node_t *node)
 {
     const dgx_ui_widget_t *w = node->widget;
@@ -802,7 +805,9 @@ int32_t dgx_ui_value_of(const dgx_ui_node_t *node)
     const int32_t value = *w->value;
     const bool    rows  = w->kind == DGX_UI_LIST || w->kind == DGX_UI_DROPDOWN; /* of one row too; of none, max below min */
     if (rows ? w->max < w->min : w->max <= w->min || w->kind == DGX_UI_ICON || w->kind == DGX_UI_RADIO) return value;
-    return value < w->min ? w->min : value > w->max ? w->max : value;
+    if (value >= w->min && value <= w->max) return value;
+    if (dgx_ui_draw_chart && w->look && w->look->draw == dgx_ui_draw_chart) return value; /* a count of changes; min and max are its scale */
+    return value < w->min ? w->min : w->max;
 }
 
 int dgx_ui_mark_now(const dgx_ui_node_t *n)

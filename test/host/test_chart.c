@@ -2,7 +2,7 @@
  * The chart, dgx_ui_look_chart (dgx_ui_chart.h): series of the program's values drawn by DGX's charts in a widget's
  * box, with the axes and the legend. Drawn whole; a value pushed by a sweep, only the columns of the field it reaches;
  * a value that moves the scale, the whole box with the marks; a shift, the whole box; two changes between passes, the
- * whole box; values written by the program and told. Its second users: a second chart of the same values, a composing
+ * whole box; values written by the program and told; the scale fixed. Its second users: a second chart of the same values, a composing
  * between passes, the strips of 18 bits. A chart of no values, of no font, of no room; a paint of no buffer, the chart through a band of its own. After each pass on a panel
  * behind a bus (16 bits, the chart through the paint's buffer; 18 through the painter's strips): no pixel written
  * twice, and the panel as a fresh paint composes the tree.
@@ -112,6 +112,13 @@ static bool little(void)
     return PANEL_BITS != 16 || (panel_written(panel) > 0 && panel_written(panel) < whole / 3);
 }
 
+/* and only the field, by the same: more than the columns of a value or two, and
+   without the legend and the labels, the most of this small box */
+static bool field_alone(const dgx_ui_node_t *n)
+{
+    return PANEL_BITS != 16 || (panel_written(panel) > n->w * n->h / 10 && panel_written(panel) < n->w * n->h / 3);
+}
+
 int main(void)
 {
     panel  = panel_make();
@@ -158,11 +165,16 @@ int main(void)
     CHECK(pass(&tree, now += 10) == 0);
     CHECK(panel_written(panel) >= n->w * n->h);
 
-    /* two changes between passes: the whole box */
+    /* two changes between passes: the field, the axes and the legend left as they are */
     dgx_ui_chart_push(&day, (const int32_t[]){880, 1});
     dgx_ui_chart_push(&day, (const int32_t[]){870, 2});
     CHECK(pass(&tree, now += 10) == 0);
-    CHECK(panel_written(panel) >= n->w * n->h);
+    CHECK(field_alone(n));
+    /* all of the values at once, the scale as it was: the field */
+    for (int k = 0; k < PLACES; ++k) rain[k] = 2 - rain[k] % 3;
+    dgx_ui_chart_changed(&day, 0, PLACES);
+    CHECK(pass(&tree, now += 10) == 0);
+    CHECK(field_alone(n));
 
     /* a shift: everything moves left, the whole box */
     day.mode = DGX_CHART_SHIFT;
@@ -199,6 +211,27 @@ int main(void)
     for (int k = 0; k < 5; ++k) {
         dgx_ui_chart_push(&day, (const int32_t[]){200 + 7 * k, k % 3});
         CHECK(pass(&tree, now += 10) == 0);
+    }
+    dgx_ui_paint_free(&paint), dgx_ui_free(&tree);
+
+    /* the scale fixed by min and max: its value counts the changes, whatever they are, below the scale and past it */
+    static const dgx_ui_widget_t fixed_w = {.kind = DGX_UI_OWN, .flags = DGX_UI_REST, .look = &look, .step = 6, .min = 150, .max = 300,
+                                            .value = &day.version, .own = (void *)&day_chart};
+    static const int32_t counts[] = {0, 149, 299, 1000};
+    fill_values(200);
+    dgx_ui_init(&tree, nodes, 6, 1);
+    dgx_ui_add(&tree, -1, &column_w);
+    const int fixed = dgx_ui_add(&tree, 0, &fixed_w);
+    paint_anew();
+    for (size_t k = 0; k < sizeof counts / sizeof *counts; ++k) {
+        day.version = counts[k];
+        CHECK(pass(&tree, now += 10) == 0);
+        for (int change = 0; change < 3; ++change) {
+            dgx_ui_chart_push(&day, (const int32_t[]){160 + 40 * change + 5 * (int)k, change});
+            CHECK(dgx_ui_value(&tree, fixed) == day.version);
+            CHECK(pass(&tree, now += 10) == 0);
+            CHECK(little());
+        }
     }
     dgx_ui_paint_free(&paint), dgx_ui_free(&tree);
 

@@ -3,3 +3,5 @@ CONFIG_FREERTOS_HZ=1000
 # the loop of dgx-ui runs in app_main: a page drawn takes up to 3.4 KB of its stack on a CYD, and the 3.5 KB of the
 # default leave too little room
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# the virtual screens of DGX: the chart is drawn in memory first, so it does not flicker on a display behind a bus
+CONFIG_DGX_ENABLE_VSCREEN=y

@@ -352,6 +352,13 @@ The colours, the axes, the legend and the font are the look's, `chart` of the ap
                                       "font": "small"}}
 ```
 
+On a display behind a bus, SPI or QSPI, a chart that changes is drawn in memory first, with no flicker, when the
+`sdkconfig.defaults` of the program has the virtual screens of DGX, about 60 KB of flash on an ESP32:
+
+```
+CONFIG_DGX_ENABLE_VSCREEN=y
+```
+
 ## A page of the builder in a script
 
 The builder of pages writes a page as JSON. A script can load it as it is and work its widgets, the same as those it

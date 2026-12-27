@@ -83,6 +83,7 @@ typedef struct dgx_ui_chart_data_t {
     int32_t  drawn_min[2], drawn_max[2]; ///< private: the scales the chart was last drawn with
     const void *drawn_by;     ///< private: the tree whose widget drew it last, NULL none yet
     int16_t     drawn_at;     ///< private: and that widget
+    uint32_t    drawn_shifted; ///< private: shifted, as it was then
 } dgx_ui_chart_data_t;
 
 /** The data of a chart of n places over the program's arrays, one for each series: DGX_UI_CHART_DATA(48, t, rain). */

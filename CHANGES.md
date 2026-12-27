@@ -11,6 +11,11 @@
   texts in the dial are sized by the dial.
 - dgx-ui takes DGX 0.13.3 or a later 0.13; the preview module is made on it. DGX 0.13.3 refuses scripts of Tcl compiled
   by an earlier DGX: a pack of files that holds some is made again with the firmware.
+- Fixed: a chart with a fixed scale, `-from` and `-to` in Tcl, `min` and `max` in C and in a page of JSON, stopped being
+  drawn once its values had changed more times than the top of the scale.
+- A chart is redrawn sooner: the axes and the legend stay while the scale does, and its strips take up to 16 KB of the heap
+  in place of 4 while it is drawn. Without `CONFIG_DGX_ENABLE_VSCREEN` it flickers on a display behind a bus, and the log
+  says so; the example Dashboard has it on.
 - Fixed: the builder's gallery drew the example in Tcl without its appearance, its fonts and its scale; it draws it now as
   the device does.
 - Fixed: in the builder's gallery a page drawn smaller than it is lost its thin lines, the minus of a button among them,
