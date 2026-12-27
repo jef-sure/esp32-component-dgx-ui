@@ -1118,6 +1118,22 @@ const dgx_ui_look_t             dgx_ui_look_ring = {.draw = dgx_ui_draw_ring, .p
 
 /* ---- a spinner: an arc of the ring that turns by itself ---- */
 
+/* where the pixels of an arc that turned on by `turned` changed: the rectangle its tail went over and the one its head
+   did, or one that holds both when they meet, so that no pixel is in two; their count */
+static int ends_of(const ring_t *r, int32_t turned, int32_t arc, dgx_ui_rect_t at[2])
+{
+    int x0[2], y0[2], x1[2], y1[2];
+    arc_box(r, -turned, 0, &x0[0], &y0[0], &x1[0], &y1[0]);
+    arc_box(r, arc - turned, arc, &x0[1], &y0[1], &x1[1], &y1[1]);
+    const bool meet = x0[0] < x1[1] && x0[1] < x1[0] && y0[0] < y1[1] && y0[1] < y1[0];
+    if (meet) {
+        x0[0] = DGX_MIN(x0[0], x0[1]), y0[0] = DGX_MIN(y0[0], y0[1]);
+        x1[0] = DGX_MAX(x1[0], x1[1]), y1[0] = DGX_MAX(y1[0], y1[1]);
+    }
+    for (int k = 0; k < 2; ++k) at[k] = dgx_ui_rect(x0[k], y0[k], x1[k] - x0[k], y1[k] - y0[k]);
+    return meet ? 1 : 2;
+}
+
 bool dgx_ui_draw_spinner(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
 {
     const dgx_ui_node_t         *n = dgx_ui_node(ui, i);
@@ -1136,9 +1152,22 @@ bool dgx_ui_draw_spinner(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_u
     const int32_t arc = p->arc < 1 ? 1 : p->arc > 359 ? 359 : p->arc;
     lit_t         now = {.how = turning ? UP_TO : NONE, .color = p->fill};
     if (turning) now.angle = arc * DEGREE, now.to = ray_at(r.start + now.angle), now.wraps = before(&now.to, &r.from);
-    /* only the time moved: the pixels of the ring alone, the paper and the children as they are */
+    /* only the time moved: the pixels of the ring alone, the paper and the children as they are, and of the ring only
+       where the arc's ends went since the step last drawn, kept in the place of a mark, which a spinner has not */
+    const bool    keeps = !(n->widget->flags & DGX_UI_MARKED);
+    const int     last  = keeps ? n->state_drawn.mark - 1 : -1;
+    dgx_ui_rect_t at[2] = {dgx_ui_rect(n->x, n->y, n->w, n->h)};
+    int           count = 1;
     r.ring_only = !paint->whole && !(n->marks & (DGX_UI_MARK_CHANGED | DGX_UI_MARK_FIT)) && dgx_ui_bits_shown(ui, n) == n->state_drawn.bits;
-    rows_of(&r, n->x, n->y, n->x + n->w, n->y + n->h, &now, NULL);
+    if (r.ring_only && turning && last >= 0) {
+        const int32_t turned = r.start - (int32_t)((uint32_t)last * 360 / steps) * DEGREE;
+        if (turned) count = ends_of(&r, turned < 0 ? turned + 360 * DEGREE : turned, now.angle, at);
+        else at[0] = dgx_ui_rect(n->x, n->y, 0, 0); /* within the step */
+        if (paint->strips && paint->strips->only && !paint->composing) /* told, not drawn */
+            for (int k = 0; k < count; ++k) paint->strips->only(paint, at[k]);
+    }
+    for (int k = 0; k < count; ++k) rows_of(&r, at[k].x, at[k].y, at[k].x + at[k].w, at[k].y + at[k].h, &now, NULL);
+    if (keeps && !paint->composing && paint->part + 1 >= paint->parts) dgx_ui_at(ui, i)->state_drawn.mark = (uint16_t)(step + 1);
     if (!turning) return false;
     dgx_ui_wake_in(paint, step_ms - now_ms % step_ms); /* the next step */
     return true;

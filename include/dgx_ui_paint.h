@@ -559,7 +559,7 @@ bool dgx_ui_draw_ring_dial(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx
  * it as in a box; the arc goes round clockwise in `steps` places a turn, from the top, a turn in `turn_ms`. Its place is
  * the time's: now_ms / (turn_ms / steps), so a spinner drawn again, in a part or in another tree, is where it was. A
  * spinner DGX_UI_DISABLED stands still and shows its track alone; hidden, it asks for no time. At each step only the
- * pixels of the ring are written, its paper and its children left as they are; the look asks to be called at the next
+ * ring where the arc's two ends went is written, and told by dgx_ui_paint_changes(); the look asks to be called at the next
  * step (dgx_ui_wake_in()), so a loop that sleeps till the next moment wakes for it alone.
  */
 typedef struct dgx_ui_spinner_look_t {

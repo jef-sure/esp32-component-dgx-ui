@@ -521,7 +521,7 @@ covers; a dialog or a list leaves the tree under it seen. See
 | a tree made C when the program is built | no code of dgx-ui: its widgets, 60 bytes<!-- sizeof dgx_ui_widget_t --> of flash each |
 | pictures from PNG files, when a names file names one | about 2.2 KB, and 40 bytes of RAM a picture of 1, 4 or 8 bits, 20 of 16 |
 | pictures with soft edges, when a widget names their look | about 0.75 KB, and about 5 KB of DGX's drawing of pictures in a program that draws none yet |
-| a spinner, when a widget names the look | about 3.4 KB; 0.9 KB beside a ring scale |
+| a spinner, when a widget names the look | about 4.5 KB; 1.5 KB beside a ring scale |
 | a chart, when a widget names the look | about 3.1 KB, and in a program that draws no shape of DGX yet about 20 KB of DGX's charts and shapes and 5.8 KB of C's mathematics: 29 KB in all in the Dashboard example on an ESP32 |
 | a field's blinking caret, in a program with a field | about 0.4 KB |
 | a frame of nine pictures, when a look names it | about 2.4 KB |

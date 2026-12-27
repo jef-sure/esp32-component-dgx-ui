@@ -1743,7 +1743,7 @@ behaviour, no code. Its look, `dgx_ui_spinner_look_t`, 16 bytes<!-- sizeof dgx_u
 lays the ring as a ring scale's, in the middle of the box, `width` points thick, children inside it. The arc, `arc`
 degrees of `fill` over `track`, goes round clockwise from the top in `steps` places a turn of `turn_ms`: it stands at step
 `now_ms / (turn_ms / steps)`, a step 1 ms at least, so a spinner drawn again, in a part or in another tree, is where it was.
-At each step only the pixels of the ring are written, its paper and its children as they are, and the look asks to be
+At each step only the ring where the arc's two ends went is written, and told by `dgx_ui_paint_changes()`, and the look asks to be
 called at the next step (`dgx_ui_wake_in()`). Disabled, it stands and shows its track alone; hidden, it asks for no time.
 By default an arc of 90 degrees in colour 3 over colour 2, 3 points thick, 24 places a turn of 1200 ms. `soft` is the ring
 scale's soft edges. The recipe: [A spinner](cookbook.md#a-spinner).

@@ -19,6 +19,8 @@
 - A ring scale with soft edges is drawn 3 to 4 times faster on an ESP32-S3, its buttons too, the picture the same. It
   takes 1.5 KB of flash more.
 - `dgx_ui_paint_changes()` tells the arc's rectangle of a ring scale whose value moved, and no longer all of its box.
+- A step of a spinner draws, and `dgx_ui_paint_changes()` tells, only where the ends of its arc went, not all of its ring: a
+  soft one 4 times faster on an ESP32 drawn in strips of 16 rows. It takes 0.6 KB of flash more.
 - Fixed: the builder's gallery drew the example in Tcl without its appearance, its fonts and its scale; it draws it now as
   the device does.
 - Fixed: in the builder's gallery a page drawn smaller than it is lost its thin lines, the minus of a button among them,

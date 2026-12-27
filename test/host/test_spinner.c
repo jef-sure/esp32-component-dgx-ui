@@ -4,6 +4,7 @@
  * fresh paint composes at that time, and that is the ring scale of all the circle from the step's place lit as far as
  * the arc, drawn whole. After the first pass, on a panel drawn straight, only pixels of the ring are written, none of
  * the paper around it or inside it, none of a child inside (through the strips a strip is sent whole). Disabled: the track alone, no time asked; enabled again it turns. Hidden: no time asked.
+ * A step writes, and tells by dgx_ui_paint_changes(), only where the arc's ends went.
  * Soft edges: the same against the soft ring scale; over a drawn background on the panel no pixel twice. A spinner of
  * one step, of a turn of fewer ms than steps, an arc out of its range. On a panel behind a bus, 16 bits straight or 18
  * through the strips (PANEL_BITS, by the Makefile).
@@ -149,6 +150,113 @@ static void run(const dgx_ui_spinner_look_t *p, const char *what, bool child)
     dgx_ui_paint_free(&paint), dgx_ui_free(&tree);
 }
 
+/* only the time moved: what a step writes, or tells by dgx_ui_paint_changes(), is where the arc's two ends went, not the
+   ring; within a step nothing; and what was told, composed again, is the tree drawn whole. A band over a part of the
+   ring comes and goes meanwhile */
+static dgx_ui_rect_t told[8];
+static int           told_count;
+static void          tell(void *ctx, dgx_ui_rect_t rect)
+{
+    (void)ctx;
+    if (told_count < 8) told[told_count] = rect;
+    ++told_count;
+}
+
+static void steps(const dgx_ui_spinner_look_t *p, const char *what, bool telling)
+{
+    const dgx_ui_look_t   look    = {.draw = dgx_ui_draw_spinner, .params = p, .fill = DGX_UI_PAPER};
+    const dgx_ui_widget_t spin_w  = {.kind = DGX_UI_OWN, .at_x = 10, .at_y = 3, .want_w = 58, .want_h = 58, .look = &look};
+    const uint32_t        step_ms = p->turn_ms / p->steps;
+    dgx_screen_t         *seen    = dgx_vscreen_init(PANEL_W, PANEL_H, PANEL_BITS, DgxScreenRGB);
+    dgx_ui_init(&tree, nodes, 4, 1);
+    dgx_ui_add(&tree, -1, &free_w);
+    paint_anew();
+    dgx_ui_add(&tree, 0, &spin_w);
+    if (telling) {
+        dgx_ui_paint_changes(&tree, &paint, 0, NULL, NULL);
+        compose(&tree, seen, 0);
+    } else dgx_ui_paint(&tree, &paint, 0);
+    int off = 0, large = 0, idle = 0;
+    for (uint32_t k = 1; k <= 3u * p->steps; ++k) {
+        const bool banded = k % 11 < 4, band_moved = k % 11 == 0 || k % 11 == 4;
+        for (int within = 0; within < 2; ++within) { /* the step's first moment, and one more within it */
+            const uint32_t now = k * step_ms + (within ? step_ms / 2 : 0);
+            paint.cover        = banded ? dgx_ui_rect(0, 30, PANEL_W, 12) : dgx_ui_rect(0, 0, 0, 0);
+            told_count = 0;
+            panel_count_from_now(panel);
+            int area = 0;
+            if (telling) {
+                dgx_ui_paint_changes(&tree, &paint, now, tell, NULL);
+                dgx_ui_paint_t onto = {.scr = seen, .colors = colors, .color_count = 4, .now_ms = now};
+                for (int j = 0; j < told_count && j < 8; ++j) {
+                    area += told[j].w * told[j].h;
+                    dgx_ui_paint_area(&tree, &onto, told[j].x, told[j].y, told[j].w, told[j].h);
+                }
+                dgx_ui_paint_free(&onto);
+            } else {
+                dgx_ui_paint(&tree, &paint, now);
+                area = panel_written(panel);
+                off += panel_twice(panel);
+            }
+            const bool sparing = telling || !paint.strips; /* the painter's strips are sent whole */
+            if (within) idle += sparing && area != 0;
+            else if (sparing && !band_moved) large += area * 4 > 58 * 58 || told_count > 4;
+            compose(&tree, memory, now);
+            for (int y = 0; y < PANEL_H; ++y)
+                for (int x = 0; x < PANEL_W; ++x)
+                    off += !(banded && y >= 30 && y < 42) && dgx_get_pixel(memory, x, y) != (telling ? dgx_get_pixel(seen, x, y) : panel->mem[y][x]);
+        }
+    }
+    CHECK(off == 0 && large == 0 && idle == 0);
+    if (off || large || idle)
+        fprintf(stderr, "  steps, %s%s: %d pixels off, %d steps of a large area, %d writes within a step\n", what, telling ? ", told" : "", off, large, idle);
+    paint.cover = dgx_ui_rect(0, 0, 0, 0);
+    dgx_screen_destroy(&seen);
+    dgx_ui_paint_free(&paint), dgx_ui_free(&tree);
+}
+
+/* a spinner scrolled out of its box, back more than a turn later at any step, then turned on: what a fresh paint draws */
+static void scrolled(bool telling)
+{
+    static int32_t               offset;
+    static const dgx_ui_widget_t box_w  = {.kind = DGX_UI_BOX, .flags = DGX_UI_COLUMN | DGX_UI_SCROLL, .value = &offset, .want_w = 60, .want_h = 44, .look = &dgx_ui_look_scroll};
+    static const dgx_ui_widget_t spin_w = {.kind = DGX_UI_OWN, .want_w = 40, .want_h = 40, .look = &dgx_ui_look_spinner};
+    static const dgx_ui_widget_t tall_w = {.kind = DGX_UI_BOX, .want_h = 90, .look = &dgx_ui_look_frame};
+    dgx_screen_t                *seen   = dgx_vscreen_init(PANEL_W, PANEL_H, PANEL_BITS, DgxScreenRGB);
+    int                          off = 0;
+    for (uint32_t late = 0; late < 24; ++late) {
+        offset = 0;
+        dgx_ui_init(&tree, nodes, 4, 1);
+        dgx_ui_add(&tree, -1, &free_w);
+        paint_anew();
+        const int box = dgx_ui_add(&tree, 0, &box_w);
+        dgx_ui_add(&tree, box, &spin_w), dgx_ui_add(&tree, box, &tall_w);
+        dgx_fill_rectangle(seen, 0, 0, PANEL_W, PANEL_H, colors[3]);
+        static const int offsets[] = {0, 0, 60, 60, 0, 0, 0, 20, 20, 5, 5};
+        uint32_t         now = 0;
+        for (size_t k = 0; k < sizeof offsets / sizeof *offsets; ++k) {
+            offset = offsets[k];
+            now += k == 4 ? 1200 + late * 50 : 50;
+            told_count = 0;
+            if (telling) {
+                dgx_ui_paint_changes(&tree, &paint, now, tell, NULL);
+                dgx_ui_paint_t onto = {.scr = seen, .colors = colors, .color_count = 4, .now_ms = now};
+                for (int j = 0; j < told_count && j < 8; ++j) dgx_ui_paint_area(&tree, &onto, told[j].x, told[j].y, told[j].w, told[j].h);
+                dgx_ui_paint_free(&onto);
+            } else dgx_ui_paint(&tree, &paint, now);
+            compose(&tree, memory, now);
+            int wrong = 0;
+            for (int y = 0; y < PANEL_H; ++y)
+                for (int x = 0; x < PANEL_W; ++x) wrong += dgx_get_pixel(memory, x, y) != (telling ? dgx_get_pixel(seen, x, y) : panel->mem[y][x]);
+            if (wrong && !off) fprintf(stderr, "  scrolled%s: %d pixels off at pass %d, back %u steps late\n", telling ? ", told" : "", wrong, (int)k, (unsigned)late);
+            off += wrong;
+        }
+        dgx_ui_paint_free(&paint), dgx_ui_free(&tree);
+    }
+    CHECK(off == 0);
+    dgx_screen_destroy(&seen);
+}
+
 int main(void)
 {
     panel     = panel_make();
@@ -171,6 +279,15 @@ int main(void)
     run(&one, "one step, a disc, an arc past 359", false);
     run(&fast, "a step under a ms, an arc of 0", false);
     run(dgx_ui_look_spinner.params, "the default look", false);
+    static const dgx_ui_spinner_look_t near = {.fill = 3, .track = 2, .paper = DGX_UI_PAPER, .width = 6, .arc = 8, .steps = 24, .turn_ms = 1200, .soft = &dgx_ui_ring_soft};
+    static const dgx_ui_spinner_look_t most = {.fill = 3, .track = 2, .paper = DGX_UI_PAPER, .width = 6, .arc = 355, .steps = 24, .turn_ms = 1200};
+    for (int telling = 0; telling < 2; ++telling) {
+        steps(&soft, "soft", telling);
+        steps(dgx_ui_look_spinner.params, "the default look", telling);
+        steps(&near, "a short arc, its ends side by side", telling);
+        steps(&most, "an arc of almost all the ring", telling);
+    }
+    scrolled(false), scrolled(true);
     with_map = true;
     run(&hard, "hard over a drawn background", false);
     run(&soft, "soft over a drawn background", true);
