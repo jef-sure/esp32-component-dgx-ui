@@ -6,8 +6,11 @@
   chooses its page for a screen that lies or stands, `screenmmwidth` and `screenmmheight`; of a widget `exists`, `width`,
   `height`, `x`, `y`, `ismapped` and `viewable`; of the finger `pointerx` and `pointery`.
 - `dgx_ui_tcl_pointer()`: a program with a loop of its own tells `winfo` by it where the finger is.
+- `values` of a chart in Tcl gives a series all its values at once, a list or a vector of DGX.
 - The example tcl_aircon has a page for a screen that stands: the tiles two by two under the dial; the
   texts in the dial are sized by the dial.
+- dgx-ui takes DGX 0.13.3 or a later 0.13; the preview module is made on it. DGX 0.13.3 refuses scripts of Tcl compiled
+  by an earlier DGX: a pack of files that holds some is made again with the firmware.
 - Fixed: the builder's gallery drew the example in Tcl without its appearance, its fonts and its scale; it draws it now as
   the device does.
 - Fixed: in the builder's gallery a page drawn smaller than it is lost its thin lines, the minus of a button among them,

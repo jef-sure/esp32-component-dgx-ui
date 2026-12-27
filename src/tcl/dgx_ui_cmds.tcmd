@@ -88,11 +88,13 @@ instance progressbar configure @place @face @holder @progressbar {given given}
 # bottom axis at every step-th place; -from and -to the left scale, found from the values when they are equal. The
 # look "chart" of the appearance unless it names another. -id takes up the chart of a page (page below), its series
 # the page's, its values given -count places here, no -series said. push gives each series a value at once, a list of
-# integers in their order, {} where one has none; clear empties them all
+# integers in their order, {} where one has none; values gives one series, by its number from 0, all its places at once
+# from the left: a list, {} where there is none, or a vector of numbers (dgx_tcl_vector.h); clear empties them all
 options chart {-count int 48} {-series list} {-mode {enum shift sweep}} {-step int 0} {-from int 0} {-to int 0}
 command chart {path {new chart} {}} @place @face @chart {given given}
 instance chart configure @place @face {-step int 0} {-from int 0} {-to int 0} {given given}
 instance chart push {values list}
+instance chart values {series int} {values value}
 instance chart clear
 
 # a page of its own, as Tk's toplevel: its body makes its widgets, the first of them its top; not shown till

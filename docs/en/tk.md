@@ -180,7 +180,7 @@ The program runs on the computer too, in a window with the display of the board:
 | `scale` | `scale` | a slider: its `-variable` from `-from` to `-to` (0 to 100) in steps of `-resolution`, fractions too (below); with a `-look` that works itself, `ring_dial`, a dial, which holds widgets in its body |
 | `radiobutton` | `radiobutton` | one of a group that shares a `-variable`: its `-value`, `-text` |
 | `progressbar` | `ttk::progressbar` | a value shown and never moved by the finger: its `-variable` from `-from` to `-to`, a bar, or a ring by `-look`, which holds widgets in its body |
-| `chart` | none | a chart of the script's values with axes and a legend: `-count`, `-series`, `-mode`; `push` and `clear` (below) |
+| `chart` | none | a chart of the script's values with axes and a legend: `-count`, `-series`, `-mode`; `push`, `values` and `clear` (below) |
 | `toplevel` | `toplevel` | a page of its own, not shown till `wm deiconify` |
 | `destroy` | `destroy` | a widget and everything in it taken away, their paths too |
 | `winfo screenwidth`, `winfo screenheight` | the same | the size of the screen, by which a script chooses its page for a screen that lies or stands: `winfo screenwidth .`. In points, as `-width` is, where Tk tells pixels |
@@ -333,6 +333,15 @@ shift` puts the newest at the right and moves the others left; `-mode sweep` wri
 leaving the place after the newest empty, and only the columns about the new value are drawn. `-step 6` draws a line
 of the grid and a mark of the bottom axis at every sixth place; `-from` and `-to` fix the left scale, which is found
 from the values otherwise. `clear` empties them all.
+
+`values` gives one series all its places at once: the number of the series, from 0, and `-count` values from the left,
+a list with `{}` where there is none, or a vector, the array of numbers of the Tcl of DGX. A float loses its fraction:
+
+```tcl
+set wave [vector new float 60]
+vector for $wave x {50.0 + 40.0 * sin($x / 5.0)}
+.graph values 0 $wave
+```
 
 The colours, the axes, the legend and the font are the look's, `chart` of the appearance:
 

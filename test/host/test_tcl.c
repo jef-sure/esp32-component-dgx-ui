@@ -18,7 +18,9 @@
  * a ring and a dial with bands, progressbars of 0 to 1 and of 0 to 1000000, held to the same page in whole numbers.
  * The screen, tcl/screen.tcl, held to no page: the size winfo tells in points, and the page the script chose by it.
  * The window, tcl/window.tcl: what winfo tells of a widget before the tree is laid, laid, hidden and destroyed.
+ * The chart, tcl/chart.tcl: a series given at once, by a list and by vectors the program lends, and what is refused.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,11 +28,13 @@
 #include "check.h"
 #include "dgx_draw.h"
 #include "dgx_tcl.h"
+#include "dgx_tcl_vector.h"
 #include "dgx_ui_appearance.h"
 #include "dgx_ui_load.h"
 #include "dgx_ui_chart.h"
 #include "dgx_ui_tcl.h"
 #include "dgx_ui_text.h"
+#include "dgx_vector_tcl.h"
 #include "dgx_vscreen.h"
 #include "fonts/DejaVuSansBook32.h"
 #include "fonts/TerminusTTFMedium12.h"
@@ -673,6 +677,77 @@ static void screen(int width, int height, int sixteenths, int wide, int high, in
     free(module);
 }
 
+/* the values of a chart's series given at once: a list, vectors the program lends, and what is refused */
+static void chart_values(void)
+{
+    char   path[512];
+    size_t size = 0;
+    snprintf(path, sizeof path, "%s/chart.dgxt", modules_dir);
+    char *module = read_file(path, &size);
+    CHECK(module != NULL);
+    if (!module) return;
+    static float    float_values[4] = {-1.75f, 2e10f, NAN, 7.5f};
+    static uint8_t  byte_values[4]  = {0, 127, 128, 255};
+    static int16_t  row_values[6]   = {-300, 2, -1, 3, 400, -1};
+    static int32_t  one_value[1]    = {42};
+    static uint16_t color_values[4];
+    static dgx_tcl_vector_t floats = DGX_TCL_VECTOR(DGX_TCL_VECTOR_FLOAT, float_values, 4), bytes = DGX_TCL_VECTOR(DGX_TCL_VECTOR_UINT8, byte_values, 4),
+                            single = DGX_TCL_VECTOR(DGX_TCL_VECTOR_INT32, one_value, 1), colors = DGX_TCL_VECTOR(DGX_TCL_VECTOR_RGB565, color_values, 4);
+    /* two columns of a vector of rows of three */
+    static dgx_tcl_vector_t columns = {.data = row_values, .count = 4, .width = 2, .height = 2, .stride = 3, .kind = DGX_TCL_VECTOR_INT16};
+    dgx_ui_node_t nodes[8];
+    dgx_ui_t      ui;
+    dgx_ui_init16(&ui, nodes, 8, 16);
+    dgx_ui_screen(&ui, 320, 240, 0);
+    dgx_tcl_memory_t       memory = DGX_TCL_MEMORY_HEAP(256 * 1024);
+    const dgx_tcl_config_t config = {.memory = &memory, .output = output, .error = failed};
+    dgx_tcl_t              tcl;
+    dgx_tcl_unit_t         unit;
+    dgx_ui_tcl_t           set;
+    int32_t                told = -1;
+    CHECK(dgx_tcl_init(&tcl, &config) == DGX_TCL_OK && dgx_ui_tcl_begin(&set, &tcl, &ui, NULL) == DGX_TCL_OK);
+    CHECK(dgx_tcl_add_commands(&tcl, &dgx_tcl_vector_commands, NULL) == DGX_TCL_OK && dgx_tcl_link_int(&tcl, "told", &told) == DGX_TCL_OK);
+    static const struct {
+        const char       *name;
+        dgx_tcl_vector_t *vector;
+    } lent[] = {{"&floats", &floats}, {"&bytes", &bytes}, {"&columns", &columns}, {"&single", &single}, {"&colors", &colors}};
+    for (size_t k = 0; k < sizeof lent / sizeof *lent; ++k)
+        CHECK(dgx_tcl_ref_add(&tcl, lent[k].name, &dgx_tcl_vector_vector_type, lent[k].vector) == DGX_TCL_OK);
+    CHECK(dgx_tcl_load(&tcl, module, size, &unit) == DGX_TCL_OK && dgx_tcl_start(&tcl, &unit, 0) == DGX_TCL_OK);
+    dgx_tcl_step(&tcl, 0, 100000);
+    CHECK(script_errors == 0 && set.all != NULL);
+    dgx_ui_chart_data_t *shift = NULL, *sweep = NULL, *one = NULL;
+    for (dgx_ui_tcl_widget_t *w = set.all; w; w = w->next) {
+        const dgx_ui_chart_t *chart = w->widget.own;
+        if (!chart) continue;
+        *(chart->series_count == 2 ? &shift : chart->data->count == 1 ? &one : &sweep) = chart->data;
+    }
+    CHECK(shift && sweep && one);
+    if (shift && sweep && one) {
+#define PLACES(data, series, a, b, c, d) \
+    ((data)->values[series][(data)->first] == (a) && (data)->values[series][((data)->first + 1) % 4] == (b) && \
+     (data)->values[series][((data)->first + 2) % 4] == (c) && (data)->values[series][((data)->first + 3) % 4] == (d))
+        CHECK(PLACES(shift, 0, 2, DGX_CHART_GAP, 4, 5) && shift->first == 1);
+        CHECK(PLACES(shift, 1, DGX_CHART_GAP, DGX_CHART_GAP, DGX_CHART_GAP, 50));
+        CHECK(PLACES(sweep, 0, 10, 20, 30, 40));
+        const int32_t version = shift->version;
+        dgx_tcl_step(&tcl, 20, 100000);
+        CHECK(PLACES(shift, 0, -1, INT32_MAX, DGX_CHART_GAP, 7) && shift->version == version + 2 && shift->changed_count == 4);
+        CHECK(PLACES(shift, 1, 0, 127, 128, 255));
+        CHECK(PLACES(sweep, 0, -300, 2, 3, 400));
+        CHECK(one->values[0][0] == 42);
+        dgx_tcl_step(&tcl, 40, 100000);
+        dgx_tcl_step(&tcl, 60, 100000);
+        CHECK(PLACES(sweep, 0, 50, 90, 130, 170));
+        CHECK(told == 7 && script_errors == 0 && shift->version == version + 2 && PLACES(shift, 0, -1, INT32_MAX, DGX_CHART_GAP, 7));
+#undef PLACES
+    }
+    dgx_ui_tcl_end(&set);
+    dgx_tcl_deinit(&tcl);
+    dgx_ui_free(&ui);
+    free(module);
+}
+
 /* what winfo tells of the widgets of a tree at a point of a pixel and a half */
 static void window(void)
 {
@@ -740,5 +815,6 @@ int main(int argc, char **argv)
     screen(480, 320, 24, 320, 213, 73, 49, false); /* the whole points that fit; the display told standing, the screen lies */
     screen(0, 0, 16, 0, 0, 49, 73, false);         /* no screen told yet: the millimetres as they were told */
     window();
+    chart_values();
     CHECK_DONE();
 }

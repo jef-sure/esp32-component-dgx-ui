@@ -296,12 +296,20 @@ $(TCL_OUT)/page/dashboard.tcl: $(ROOT)/examples/dashboard/main/dashboard.json $(
 $(TCL_OUT)/dashboard_json.dgxt: tcl/dashboard_json.tcl $(TCL_OUT)/page/dashboard.tcl $(ROOT)/src/tcl/dgx_ui_cmds.tcmd $(TCL_OUT)/dgx_tclc
 	$(TCL_OUT)/dgx_tclc -c $(ROOT)/src/tcl/dgx_ui_cmds.tcmd -g -o $@ $(TCL_OUT)/page/dashboard.tcl tcl/dashboard_json.tcl
 
-$(BUILD)/test_tcl: test_tcl.c check.h $(ROOT)/src/tcl/dgx_ui_tcl.c $(ROOT)/include/dgx_ui_tcl.h $(TCL_OUT)/dgx_ui_cmds_tcl.c $(PAINT) $(wildcard $(ROOT)/include/*.h $(ROOT)/src/*.h)
+$(TCL_OUT)/chart.dgxt: tcl/chart.tcl $(ROOT)/src/tcl/dgx_ui_cmds.tcmd $(DGX_ROOT)/src/tcl/vector/dgx_vector.tcmd $(TCL_OUT)/dgx_tclc
+	$(TCL_OUT)/dgx_tclc -c $(ROOT)/src/tcl/dgx_ui_cmds.tcmd -c $(DGX_ROOT)/src/tcl/vector/dgx_vector.tcmd -g -o $@ $<
+
+# the vectors of DGX (dgx_tcl_vector.h), which it adds to a program by its scripts, and its list of sources does not name
+TCL_VECTORS := $(TCL_OUT)/dgx_vector_tcl.c $(addprefix $(DGX_ROOT)/src/tcl/vector/,vector.c vector_for.c vector_kept.c)
+$(TCL_OUT)/dgx_vector_tcl.c $(TCL_OUT)/dgx_vector_tcl.h &: $(DGX_ROOT)/src/tcl/vector/dgx_vector.tcmd $(TCL_OUT)/dgx_tclc
+	$(TCL_OUT)/dgx_tclc -H $< -o $(TCL_OUT)/dgx_vector_tcl
+
+$(BUILD)/test_tcl: test_tcl.c check.h $(TCL_VECTORS) $(ROOT)/src/tcl/dgx_ui_tcl.c $(ROOT)/include/dgx_ui_tcl.h $(TCL_OUT)/dgx_ui_cmds_tcl.c $(PAINT) $(wildcard $(ROOT)/include/*.h $(ROOT)/src/*.h)
 	$(CC) $(CFLAGS) -std=gnu11 $(WARN) $(CPPFLAGS) $(DGX_HOST_CPPFLAGS_TCL) $(DGX_FLAGS) -I$(TCL_OUT) -o $@ test_tcl.c $(ROOT)/src/tcl/dgx_ui_tcl.c \
-		$(TCL_OUT)/dgx_ui_cmds_tcl.c $(PAINT) $(DGX_SRCS) $(DGX_HOST_SRCS_TCL) -lm
+		$(TCL_OUT)/dgx_ui_cmds_tcl.c $(TCL_VECTORS) $(PAINT) $(DGX_SRCS) $(DGX_HOST_SRCS_TCL) -lm
 
 TCL_PAGES := thermostat controls_page dashboard menu
-run-test_tcl: $(BUILD)/test_tcl $(addprefix $(TCL_OUT)/,$(addsuffix .dgxt,$(TCL_PAGES))) $(TCL_OUT)/thermostat_json.dgxt $(TCL_OUT)/dashboard_json.dgxt $(TCL_OUT)/fractions.dgxt $(TCL_OUT)/screen.dgxt $(TCL_OUT)/window.dgxt tcl/fractions.json tcl/fractions_look.json $(foreach p,$(TCL_PAGES),$(ROOT)/examples/$(p)/main/$(p).json)
+run-test_tcl: $(BUILD)/test_tcl $(addprefix $(TCL_OUT)/,$(addsuffix .dgxt,$(TCL_PAGES))) $(TCL_OUT)/thermostat_json.dgxt $(TCL_OUT)/dashboard_json.dgxt $(TCL_OUT)/fractions.dgxt $(TCL_OUT)/screen.dgxt $(TCL_OUT)/window.dgxt $(TCL_OUT)/chart.dgxt tcl/fractions.json tcl/fractions_look.json $(foreach p,$(TCL_PAGES),$(ROOT)/examples/$(p)/main/$(p).json)
 	timeout 120 $(BUILD)/test_tcl $(TCL_OUT) $(ROOT)/examples
 
 # dgx_ui_c against the loader (test_generate.py): the tool built into this build by tools/dgx_ui_c.py, the one way it

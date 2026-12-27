@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "dgx_tcl_vector.h"
 #include "dgx_ui_chart.h"
 #include "dgx_ui_cmds_tcl.h"
 #include "dgx_ui_load.h"
@@ -1451,6 +1452,15 @@ static const dgx_ui_chart_t *chart_of(const dgx_ui_tcl_widget_t *w)
     return w->chart ? w->widget.own : NULL;
 }
 
+/* word at of a list of values, {} a place with no value; false with the error set */
+static bool place_of(dgx_tcl_call_t *call, dgx_tcl_list_t values, size_t at, int32_t *value)
+{
+    dgx_tcl_str_t text;
+    if (dgx_tcl_value_str(call, dgx_tcl_list_item(values, at), &text) != DGX_TCL_OK) return false;
+    *value = DGX_CHART_GAP;
+    return !text.len || dgx_tcl_list_int(call, values, at, value) == DGX_TCL_OK;
+}
+
 dgx_tcl_status_t dgx_ui_tcl_chart_push(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, dgx_tcl_list_t values)
 {
     const dgx_ui_chart_t *c = chart_of(self);
@@ -1459,11 +1469,62 @@ dgx_tcl_status_t dgx_ui_tcl_chart_push(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t
     if (n != c->series_count) return dgx_tcl_errorf(call, "push: %d values for %d series", (int)n, (int)c->series_count);
     int32_t now[DGX_UI_CHART_MOST] = {DGX_CHART_GAP, DGX_CHART_GAP, DGX_CHART_GAP, DGX_CHART_GAP};
     for (size_t k = 0; k < n; ++k) {
-        dgx_tcl_str_t text;
-        if (dgx_tcl_value_str(call, dgx_tcl_list_item(values, k), &text) != DGX_TCL_OK) return DGX_TCL_ERROR;
-        if (text.len && dgx_tcl_list_int(call, values, k, &now[k]) != DGX_TCL_OK) return DGX_TCL_ERROR; /* {}: none there */
+        if (!place_of(call, values, k, &now[k])) return DGX_TCL_ERROR;
     }
     dgx_ui_chart_push(c->data, now);
+    return DGX_TCL_OK;
+}
+
+/* element at of a vector of numbers, counted row by row; a float loses its fraction, one past an integer is the last
+   there is and one that is no number a place with no value */
+static int32_t element_of(const dgx_tcl_vector_t *v, uint32_t at)
+{
+    if (v->stride != v->width) at = at / v->width * v->stride + at % v->width; /* a part of wider rows */
+    switch (v->kind) {
+    case DGX_TCL_VECTOR_INT8:
+        return ((const int8_t *)v->data)[at];
+    case DGX_TCL_VECTOR_UINT8:
+        return ((const uint8_t *)v->data)[at];
+    case DGX_TCL_VECTOR_INT16:
+        return ((const int16_t *)v->data)[at];
+    case DGX_TCL_VECTOR_FLOAT: {
+        const float f = ((const float *)v->data)[at];
+        return f != f ? DGX_CHART_GAP : f >= 2147483648.0f ? INT32_MAX : f <= -2147483648.0f ? -INT32_MAX : (int32_t)f;
+    }
+    default:
+        return ((const int32_t *)v->data)[at];
+    }
+}
+
+/* weak: a program whose scripts have no vector and which lends none is built without DGX's vectors */
+#pragma weak dgx_tcl_vector_vector_type
+
+dgx_tcl_status_t dgx_ui_tcl_chart_values(dgx_tcl_call_t *call, dgx_ui_tcl_widget_t *self, int32_t series, dgx_tcl_value_t values)
+{
+    const dgx_ui_chart_t *c = chart_of(self);
+    if (!c) return dgx_tcl_error(call, DGX_TCL_LIT("no chart"));
+    if (series < 0 || series >= c->series_count) return dgx_tcl_errorf(call, "values: no series %d: they are 0 to %d", (int)series, c->series_count - 1);
+    dgx_ui_chart_data_t *data = c->data;
+    dgx_tcl_list_t       list;
+    if (dgx_tcl_value_list(call, values, &list) != DGX_TCL_OK) return DGX_TCL_ERROR;
+    size_t n = dgx_tcl_list_count(list);
+    /* the name of a vector is a list of one word */
+    void                   *object;
+    const dgx_tcl_vector_t *vector = NULL;
+    if (n == 1 && &dgx_tcl_vector_vector_type && dgx_tcl_value_ref(call, values, &dgx_tcl_vector_vector_type, &object) == DGX_TCL_OK)
+        vector = object, n = vector->count;
+    if (vector && vector->kind >= DGX_TCL_VECTOR_RGB565) return dgx_tcl_error(call, DGX_TCL_LIT("the values of a chart are numbers, not colors"));
+    if (n != data->count) return dgx_tcl_errorf(call, "%u values to a chart of %d places", (unsigned)n, (int)data->count);
+    /* every word of a list read first: one that is no number leaves the values as they were */
+    int32_t value;
+    for (size_t at = 0; !vector && at < n; ++at)
+        if (!place_of(call, list, at, &value)) return DGX_TCL_ERROR;
+    for (size_t at = 0; at < n; ++at) {
+        if (vector) value = element_of(vector, (uint32_t)at);
+        else place_of(call, list, at, &value);
+        data->values[series][(data->first + at) % n] = value;
+    }
+    dgx_ui_chart_changed(data, 0, data->count);
     return DGX_TCL_OK;
 }
 
