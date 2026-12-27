@@ -16,6 +16,9 @@
 - A chart is redrawn sooner: the axes and the legend stay while the scale does, and its strips take up to 16 KB of the heap
   in place of 4 while it is drawn. Without `CONFIG_DGX_ENABLE_VSCREEN` it flickers on a display behind a bus, and the log
   says so; the example Dashboard has it on.
+- A ring scale with soft edges is drawn 3 to 4 times faster on an ESP32-S3, its buttons too, the picture the same. It
+  takes 1.5 KB of flash more.
+- `dgx_ui_paint_changes()` tells the arc's rectangle of a ring scale whose value moved, and no longer all of its box.
 - Fixed: the builder's gallery drew the example in Tcl without its appearance, its fonts and its scale; it draws it now as
   the device does.
 - Fixed: in the builder's gallery a page drawn smaller than it is lost its thin lines, the minus of a button among them,

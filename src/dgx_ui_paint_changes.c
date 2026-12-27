@@ -3,10 +3,11 @@
  *
  *  What changed, told and not drawn: the pass dgx_ui_paint() makes, over the same marks, with a teller lent to the
  *  paint in place of its strips. The painter offers every part of a widget it would draw to the strips first; the
- *  teller tells the part's rectangle to the program's function and calls the look under an empty clip, so that it
- *  writes nothing and keeps what it keeps (its time, its canvas, its fitted variant). The places a band or popups left
- *  are told too, and not composed. The tree is then a layer in another compositor's strips, which composes each
- *  rectangle told by dgx_ui_paint_area_to(). A program that does not call it carries none of it.
+ *  teller calls the look under an empty clip, so that it writes nothing and keeps what it keeps (its time, its canvas,
+ *  its fitted variant), and tells the part's rectangle to the program's function, or those the look has named in it.
+ *  The places a band or popups left are told too, and not composed. The tree is then a layer in another compositor's
+ *  strips, which composes each rectangle told by dgx_ui_paint_area_to(). A program that does not call it carries none
+ *  of it.
  *
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
@@ -22,6 +23,8 @@ typedef struct {
     dgx_ui_paint_changes_t tell;
     void             *ctx;
     dgx_ui_rect_t     last; /* the rectangle told last: one inside it is composed with it */
+    dgx_ui_rect_t     only[4]; /* those the look called now has named, of `named`: more than fit, the part is told */
+    int               named;
 } teller_t;
 
 static bool inside(const dgx_ui_rect_t *inner, const dgx_ui_rect_t *outer)
@@ -44,20 +47,36 @@ static void tell_once(teller_t *teller, dgx_ui_paint_t *paint, dgx_ui_rect_t rec
     paint->wake_ms = kept.wake_ms, paint->wake_named = kept.wake_named, paint->buffer_used = kept.buffer_used;
 }
 
-/* a part of a widget the pass would draw: told, then its look called under an empty clip; taken, never drawn. A
-   part of a composing made meanwhile, by the function told, declined: drawn on that composing's own screen */
+static void name_only(dgx_ui_paint_t *paint, dgx_ui_rect_t rect)
+{
+    teller_t *teller = (teller_t *)(uintptr_t)paint->strips;
+    if (teller->named < (int)(sizeof teller->only / sizeof teller->only[0])) teller->only[teller->named] = rect;
+    ++teller->named;
+}
+
+/* a part of a widget the pass would draw: its look called under an empty clip, then the part told, or what of it the
+   look has named; taken, never drawn. A part of a composing made meanwhile, by the function told, declined: drawn on
+   that composing's own screen */
 static bool tell_part(dgx_ui_paint_t *paint, const dgx_ui_look_t *look, dgx_ui_t *ui, int i, uint32_t now_ms, dgx_ui_rect_t part, bool *more)
 {
     if (paint->composing) return false;
-    tell_once((teller_t *)(uintptr_t)paint->strips, paint, part);
+    teller_t *teller = (teller_t *)(uintptr_t)paint->strips;
+    teller->named    = 0;
     dgx_screen_clip(paint->scr, 0, 0, 0, 0);
     *more = look->draw(look, paint, ui, i, now_ms);
+    const int named = teller->named;
+    if (!named || named > (int)(sizeof teller->only / sizeof teller->only[0])) tell_once(teller, paint, part);
+    else
+        for (int k = 0; k < named; ++k) {
+            dgx_ui_rect_t rect;
+            if (dgx_ui_rect_intersect(&teller->only[k], &part, &rect)) tell_once(teller, paint, rect);
+        }
     return true;
 }
 
 bool dgx_ui_paint_changes(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms, dgx_ui_paint_changes_t tell, void *ctx)
 {
-    teller_t       teller  = {.hook = {.draw = tell_part}, .tell = tell, .ctx = ctx};
+    teller_t       teller  = {.hook = {.draw = tell_part, .only = name_only}, .tell = tell, .ctx = ctx};
     const uint32_t last_ms = paint->now_ms;
     paint->now_ms          = now_ms; /* the time of a composing the function makes of what it is told */
     /* the band gone or moved, popups closed: their places told and cleared, so that the pass composes none */

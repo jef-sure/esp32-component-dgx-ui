@@ -441,15 +441,8 @@ static void mixed_at(const ring_t *r, int x, int y, const int16_t *classes)
     dgx_ui_paint_t *paint = r->paint;
     dgx_screen_t   *scr   = paint->scr;
     const uint8_t   bits  = scr->color_bits, paper = r->p->paper;
-    int             around = 0, count[SUB * SUB] = {0}, most = 0;
-    for (int k = 0; k < SUB * SUB; ++k) {
-        around += classes[k] == AROUND;
-        for (int m = 0; m <= k; ++m)
-            if (classes[m] == classes[k]) {
-                if (++count[m] > count[most]) most = m;
-                break;
-            }
-    }
+    int             around = 0;
+    for (int k = 0; k < SUB * SUB; ++k) around += classes[k] == AROUND;
     uint32_t   ch[3], sum[3] = {0, 0, 0};
     const bool mixes = channels_of(bits, 0, ch);
     uint32_t   around_c = 0;
@@ -467,6 +460,13 @@ static void mixed_at(const ring_t *r, int x, int y, const int16_t *classes)
         }
     } else if (around) around_c = dgx_ui_color(paint, paper == DGX_UI_PAPER ? paint->paper : paper);
     if (!mixes) {
+        int count[SUB * SUB] = {0}, most = 0; /* the class most samples are of */
+        for (int k = 0; k < SUB * SUB; ++k)
+            for (int m = 0; m <= k; ++m)
+                if (classes[m] == classes[k]) {
+                    if (++count[m] > count[most]) most = m;
+                    break;
+                }
         const int cls = classes[most];
         if (cls == AROUND) dgx_ui_lay_paper(paint, paper, x, y, 1, 1);
 #if DGX_UI_HATCHES
@@ -476,10 +476,10 @@ static void mixed_at(const ring_t *r, int x, int y, const int16_t *classes)
 #endif
         return;
     }
-    int n = 0;
+    int n = 0, last = -1; /* the class ch is of: most samples are of the one before */
     for (int k = 0; k < SUB * SUB; ++k) {
         if (classes[k] == AROUND && !with_around) continue;
-        channels_of(bits, classes[k] == AROUND ? around_c : dgx_ui_color(paint, classes[k]), ch);
+        if (classes[k] != last) last = classes[k], channels_of(bits, last == AROUND ? around_c : dgx_ui_color(paint, last), ch);
         sum[0] += ch[0], sum[1] += ch[1], sum[2] += ch[2], ++n;
     }
     for (int c = 0; c < 3; ++c) ch[c] = (sum[c] + (uint32_t)n / 2) / (uint32_t)n;
@@ -495,41 +495,150 @@ static void put_mixed(const ring_t *r, int x, int y, const int16_t *classes)
     if (!under_child(r, x, y)) mixed_at(r, x, y, classes);
 }
 
+/* a row being drawn soft: what its pieces share */
+typedef struct soft_row_t {
+    const ring_t *r;
+    const lit_t  *now, *drawn;
+    int           y;
+    int32_t       dy;
+    int           in0, in1;         /* the pixels from in0 to in1 lie within the outer circle whole, */
+    int           hollow0, hollow1; /* and all but those from hollow0 to hollow1 outside the inner one */
+    run_t         run;
+} soft_row_t;
+
+/* a pixel by its own corners and centre: one by the middle column, or one a ray passes */
+static void soft_pixel(soft_row_t *s, int x)
+{
+    const ring_t *r       = s->r;
+    const int32_t cx      = 2 * x + 1 - r->cx2;
+    const lit_t  *lits[2] = {s->now, s->drawn};
+    int           cls[2]  = {-1, -1};
+    int16_t       classes[2][SUB * SUB];
+    for (int l = 0; l < (s->drawn ? 2 : 1); ++l) {
+        const int c = class_at(r, cx, s->dy, r->outer2, r->inner2, lits[l]);
+        bool      pure = true;
+        for (int corner = 0; corner < 4 && pure; ++corner)
+            pure = class_at(r, cx + (corner & 1 ? 1 : -1), s->dy + (corner & 2 ? 1 : -1), r->outer2, r->inner2, lits[l]) == c;
+        if (pure) cls[l] = c;
+        else samples_of(r, cx, s->dy, lits[l], classes[l]);
+    }
+    if (cls[0] >= 0) {
+        add_run(r, s->y, &s->run, x, x + 1, s->drawn && cls[1] == cls[0] ? -1 : cls[0]);
+        return;
+    }
+    add_run(r, s->y, &s->run, x, x + 1, -1);
+    if (!s->drawn || cls[1] >= 0 || memcmp(classes[0], classes[1], sizeof classes[0])) put_mixed(r, x, s->y, classes[0]); /* else unchanged */
+}
+
+/* a point of a pixel of the ring's width, between the circles: as class_at() has them */
+static bool between(const ring_t *r, int32_t dx, int32_t dy, int32_t outer2, int32_t inner2)
+{
+    const int32_t d2 = dx * dx + dy * dy;
+    return d2 <= outer2 && (r->disc || d2 > inner2);
+}
+
+/* the pixels from a to b that no ray passes: between the circles all of one class, so a pixel asks the circles alone,
+   and one well between them nothing */
+static void soft_one(soft_row_t *s, int a, int b, uint32_t key)
+{
+    const ring_t *r   = s->r;
+    const int     cls = class_of(r, key, s->now, BEFORE_NOW);
+    if (s->drawn && class_of(r, key, s->drawn, BEFORE_DRAWN) == cls) {
+        add_run(r, s->y, &s->run, a, b, -1);
+        return;
+    }
+    if (cls == AROUND) {
+        add_run(r, s->y, &s->run, a, b, AROUND);
+        return;
+    }
+    const int32_t dy = s->dy, outer = r->outer * SUB, inner = r->disc ? 0 : r->inner * SUB;
+    for (int x = a; x < b; ++x) {
+        if (x >= s->in0 && x <= s->in1 && (x < s->hollow0 || x > s->hollow1)) {
+            int end = s->in1 + 1; /* as far as the ring goes on whole */
+            if (x < s->hollow0 && s->hollow0 < end) end = s->hollow0;
+            if (end > b) end = b;
+            add_run(r, s->y, &s->run, x, end, cls);
+            x = end - 1;
+            continue;
+        }
+        const int32_t dx = 2 * x + 1 - r->cx2;
+        int           in = between(r, dx, dy, r->outer2, r->inner2);
+        for (int corner = 0; corner < 4; ++corner) in += between(r, dx + (corner & 1 ? 1 : -1), dy + (corner & 2 ? 1 : -1), r->outer2, r->inner2);
+        if (in == 0 || in == 5) {
+            add_run(r, s->y, &s->run, x, x + 1, in ? cls : s->drawn ? -1 : AROUND);
+            continue;
+        }
+        int16_t classes[SUB * SUB];
+        bool    any = !s->drawn; /* a sample of the ring: without one the value changed nothing here */
+        for (int j = 0, k = 0; j < SUB; ++j)
+            for (int i = 0; i < SUB; ++i, ++k) {
+                const bool ring = between(r, dx * SUB + 2 * i + 1 - SUB, dy * SUB + 2 * j + 1 - SUB, outer * outer, inner * inner);
+                classes[k] = (int16_t)(ring ? cls : AROUND), any |= ring;
+            }
+        add_run(r, s->y, &s->run, x, x + 1, -1);
+        if (any) put_mixed(r, x, s->y, classes);
+    }
+}
+
+/* the keys of the two corners of the row at the left edge of pixel x */
+typedef struct edge_t {
+    uint32_t above, below;
+} edge_t;
+static edge_t edge_of(const soft_row_t *s, int x)
+{
+    const lit_t  *second = s->drawn ? s->drawn : s->now;
+    const int32_t dx     = 2 * x - s->r->cx2;
+    return (edge_t){key_of(s->r, dx, s->dy - 1, s->now, second), key_of(s->r, dx, s->dy + 1, s->now, second)};
+}
+
+/* the pixels from a to b on one side of the middle column, by the keys at its two edges: on one side of it what lies
+   between two rays is a wedge, so a rectangle whose four corners are of one key is of that key everywhere; any other
+   is halved, down to a pixel */
+static void soft_piece(soft_row_t *s, int a, int b, edge_t left, edge_t right)
+{
+    if (left.above == left.below && left.above == right.above && left.above == right.below) soft_one(s, a, b, left.above);
+    else if (b - a == 1) soft_pixel(s, a);
+    else {
+        const int    half   = a + (b - a) / 2;
+        const edge_t middle = edge_of(s, half);
+        soft_piece(s, a, half, left, middle);
+        soft_piece(s, half, b, middle, right);
+    }
+}
+
+/* the pixels from a to b of the ring's width: left of the middle column, by it, right of it */
+static void soft_part(soft_row_t *s, int a, int b)
+{
+    int m0, m1;
+    span(s->r, 1, &m0, &m1);
+    const int left = DGX_MIN(b, m0), right = DGX_MAX(a, m1 + 1);
+    if (a < left) soft_piece(s, a, left, edge_of(s, a), edge_of(s, left));
+    for (int x = DGX_MAX(a, m0); x < b && x <= m1; ++x) soft_pixel(s, x);
+    if (right < b) soft_piece(s, right, b, edge_of(s, right), edge_of(s, b));
+}
+
 /* a row of the box from x0 to x1, soft: the paper well outside the outer circle and well inside the inner laid in
-   runs, each pixel between by its corners and centre */
+   runs, what lies between by pieces */
 static void soft_row(const ring_t *r, int y, int x0, int x1, const lit_t *now, const lit_t *drawn)
 {
-    const int32_t dy    = 2 * y + 1 - r->cy2;
+    const int32_t dy    = 2 * y + 1 - r->cy2, far = (dy < 0 ? -dy : dy) + 1, near = far > 2 ? far - 2 : 0;
     const int32_t reach = r->outer + 3, hollow = r->disc ? -1 : r->inner - 3; /* a pixel and a half past the circles */
+    const int     paper = drawn || r->ring_only ? -1 : AROUND;                /* the paper never changes with the value */
     int           ax0 = x1, ax1 = x1 - 1, ix0 = x1, ix1 = x1 - 1;
     if (dy <= reach && dy >= -reach) span(r, root_of(reach * reach - dy * dy), &ax0, &ax1);
     if (hollow > 0 && dy <= hollow && dy >= -hollow) span(r, root_of(hollow * hollow - dy * dy), &ix0, &ix1);
-    run_t run = {x0, x0, -1};
-    for (int x = x0; x < x1; ++x) {
-        if (x < ax0 || x > ax1 || (x >= ix0 && x <= ix1)) {
-            add_run(r, y, &run, x, x + 1, drawn || r->ring_only ? -1 : AROUND); /* the paper never changes with the value */
-            continue;
-        }
-        const int32_t cx = 2 * x + 1 - r->cx2;
-        const lit_t  *lits[2] = {now, drawn};
-        int           cls[2] = {-1, -1};
-        int16_t       classes[2][SUB * SUB];
-        for (int l = 0; l < (drawn ? 2 : 1); ++l) {
-            const int c = class_at(r, cx, dy, r->outer2, r->inner2, lits[l]);
-            bool      pure = true;
-            for (int corner = 0; corner < 4 && pure; ++corner)
-                pure = class_at(r, cx + (corner & 1 ? 1 : -1), dy + (corner & 2 ? 1 : -1), r->outer2, r->inner2, lits[l]) == c;
-            if (pure) cls[l] = c;
-            else samples_of(r, cx, dy, lits[l], classes[l]);
-        }
-        if (cls[0] >= 0) {
-            add_run(r, y, &run, x, x + 1, drawn && cls[1] == cls[0] ? -1 : cls[0]);
-            continue;
-        }
-        add_run(r, y, &run, x, x + 1, -1);
-        if (!drawn || cls[1] >= 0 || memcmp(classes[0], classes[1], sizeof classes[0])) put_mixed(r, x, y, classes[0]); /* else unchanged */
+    soft_row_t s = {.r = r, .now = now, .drawn = drawn, .y = y, .dy = dy, .run = {x0, x0, -1}};
+    span(r, root_of(r->outer2 - far * far) - 1, &s.in0, &s.in1);                          /* by a pixel's farthest corner */
+    span(r, r->disc ? -1 : root_of(r->inner2 - near * near) + 1, &s.hollow0, &s.hollow1); /* and by its nearest */
+    if (ix0 > ax1) ix0 = ax1 + 1, ix1 = ax1; /* no paper inside on this row */
+    const int cut[6] = {x0, ax0, ix0, ix1 + 1, ax1 + 1, x1}; /* the paper, the ring, the paper, the ring, the paper */
+    for (int k = 0, a = x0; k < 5; ++k) {
+        const int b = DGX_MIN(DGX_MAX(cut[k + 1], a), x1);
+        if (a < b && k & 1) soft_part(&s, a, b);
+        else if (a < b) add_run(r, y, &s.run, a, b, paper);
+        a = b;
     }
-    add_run(r, y, &run, x1, x1, -1);
+    add_run(r, y, &s.run, x1, x1, -1);
 }
 
 const dgx_ui_ring_soft_t dgx_ui_ring_soft = {.row = soft_row, .mixed = mixed_at};
@@ -610,11 +719,38 @@ static bool button_samples(const ring_t *r, int k, int x, int y, int16_t *classe
     return one;
 }
 
-static void button_pixel(const ring_t *r, int k, int x, int y)
+/* the class of a pixel of button k that no edge of it comes near; -1: its samples tell. A coordinate's least and
+   greatest distance from the middle, over the samples and a little more */
+static int button_plain(const ring_t *r, int k, int x, int y)
+{
+    const int32_t radius = r->br2 * SUB, length = radius * 11 / 20, thick = radius / 9 > SUB ? radius / 9 : SUB;
+    const int32_t dx = (2 * x + 1 - r->bx2[k]) * SUB, dy = (2 * y + 1 - r->by2[k]) * SUB;
+    const int32_t ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+    const int32_t x_far = ax + SUB, y_far = ay + SUB, x_near = ax > SUB ? ax - SUB : 0, y_near = ay > SUB ? ay - SUB : 0;
+    if (x_near * x_near + y_near * y_near > radius * radius) return AROUND;
+    if (x_far * x_far + y_far * y_far > radius * radius) return -1;
+    if ((y_near > thick || x_near > length) && (k == 0 || x_near > thick || y_near > length)) return k == r->pressed ? r->p->fill : r->p->track;
+    if ((y_far <= thick && x_far <= length) || (k == 1 && x_far <= thick && y_far <= length)) return k == r->pressed ? r->p->track : r->p->fill;
+    return -1;
+}
+
+/* the pixels from x0 to x1 of a row of button k's square, less those in the square `but`; NULL: all */
+static void button_row(const ring_t *r, int k, int y, int x0, int x1, const int16_t *but)
 {
     int16_t classes[SUB * SUB];
-    if (!button_samples(r, k, x, y, classes)) r->p->soft->mixed(r, x, y, classes);
-    else lay(r, y, x, x + 1, classes[0]);
+    int     from = x0, cls = -1; /* a run waits from `from`, of cls */
+    for (int x = x0; x < x1; ++x) {
+        const bool left = but && within(but, x, y);
+        int        c    = left ? -1 : button_plain(r, k, x, y);
+        const bool edge = !left && c < 0 && !button_samples(r, k, x, y, classes);
+        if (!left && c < 0 && !edge) c = classes[0];
+        if (c != cls) {
+            if (cls >= 0) lay(r, y, from, x, cls);
+            from = x, cls = c;
+        }
+        if (edge) r->p->soft->mixed(r, x, y, classes);
+    }
+    if (cls >= 0 && from < x1) lay(r, y, from, x1, cls);
 }
 
 /* a square within the clip and the box: its columns and rows, x0, y0 and x1, y1 past them */
@@ -635,8 +771,7 @@ static void buttons_drawn(const ring_t *r)
         int seen[4];
         seen_of(r, r->bbox[k], seen);
         for (int y = seen[1]; y < seen[3]; ++y)
-            for (int x = seen[0]; x < seen[2]; ++x)
-                if (!within(r->square[0], x, y)) button_pixel(r, k, x, y);
+            button_row(r, k, y, seen[0], seen[2], r->square[0]);
     }
 }
 
@@ -666,8 +801,7 @@ static void around_mark(const ring_t *r, int y, int x0, int x1, const lit_t *now
     if (r->p->soft) r->p->soft->row(r, y, x0, x1, now, NULL);
     else row(r, y, x0, x1, now, NULL);
     for (int k = 0; k < r->buttons; ++k)
-        for (int x = DGX_MAX(x0, r->bbox[k][0]); x < DGX_MIN(x1, r->bbox[k][2]); ++x)
-            if (within(r->bbox[k], x, y)) button_pixel(r, k, x, y);
+        if (y >= r->bbox[k][1] && y < r->bbox[k][3]) button_row(r, k, y, DGX_MAX(x0, r->bbox[k][0]), DGX_MIN(x1, r->bbox[k][2]), NULL);
 }
 
 /* a pixel the dot covers a part of: the ring's samples, and a button's, with the dot's over them */
@@ -784,6 +918,12 @@ bool dgx_ui_draw_ring(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
     const struct dgx_ui_ring_dot_t *dot  = own && own->look ? own->look->dot : NULL;
     const int                       mark = dot ? dgx_ui_mark_now(n) : 0;
     if (dot) dot->laid(&r, mark, moved ? marked : mark);
+    if (moved && paint->strips && paint->strips->only && !paint->composing) { /* told, not drawn: the arc's, the mark's */
+        paint->strips->only(paint, dgx_ui_rect(x0, y0, x1 - x0, y1 - y0));
+        for (int k = 0; dot && marked != mark && k < 2; ++k)
+            paint->strips->only(paint, dgx_ui_rect(r.square[k][0], r.square[k][1], r.square[k][2] - r.square[k][0], r.square[k][3] - r.square[k][1]));
+        return false;
+    }
     rows_of(&r, x0, y0, x1, y1, &now, moved ? &drawn : NULL);
     if (!moved) buttons_drawn(&r);
     if (!dot) return false;

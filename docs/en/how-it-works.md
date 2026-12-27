@@ -507,15 +507,15 @@ covers; a dialog or a list leaves the tree under it seen. See
 | the statistics of painting, when the program names them | about 1.8 KB for the measured pass and its line, and 104 bytes<!-- sizeof dgx_ui_paint_stats_t --> of the program's RAM |
 | a picture button, when a widget names the look | about 0.8 KB beside buttons with a text and pictures; 2.8 KB in a program with no picture yet, the drawing of pictures coming with it |
 | a level bar, when a widget names the look | about 0.9 KB |
-| a ring scale, when a widget names the look | about 4.2 KB |
+| a ring scale, when a widget names the look | about 4.7 KB |
 | a mark on a ring scale, when a widget has one | about 1.4 KB |
-| soft edges of a ring scale, when its look names them | about 1.7 KB |
+| soft edges of a ring scale, when its look names them | about 2.7 KB |
 | a checkbox or radio buttons, when a widget names the look | about 1.9 KB for a checkbox, 1.7 KB for radio buttons; both, 2.1 KB |
 | the frame of the focus, once in a program that names the look of a button, a dropdown, a radio button or a checkbox | about 0.5 KB |
 | drawing through the buffer for a display of 18 or 24 bits, when the program names it | about 0.6 KB, and 5 KB of DGX |
 | a picture for the background, when the program sets one | about 0.5 KB |
 | a canvas, when a widget has one | about 1.7 KB, a byte of RAM a pixel of its box, and a table of 512 bytes once |
-| `dgx_ui_paint_changes()`, when the program calls it | about 0.6 KB |
+| `dgx_ui_paint_changes()`, when the program calls it | about 0.7 KB |
 | transitions between pages, when the program names them | about 2.6 KB and 4.9 KB of DGX, two pictures of the screen in RAM, and DGX's virtual screens, 21 KB, if the program has them not yet |
 | colours, text styles and looks from a description, when the program loads one | about 5 KB over the loader of trees |
 | a tree made C when the program is built | no code of dgx-ui: its widgets, 60 bytes<!-- sizeof dgx_ui_widget_t --> of flash each |

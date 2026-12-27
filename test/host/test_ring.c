@@ -18,7 +18,8 @@
  * small, as wide as the ring and wider, with buttons beside it and a child over it, the place moved alone, with the
  * value, past the ends, gone and back: no pixel twice, the panel as drawn whole, the dot of its colour where the angle
  * says and every pixel away from it as on a ring of no mark; of its own range and of the widget's; two rings of one
- * mark in one tree; a pass that changes nothing writes nothing. On a panel behind a bus, 16 bits straight or 18 through
+ * mark in one tree; a pass that changes nothing writes nothing. A step told
+ * to a compositor (dgx_ui_paint_changes()): the arc's rectangle and not the box. On a panel behind a bus, 16 bits straight or 18 through
  * the strips (PANEL_BITS, by the Makefile).
  */
 #include <math.h>
@@ -429,6 +430,64 @@ static void marks(void)
         CHECK(dgx_ui_node(&tree, b)->state_drawn.mark == dgx_ui_mark_of(dgx_ui_node(&tree, a)));
         CHECK(dgx_ui_mark_of(dgx_ui_node(&tree, a)) == DGX_UI_MARK_END && !dgx_ui_mark_of(dgx_ui_node(&tree, c)) && !dgx_ui_mark_of(dgx_ui_node(&tree, d)));
         CHECK(!dgx_ui_node(&tree, e)->state_drawn.mark); /* no look of its mark: not shown */
+        done();
+    }
+}
+
+/* a value moved and told, not drawn (dgx_ui_paint_changes()): what is told is the arc's rectangle and the mark's squares, not
+   the ring's box, and a screen with what is told composed again is the tree drawn whole */
+static dgx_ui_rect_t told[8];
+static int           told_count;
+static void          tell(void *ctx, dgx_ui_rect_t rect)
+{
+    (void)ctx;
+    if (told_count < 8) told[told_count] = rect;
+    ++told_count;
+}
+static void told_steps(void)
+{
+    static const dgx_ui_band_t by_value[] = {{.below = 50, .color = 3}, {.below = 101, .color = 1}};
+    static int32_t             mark;
+    for (int way = 0; way < 8; ++way) { /* soft, with a mark, counter-clockwise of two colours by the value */
+        const dgx_ui_ring_look_t p    = {.fill = 3, .track = 2, .paper = DGX_UI_PAPER, .width = 6, .start = way & 4 ? 135 : -135, .sweep = way & 4 ? -270 : 270,
+                                         .soft = way & 1 ? &dgx_ui_ring_soft : NULL, .buttons = true, .mark = 1, .bands_by = DGX_UI_BANDS_BY_VALUE,
+                                         .bands = way & 4 ? by_value : NULL, .band_count = way & 4 ? 2 : 0};
+        const dgx_ui_look_t      look = {.draw = dgx_ui_draw_ring, .params = &p, .fill = DGX_UI_PAPER};
+        dgx_ui_mark_t            own  = {.value = &mark, .max = 100, .look = &dgx_ui_ring_mark};
+        const dgx_ui_widget_t    w    = {.kind = DGX_UI_OWN, .flags = way & 2 ? DGX_UI_MARKED : 0, .value = &level, .max = 100, .at_x = 5, .at_y = 3, .want_w = 58, .want_h = 58,
+                                         .look = &look, .own = way & 2 ? &own : NULL};
+        const int                i    = make_ring(&w, 1);
+        dgx_screen_t            *seen = dgx_vscreen_init(PANEL_W, PANEL_H, PANEL_BITS, DgxScreenRGB);
+        const dgx_ui_node_t     *n    = dgx_ui_node(&tree, i);
+        int                      off = 0, large = 0, none = 0;
+        level = mark = 0;
+        dgx_ui_paint_changes(&tree, &paint, 0, NULL, NULL);
+        dgx_ui_paint_area_to(&tree, &paint, seen, NULL, 0, 0, PANEL_W, PANEL_H);
+        for (int step = 1; step <= 200; ++step) {
+            const int32_t was = level;
+            level = step <= 100 ? step : 200 - step;
+            if (step % 7 == 0) mark = (step * 3) % 101;
+            told_count = 0;
+            dgx_ui_paint_t onto = {.scr = seen, .colors = colors, .color_count = 4, .now_ms = (uint32_t)step};
+            dgx_ui_paint_changes(&tree, &paint, (uint32_t)step, tell, NULL);
+            none += told_count == 0;
+            int area = 0;
+            for (int k = 0; k < told_count && k < 8; ++k) {
+                area += told[k].w * told[k].h;
+                dgx_ui_paint_area(&tree, &onto, told[k].x, told[k].y, told[k].w, told[k].h);
+            }
+            dgx_ui_paint_free(&onto);
+            const bool recoloured = way & 4 && (was < 50) != (level < 50);
+            if (step % 7 && !recoloured) large += area * 4 > n->w * n->h;
+            dgx_ui_paint_t fresh = {.scr = memory, .colors = colors, .color_count = 4, .now_ms = (uint32_t)step};
+            dgx_ui_paint_area_to(&tree, &fresh, memory, NULL, 0, 0, PANEL_W, PANEL_H);
+            dgx_ui_paint_free(&fresh);
+            for (int y = 0; y < PANEL_H; ++y)
+                for (int x = 0; x < PANEL_W; ++x) off += dgx_get_pixel(seen, x, y) != dgx_get_pixel(memory, x, y);
+        }
+        CHECK(off == 0 && large == 0 && none == 0);
+        if (off || large || none) fprintf(stderr, "  told, way %d: %d pixels off, %d steps of a large area, %d of none\n", way, off, large, none);
+        dgx_screen_destroy(&seen);
         done();
     }
 }
@@ -916,6 +975,7 @@ int main(void)
         }
     }
     marks();
+    told_steps();
     (void)other;
     CHECK_DONE();
 }

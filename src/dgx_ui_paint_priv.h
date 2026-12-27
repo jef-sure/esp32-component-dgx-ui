@@ -58,6 +58,10 @@ struct dgx_ui_strips_t {
        drawn. NULL in dgx_ui_strips */
     bool (*put_indexed)(dgx_ui_paint_t *paint, int x, int y, const uint8_t *src, int stride, int w, int h, int k, bool transparent, size_t used);
     bool (*put_rgb565)(dgx_ui_paint_t *paint, int x, int y, const uint16_t *src, int stride, int w, int h, int k);
+    /* the pass that tells and draws nothing (dgx_ui_paint_changes()): a look that would write only some rectangles of its
+       widget names each of them, on the tree's screen, while it is called, and only they are told, in place of the
+       part; one that names none is told as the part. NULL elsewhere */
+    void (*only)(dgx_ui_paint_t *paint, dgx_ui_rect_t rect);
 };
 
 /* the strips' draw, kept_half: the strip takes half the free room at most, the rest a look's of pictures */
