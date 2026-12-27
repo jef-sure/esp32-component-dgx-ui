@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `dgx_ui_set_look()`: a widget drawn by another look while the program runs, as `configure -look` does in Tcl. The header
+  of an appearance made C names its looks, `<prefix>_look_<name>`.
+- The example thermostat cools as well as heats: orange while it heats, blue while it cools, grey while it does nothing;
+  its switch Heat is now On.
 - `winfo` of Tcl, as Tk has it, in points where Tk tells pixels: `screenwidth` and `screenheight`, by which a script
   chooses its page for a screen that lies or stands, `screenmmwidth` and `screenmmheight`; of a widget `exists`, `width`,
   `height`, `x`, `y`, `ismapped` and `viewable`; of the finger `pointerx` and `pointery`.

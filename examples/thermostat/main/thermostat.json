@@ -17,8 +17,8 @@
       ]},
       {"kind": "box", "flags": ["row"], "gap": 4, "want": [0, 40], "children": [
         {"kind": "label", "id": "state", "style": "text", "text": "Heating", "text_size": 12, "flags": ["rest", "stretch"]},
-        {"kind": "label", "text": "Heat", "want": [44, 0], "flags": ["stretch"]},
-        {"kind": "switch", "id": "heat", "value": "heat", "max": 1, "want": [72, 40]}
+        {"kind": "label", "text": "On", "want": [44, 0], "flags": ["stretch"]},
+        {"kind": "switch", "id": "on", "value": "on", "max": 1, "want": [72, 40], "on_event": "on_changed"}
       ]}
     ]
   }

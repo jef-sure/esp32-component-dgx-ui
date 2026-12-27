@@ -819,6 +819,25 @@ void dgx_ui_show(dgx_ui_t *ui, int i, bool shown);
 void dgx_ui_redraw(dgx_ui_t *ui, int i);
 
 /**
+ * @brief Widget i drawn by another look from the next pass on: a dial orange while it heats and blue while it cools.
+ *
+ * What the program says of a widget is a constant, so the call copies it into the program's memory, one
+ * dgx_ui_widget_t for each widget whose look changes, and the widget lives by the copy from then on:
+ *
+ *     static dgx_ui_widget_t dial_copy;
+ *     dgx_ui_set_look(ui, dial, cooling ? &blue : &orange, &dial_copy);
+ *
+ * The look it has already: nothing is drawn. A look of another shape lays the children anew. A widget of DGX_UI_OWN
+ * whose new look works it by another behaviour loses the finger and the focus. An on_event() may change the look of its
+ * own widget: the finger stays on it, and its ticks go on. A field whose keyboard of DGX-DI is open: the keyboard closes
+ * at the first change, when the copy is made.
+ * @param look What draws it; NULL: the look of its kind. It must live as long as the widget is drawn by it.
+ * @param copy The memory, of this widget alone, the same at every call; it must live as long as the tree.
+ * @return false when there is no such widget or copy is NULL.
+ */
+bool dgx_ui_set_look(dgx_ui_t *ui, int i, const dgx_ui_look_t *look, dgx_ui_widget_t *copy);
+
+/**
  * @brief Widget i brought wholly into the view of every scrolling box above it (DGX_UI_SCROLL), each by the least
  * move: the nearest first. One taller than a box's inside comes with its top at the inside's top. The boxes' places
  * written, their on_event() told DGX_UI_EVENT_CHANGED as for a scroll by the finger. The focus brings the widget it comes to so.

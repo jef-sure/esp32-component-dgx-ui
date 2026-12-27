@@ -233,19 +233,48 @@ static const char *text_of(dgx_ui_t *ui, int node)
 
 /* ---- the thermostat, and the handlers of its thermostat.c ---- */
 
-static int32_t thermo_wanted = 220, thermo_room = 215, thermo_heat = 1;
-static int     thermo_wanted_text, thermo_state, thermo_dial, thermo_heat_switch;
+static int32_t thermo_wanted = 220, thermo_room = 215, thermo_on = 1;
+static int     thermo_wanted_text, thermo_state, thermo_dial, thermo_on_switch;
 
 static void degrees(dgx_ui_t *ui, int i, int32_t tenths)
 {
     dgx_ui_text_printf(ui, i, "%s%d.%d°", tenths < 0 ? "-" : "", (int)(labs(tenths) / 10), (int)(labs(tenths) % 10));
 }
 
+/* the state in words and by the looks of the dial and of the temperature wanted, as thermostat.c shows it */
+static const dgx_ui_appearance_t *thermo_appearance;
+static dgx_ui_widget_t            thermo_dial_copy, thermo_text_copy;
+static const dgx_ui_look_t *thermo_look(const char *name)
+{
+    for (int k = 0; k < thermo_appearance->look_count; ++k)
+        if (strcmp(thermo_appearance->looks[k].name, name) == 0) return thermo_appearance->looks[k].look;
+    CHECK(!"a look of the thermostat");
+    return NULL;
+}
+static void thermo_show(dgx_ui_t *ui)
+{
+    const int does = !thermo_on || thermo_room == thermo_wanted ? 0 : thermo_room < thermo_wanted ? 1 : 2;
+    dgx_ui_text_set(ui, thermo_state, !thermo_on ? "Off" : does == 1 ? "Heating" : does == 2 ? "Cooling" : "Idle");
+    dgx_ui_set_look(ui, thermo_dial, thermo_look((const char *const[]){"dial_idle", "dial", "dial_cool"}[does]), &thermo_dial_copy);
+    dgx_ui_set_look(ui, thermo_wanted_text, thermo_look((const char *const[]){"wanted_idle", "wanted", "wanted_cool"}[does]), &thermo_text_copy);
+}
+static void on_changed(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
+{
+    if (what == DGX_UI_EVENT_CHANGED) thermo_show(ui);
+}
+
 static void wanted_changed(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, void *ctx)
 {
     if (what != DGX_UI_EVENT_CHANGED) return;
     degrees(ui, thermo_wanted_text, thermo_wanted);
-    dgx_ui_text_set(ui, thermo_state, !thermo_heat ? "Off" : thermo_room < thermo_wanted ? "Heating" : "Idle");
+    thermo_show(ui);
+}
+
+/* the key LESS on both trees, the focus where more() left it */
+static void less(both_t *b, int json_node)
+{
+    dgx_ui_focus(&b->json_ui, json_node);
+    CHECK(dgx_ui_key(&b->json_ui, DGX_UI_KEY_LESS) && dgx_ui_key(&b->tcl_ui, DGX_UI_KEY_LESS));
 }
 
 /* the key MORE on both trees, the focus on the widget of each in the middle of the JSON's node first */
@@ -262,23 +291,24 @@ static void room_tick(dgx_ui_t *ui, int i, const dgx_ui_node_t *node, int what, 
     if (what != DGX_UI_EVENT_TICK) return;
     degrees(ui, i, thermo_room);
     degrees(ui, thermo_wanted_text, thermo_wanted);
-    dgx_ui_text_set(ui, thermo_state, !thermo_heat ? "Off" : thermo_room < thermo_wanted ? "Heating" : "Idle");
+    thermo_show(ui);
 }
 
 static void thermostat(void)
 {
-    static const dgx_ui_value_name_t    values[]   = {{"wanted", &thermo_wanted}, {"heat", &thermo_heat}};
-    static const dgx_ui_on_event_name_t handlers[] = {{"room_tick", room_tick, DGX_UI_CTX_OWN}, {"wanted_changed", wanted_changed, DGX_UI_CTX_OWN}};
+    static const dgx_ui_value_name_t    values[]   = {{"wanted", &thermo_wanted}, {"on", &thermo_on}};
+    static const dgx_ui_on_event_name_t handlers[] = {{"room_tick", room_tick, DGX_UI_CTX_OWN}, {"wanted_changed", wanted_changed, DGX_UI_CTX_OWN}, {"on_changed", on_changed, DGX_UI_CTX_OWN}};
     static const dgx_ui_id_name_t       ids[]      = {
-        {"wanted_text", &thermo_wanted_text}, {"state", &thermo_state}, {"dial", &thermo_dial}, {"heat", &thermo_heat_switch}};
+        {"wanted_text", &thermo_wanted_text}, {"state", &thermo_state}, {"dial", &thermo_dial}, {"on", &thermo_on_switch}};
     static both_t b;
-    if (!begin(&b, "thermostat", (dgx_ui_load_names_t){.values = values, .value_count = 2, .handlers = handlers, .handler_count = 2, .ids = ids, .id_count = 4})) {
+    thermo_appearance = &b.appearance;
+    if (!begin(&b, "thermostat", (dgx_ui_load_names_t){.values = values, .value_count = 2, .handlers = handlers, .handler_count = 3, .ids = ids, .id_count = 4})) {
         ++check_failures;
         return;
     }
     /* the script's variables in C, linked before it gives them values, to be held to the JSON's */
-    static int32_t tcl_wanted, tcl_heat;
-    CHECK(dgx_tcl_link_int(&b.tcl, "wanted", &tcl_wanted) == DGX_TCL_OK && dgx_tcl_link_int(&b.tcl, "heat", &tcl_heat) == DGX_TCL_OK);
+    static int32_t tcl_wanted, tcl_on;
+    CHECK(dgx_tcl_link_int(&b.tcl, "wanted", &tcl_wanted) == DGX_TCL_OK && dgx_tcl_link_int(&b.tcl, "on", &tcl_on) == DGX_TCL_OK);
     /* run till the loop waits for the next second */
     CHECK(dgx_tcl_step(&b.tcl, 0, 100000) == 1000);
     int inked;
@@ -288,9 +318,17 @@ static void thermostat(void)
     CHECK(dgx_tcl_step(&b.tcl, 150, 100000) == 850);
     CHECK(thermo_wanted == 225 && tcl_wanted == 225 && script_errors == 0);
     CHECK(differ(&b, 200, NULL) == 0);
-    /* the switch, the heating off; a second on, both tell it */
-    tap(&b, thermo_heat_switch, 300);
-    CHECK(thermo_heat == 0 && tcl_heat == 0);
+    /* down to the room's temperature and below it: idle, then cooling, each in its colour */
+    for (int k = 0; k < 3; ++k) {
+        less(&b, thermo_dial);
+        dgx_tcl_step(&b.tcl, 210 + 10 * k, 100000);
+        CHECK(differ(&b, 210 + 10 * k, NULL) == 0);
+        CHECK(strcmp(text_of(&b.json_ui, thermo_state), k == 0 ? "Heating" : k == 1 ? "Idle" : "Cooling") == 0);
+    }
+    CHECK(thermo_wanted == 210 && tcl_wanted == 210 && thermo_dial_copy.look == thermo_look("dial_cool") && script_errors == 0);
+    /* the switch, the thermostat off; a second on, both tell it */
+    tap(&b, thermo_on_switch, 300);
+    CHECK(thermo_on == 0 && tcl_on == 0);
     dgx_ui_time(&b.json_ui, 1000);
     CHECK(dgx_tcl_step(&b.tcl, 1000, 100000) == 1000);
     CHECK(strcmp(text_of(&b.json_ui, thermo_state), "Off") == 0 && script_errors == 0);
@@ -302,19 +340,20 @@ static void thermostat(void)
    the switch on both, a second; the same pixels, the script's procedure wanted_changed called with the value */
 static void thermostat_json(void)
 {
-    static const dgx_ui_value_name_t    values[]   = {{"wanted", &thermo_wanted}, {"heat", &thermo_heat}};
-    static const dgx_ui_on_event_name_t handlers[] = {{"room_tick", room_tick, DGX_UI_CTX_OWN}, {"wanted_changed", wanted_changed, DGX_UI_CTX_OWN}};
+    static const dgx_ui_value_name_t    values[]   = {{"wanted", &thermo_wanted}, {"on", &thermo_on}};
+    static const dgx_ui_on_event_name_t handlers[] = {{"room_tick", room_tick, DGX_UI_CTX_OWN}, {"wanted_changed", wanted_changed, DGX_UI_CTX_OWN}, {"on_changed", on_changed, DGX_UI_CTX_OWN}};
     static const dgx_ui_id_name_t       ids[]      = {
-        {"wanted_text", &thermo_wanted_text}, {"state", &thermo_state}, {"dial", &thermo_dial}, {"heat", &thermo_heat_switch}};
+        {"wanted_text", &thermo_wanted_text}, {"state", &thermo_state}, {"dial", &thermo_dial}, {"on", &thermo_on_switch}};
     static both_t b;
-    thermo_wanted = 220, thermo_heat = 1, thermo_room = 215;
+    thermo_appearance = &b.appearance;
+    thermo_wanted = 220, thermo_on = 1, thermo_room = 215;
     if (!begin_of(&b, "thermostat", "thermostat_json",
-                  (dgx_ui_load_names_t){.values = values, .value_count = 2, .handlers = handlers, .handler_count = 2, .ids = ids, .id_count = 4})) {
+                  (dgx_ui_load_names_t){.values = values, .value_count = 2, .handlers = handlers, .handler_count = 3, .ids = ids, .id_count = 4})) {
         ++check_failures;
         return;
     }
-    static int32_t tcl_wanted, tcl_heat;
-    CHECK(dgx_tcl_link_int(&b.tcl, "wanted", &tcl_wanted) == DGX_TCL_OK && dgx_tcl_link_int(&b.tcl, "heat", &tcl_heat) == DGX_TCL_OK);
+    static int32_t tcl_wanted, tcl_on;
+    CHECK(dgx_tcl_link_int(&b.tcl, "wanted", &tcl_wanted) == DGX_TCL_OK && dgx_tcl_link_int(&b.tcl, "on", &tcl_on) == DGX_TCL_OK);
     CHECK(dgx_tcl_step(&b.tcl, 0, 100000) == 1000 && script_errors == 0);
     /* the page's widgets of ids taken up: the ring, the labels, + and -, the switch */
     CHECK(b.tcl_ui.count == b.json_ui.count);
@@ -324,8 +363,16 @@ static void thermostat_json(void)
     CHECK(dgx_tcl_step(&b.tcl, 150, 100000) == 850);
     CHECK(thermo_wanted == 225 && tcl_wanted == 225 && script_errors == 0);
     CHECK(differ(&b, 200, NULL) == 0);
-    tap(&b, thermo_heat_switch, 300);
-    CHECK(thermo_heat == 0 && tcl_heat == 0);
+    /* down to the room's temperature and below it: idle, then cooling, each in its colour */
+    for (int k = 0; k < 3; ++k) {
+        less(&b, thermo_dial);
+        dgx_tcl_step(&b.tcl, 210 + 10 * k, 100000);
+        CHECK(differ(&b, 210 + 10 * k, NULL) == 0);
+        CHECK(strcmp(text_of(&b.json_ui, thermo_state), k == 0 ? "Heating" : k == 1 ? "Idle" : "Cooling") == 0);
+    }
+    CHECK(thermo_wanted == 210 && tcl_wanted == 210 && thermo_dial_copy.look == thermo_look("dial_cool") && script_errors == 0);
+    tap(&b, thermo_on_switch, 300);
+    CHECK(thermo_on == 0 && tcl_on == 0);
     dgx_ui_time(&b.json_ui, 1000);
     CHECK(dgx_tcl_step(&b.tcl, 1000, 100000) == 1000);
     CHECK(strcmp(text_of(&b.json_ui, thermo_state), "Off") == 0 && script_errors == 0);

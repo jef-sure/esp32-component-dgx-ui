@@ -1259,7 +1259,16 @@ static void write_appearance(const char *directory, const char *const *headers, 
             out(&h_file, "%s \"%s\" %d", others ? "," : "/* Its colours whose names are not of C, found by dgx_ui_appearance_color():", appearance.color_names[k], k), others = true;
     if (others) out(&h_file, ". */\n");
     out(&h_file, "\n/** The appearance: its colours, and its looks and styles first in its tables. */\nextern const dgx_ui_appearance_t %s_appearance;\n", p);
-    if (looks) out(&h_file, "extern const dgx_ui_look_t %s_look[%d];\n", p, looks);
+    if (looks) {
+        out(&h_file, "extern const dgx_ui_look_t %s_look[%d];\n", p, looks);
+        bool named = false;
+        for (int k = 0; k < looks; ++k) {
+            if (!c_name(appearance.looks[k].name, false)) continue;
+            if (!named) out(&h_file, "/** Its looks whose names are of C, by their places in the array: &%s_look[%s_look_<name>]. */\nenum {\n", p, p);
+            out(&h_file, "    %s_look_%s = %d,\n", p, appearance.looks[k].name, k), named = true;
+        }
+        if (named) out(&h_file, "};\n");
+    }
     if (styles) out(&h_file, "extern const dgx_ui_text_style_t %s_style[%d];\n", p, styles);
     out(&h_file, "\n#ifdef __cplusplus\n}\n#endif\n");
 

@@ -1,7 +1,7 @@
 {
   "dgx-ui": 1,
   "name": "thermostat_look",
-  "colors": {"paper": "#12161e", "ink": "#e8e8de", "fill": "#2c3c56", "border": "#44556a", "accent": "#f0a03c", "dim": "#9aa7b8"},
+  "colors": {"paper": "#12161e", "ink": "#e8e8de", "fill": "#2c3c56", "border": "#44556a", "accent": "#f0a03c", "dim": "#9aa7b8", "cool": "#4cb4f0"},
   "styles": {
     "text": {"fonts": ["text"], "flags": ["middle"]},
     "centre": {"fonts": ["text"], "align": "center", "flags": ["middle"]},
@@ -10,7 +10,11 @@
   },
   "looks": {
     "wanted": {"draw": "text", "params": {"ink": "accent", "paper": null}},
+    "wanted_cool": {"draw": "text", "params": {"ink": "cool", "paper": null}},
+    "wanted_idle": {"draw": "text", "params": {"ink": "dim", "paper": null}},
     "dial": {"draw": "ring_dial", "params": {"fill": "accent", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
+    "dial_cool": {"draw": "ring_dial", "params": {"fill": "cool", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
+    "dial_idle": {"draw": "ring_dial", "params": {"fill": "dim", "track": "fill", "paper": null, "width": 12, "start": -135, "sweep": 270, "soft": true, "buttons": true}},
     "switch": {"draw": "switch", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border"}}
   }
 }

@@ -14,7 +14,7 @@ of Tcl 8.6 is there and what is not, is told by DGX in
 
 ## A thermostat
 
-![The thermostat: a dial of the temperature wanted with the room's inside it, under it Heating and the switch Heat](../images/example-thermostat.png)
+![The thermostat: a dial of the temperature wanted with the room's inside it, under it Heating and the switch Heat](../images/tcl-thermostat.png)
 
 A dial of the temperature wanted, the finger turns it and its - and + step it; inside it the room's temperature; under
 it what the heating does and the switch Heat. `main/thermostat.tcl`:
@@ -72,7 +72,7 @@ and runs the script a step at a time between its passes: the `while` wakes every
 
 `-look dial`, `-style small` and the rest name looks and styles of the page's appearance,
 [`thermostat_look.json`](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/examples/thermostat/main/thermostat_look.json)
-of the example thermostat, which is the same page made in the builder.
+of the example thermostat, a page made in the builder that is laid the same.
 
 ## Build it
 

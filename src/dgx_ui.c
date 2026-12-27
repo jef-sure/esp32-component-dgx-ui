@@ -938,6 +938,38 @@ static void unpress(dgx_ui_t *ui)
     ui->pressed = -1;
 }
 
+bool dgx_ui_set_look(dgx_ui_t *ui, int i, const dgx_ui_look_t *look, dgx_ui_widget_t *copy)
+{
+    dgx_ui_node_t *n = live(ui, i);
+    if (!n || !copy) return false;
+    const dgx_ui_widget_t *w = n->widget;
+    if (look == w->look) return true;
+    const dgx_ui_behavior_t *worked = behavior_of(w);
+    if (w != copy) {
+        *copy     = *w;
+        n->widget = copy;
+        for (dgx_ui_tick_t *tick = ui->ticks; tick; tick = tick->next)
+            if (tick->i == i && tick->widget == w) tick->widget = copy; /* its ticks go on */
+    }
+    copy->look = look;
+    if (behavior_of(copy) != worked) {
+        if (ui->pressed == i) unpress(ui);
+        if (ui->focus == i) dgx_ui_focus(ui, -1);
+    }
+    dgx_ui_relayout(ui); /* its shape may be another */
+    dgx_ui_redraw(ui, i);
+    return true;
+}
+
+/* whether slot i still holds the widget of w after its on_event(): w, or its copy that dgx_ui_set_look() made there */
+static bool still(const dgx_ui_t *ui, int i, const dgx_ui_widget_t *w)
+{
+    const dgx_ui_node_t *n = live(ui, i);
+    if (!n || n->widget == w) return n;
+    const dgx_ui_widget_t *now = n->widget;
+    return now->kind == w->kind && now->value == w->value && now->text == w->text && now->on_event == w->on_event && now->ctx == w->ctx && now->own == w->own;
+}
+
 bool dgx_ui_holding(const dgx_ui_t *ui)
 {
     return live(ui, ui->pressed) || (ui->popup && dgx_ui_holding(ui->popup));
@@ -1089,7 +1121,7 @@ static bool pointer_in(dgx_ui_t *ui, const dgx_ui_pointer_t *p)
         if (b) {
             /* a widget of the program's own: up() first, a value it sets heard of with the click */
             if (b->up) b->up(ui, i, p->x - n->x, p->y - n->y, click);
-            if (click && live(ui, i) && NODE(ui, i)->widget == w) tell(ui, i, DGX_UI_EVENT_ACTIVATED); /* not one put in its place */
+            if (click && still(ui, i, w)) tell(ui, i, DGX_UI_EVENT_ACTIVATED); /* not one put in its place */
             return true;
         }
         if (!click) return true;
@@ -1099,10 +1131,10 @@ static bool pointer_in(dgx_ui_t *ui, const dgx_ui_pointer_t *p)
         }
         if (w->kind == DGX_UI_SWITCH) set_value_as_user(ui, i, dgx_ui_value_of(n) ? 0 : 1);
         if (w->kind == DGX_UI_RADIO) set_value_as_user(ui, i, w->step); /* its number into the group's place */
-        if (!live(ui, i) || NODE(ui, i)->widget != w) return true; /* on(CHANGED) removed it, freed the tree, or put another in its place */
+        if (!still(ui, i, w)) return true; /* on(CHANGED) removed it, freed the tree, or put another in its place */
         /* a list that scrolls, a click: the row it went down on, picked now */
         if (list_scrolls(ui, n)) point_to_value(ui, i, ui->press_x - n->x, ui->press_y - n->y);
-        if (!live(ui, i) || NODE(ui, i)->widget != w) return true; /* the same, by the list's on(CHANGED) */
+        if (!still(ui, i, w)) return true; /* the same, by the list's on(CHANGED) */
         if (w->kind == DGX_UI_INPUT) tell(ui, i, DGX_UI_EVENT_EDIT); /* a field clicked: to be edited */
         if (w->kind == DGX_UI_BUTTON || w->kind == DGX_UI_LIST || w->kind == DGX_UI_DROPDOWN) tell(ui, i, DGX_UI_EVENT_ACTIVATED);
         return true;
