@@ -25,6 +25,20 @@ void dgx_ui_tell_no_place(int i, const dgx_ui_widget_t *w, const char *kind, ato
     ESP_LOGW(TAG, "widget %d (tag %d, %s) has no place for its value: give it .value = &a variable of the program's", i, w->tag, kind);
 }
 
+bool dgx_ui_draw_only(dgx_ui_paint_t *paint, dgx_ui_rect_t rect, dgx_ui_rect_t *kept)
+{
+    if (dgx_ui_telling(paint)) {
+        paint->strips->only(paint, rect);
+        return false;
+    }
+    int x, y, w, h;
+    dgx_screen_clip_get(paint->scr, &x, &y, &w, &h);
+    *kept = dgx_ui_rect(x, y, w, h), rect.x -= paint->ox, rect.y -= paint->oy;
+    if (!dgx_ui_rect_intersect(&rect, kept, &rect)) return false;
+    dgx_screen_clip(paint->scr, rect.x, rect.y, rect.w, rect.h);
+    return true;
+}
+
 static void fill(dgx_ui_paint_t *paint, int x, int y, int w, int h, uint32_t c)
 {
     if (w > 0 && h > 0) dgx_ui_fill(paint, x, y, w, h, c);
@@ -81,6 +95,19 @@ const dgx_ui_look_t               dgx_ui_look_switch = {.draw = dgx_ui_draw_swit
 
 /* ---- a slider: paper above and below a track in the middle, filled up to the knob ---- */
 
+/* where the knob begins and how wide it is, in pixels from the box's left edge, by the value, read within the range: a
+   product of at most 32767 x 65535; at the left with no range. A finger on it: a point wider on each side, kept within
+   the box */
+static int knob_at(const dgx_ui_t *ui, const dgx_ui_node_t *n, int32_t value, bool pressed, int *width)
+{
+    const dgx_ui_widget_t *w     = n->widget;
+    const int              point = pressed ? dgx_ui_points(ui, 1) : 0, knob = DGX_MIN(dgx_ui_points(ui, DGX_UI_KNOB), n->w), room = n->w - knob;
+    value                        = value < w->min ? w->min : value > w->max ? w->max : value;
+    const int at                 = w->max > w->min ? room * (value - w->min) / (w->max - w->min) : 0;
+    const int left               = DGX_MAX(at - point, 0), right = DGX_MIN(at + knob + point, n->w);
+    *width                       = right - left;
+    return left;
+}
 
 bool dgx_ui_draw_slider(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
 {
@@ -88,22 +115,19 @@ bool dgx_ui_draw_slider(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     const dgx_ui_slider_look_t *p = look->params;
     static atomic_bool          told; /* once for the program, every tree and task */
     dgx_ui_tell_no_place(i, n->widget, "a slider", &told);
-    const dgx_ui_widget_t *w     = n->widget;
     const uint32_t         track = dgx_ui_color(paint, p->track), filled = dgx_ui_color(paint, p->fill);
     const unsigned         bits  = dgx_ui_bits_shown(ui, n);
     const uint32_t         knob  = dgx_ui_color(paint, (bits & DGX_UI_DISABLED) ? p->disabled : p->knob);
-    const int              point = dgx_ui_points(ui, 1);
-    int                    kw    = dgx_ui_points(ui, DGX_UI_KNOB), th = dgx_ui_points(ui, p->track_h);
-    if (kw > n->w) kw = n->w;
-    if (th > n->h) th = n->h;
-    /* the knob by the value, read within the range: a product of at most 32767 x 65535; at the left with no range */
-    const int at = w->max > w->min ? (n->w - kw) * (dgx_ui_value_of(n) - w->min) / (w->max - w->min) : 0;
-    int       kx = n->x + (at < 0 ? 0 : at > n->w - kw ? n->w - kw : at);
-    const int ty = n->y + (n->h - th) / 2;
-    if (bits & DGX_UI_PRESSED) {
-        /* a finger on it: the knob a point wider on each side, kept within the box */
-        const int left = DGX_MAX(kx - point, n->x), right = DGX_MIN(kx + kw + point, n->x + n->w);
-        kx = left, kw = right - left;
+    const int              point = dgx_ui_points(ui, 1), th = DGX_MIN(dgx_ui_points(ui, p->track_h), n->h), ty = n->y + (n->h - th) / 2;
+    int                    kw;
+    const int              kx = n->x + knob_at(ui, n, dgx_ui_value_of(n), bits & DGX_UI_PRESSED, &kw);
+    /* only the value moved: the columns from the knob where it was drawn to the knob where it is */
+    const bool    alone = dgx_ui_value_alone(paint, ui, n);
+    dgx_ui_rect_t kept;
+    if (alone) {
+        int       was_w;
+        const int was = n->x + knob_at(ui, n, n->state_drawn.value, bits & DGX_UI_PRESSED, &was_w), from = DGX_MIN(was, kx);
+        if (!dgx_ui_draw_only(paint, dgx_ui_rect(from, n->y, DGX_MAX(was + was_w, kx + kw) - from, n->h), &kept)) return false;
     }
     /* left of the knob: paper, the filled track, paper; the knob whole height; right of it: paper, the track, paper */
     dgx_ui_lay_paper(paint, DGX_UI_PAPER, n->x, n->y, kx - n->x, ty - n->y);
@@ -115,6 +139,7 @@ bool dgx_ui_draw_slider(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     dgx_ui_lay_paper(paint, DGX_UI_PAPER, rx, n->y, rw, ty - n->y);
     fill(paint, rx, ty, rw, th, track);
     dgx_ui_lay_paper(paint, DGX_UI_PAPER, rx, ty + th, rw, n->y + n->h - ty - th);
+    if (alone) dgx_screen_clip(paint->scr, kept.x, kept.y, kept.w, kept.h);
     return false;
 }
 

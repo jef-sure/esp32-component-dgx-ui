@@ -908,8 +908,8 @@ typedef void (*dgx_ui_paint_changes_t)(void *ctx, dgx_ui_rect_t rect);
  * @brief What changed, told and not drawn: the tree a layer in another compositor's strips.
  *
  * The pass dgx_ui_paint() would make, over the same marks, with nothing written. Every part of a widget it would draw
- * is told to `tell`, of a ring scale whose value moved only the arc's rectangle, and the look is called all the same
- * under an empty clip, so that it keeps what it keeps: its time and its moment, its canvas, its fitted variant. A
+ * is told to `tell`, and of a ring scale, a level bar, a slider, a list, a radio button or a checkbox whose value alone
+ * moved only what that changed; the look is called all the same under an empty clip, so that it keeps what it keeps: its time and its moment, its canvas, its fitted variant. A
  * widget drawn whole is told once and its children not; where the keyboard's band was and where popups closed is told
  * too. The parts under `cover` are not told, as they are not drawn: the new place of a band is the compositor's own,
  * which draws the band. Then the compositor composes each rectangle in its strips:

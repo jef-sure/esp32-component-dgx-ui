@@ -7,6 +7,9 @@
  *
  *      LINES_MEASURE(v, s, n, ui)  the width of n bytes of s in the variant v, in the tree ui
  *      LINES_HEIGHT(v, ui)         the height of a line of the variant v; 0 when the look cannot draw it
+ *      LINES_ADVANCE(v, s, n)      in pixels of the font, where a width is the sum of its letters' and LINES_MEASURE() that
+ *                                  sum scaled by LINES_SCALED(v, sum, ui): a word is then measured once, not again with
+ *                                  every word after it. Not defined where a width is of the whole line only
  *
  *  so that the look of lines lays by its fonts' own measure as it always did, and a program that names no handwriting
  *  carries nothing of the other.
@@ -25,22 +28,34 @@ static int letters_in(const char *s, int from, int to)
     return n;
 }
 
+/* the width of a line from byte `start` to `to`, measured up to `from` before: *sum, the letters' up to there, 0 at the
+   line's start */
+static inline int width_to(const dgx_ui_font_variant_t *v, const char *text, int start, int from, int to, int *sum, const dgx_ui_t *ui)
+{
+#ifdef LINES_ADVANCE
+    *sum += LINES_ADVANCE(v, text + from, to - from);
+    return LINES_SCALED(v, *sum, ui);
+#else
+    return LINES_MEASURE(v, text + start, to - start, ui);
+#endif
+}
+
 /* the line of a text that begins at byte from: its end in *end; where the next begins (past spaces and one break) */
 static int lay_line(const char *text, int len, int from, const dgx_ui_font_variant_t *v, int width, int *end, const dgx_ui_t *ui)
 {
     const int start = from;
-    int       e     = start; /* the end of the last word that goes in */
+    int       e     = start, sum = 0; /* the end of the last word that goes in, and the letters up to there */
     for (;;) {
         int w = e;
         while (w < len && text[w] == ' ') ++w;
         int we = w;
         while (we < len && text[we] != ' ' && text[we] != '\n') ++we;
-        if (we - start > DGX_UI_LINE || LINES_MEASURE(v, text + start, we - start, ui) > width) {
+        if (we - start > DGX_UI_LINE || width_to(v, text, start, e, we, &sum, ui) > width) {
             if (e == start) {
                 /* one word wider than the line: as many of its letters as go, one at least */
                 int c = start;
-                while (c < we && dgx_ui_next_char(text, c) - start <= DGX_UI_LINE &&
-                       LINES_MEASURE(v, text + start, dgx_ui_next_char(text, c) - start, ui) <= width)
+                sum   = 0;
+                while (c < we && dgx_ui_next_char(text, c) - start <= DGX_UI_LINE && width_to(v, text, start, c, dgx_ui_next_char(text, c), &sum, ui) <= width)
                     c = dgx_ui_next_char(text, c);
                 e = c > start ? c : dgx_ui_next_char(text, start);
             }

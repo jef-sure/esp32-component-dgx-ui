@@ -26,6 +26,8 @@ static const char ELLIPSIS[] = "...";
 
 /* the shared laying of lines, by the fonts' own measure; a variant of no bitmap or dot font is not drawn here */
 #define LINES_MEASURE(v, s, n, ui) dgx_ui_grown(width_of((v)->font, s, n), dgx_ui_variant_scale16(v, ui))
+#define LINES_ADVANCE(v, s, n)     width_of((v)->font, s, n)
+#define LINES_SCALED(v, sum, ui)   dgx_ui_grown(sum, dgx_ui_variant_scale16(v, ui))
 #define LINES_HEIGHT(v, ui)        (dgx_ui_variant_usable((v)->font) ? dgx_ui_grown((v)->font->y_advance, dgx_ui_variant_scale16(v, ui)) : 0)
 #include "dgx_ui_lines_layout.h"
 
@@ -151,6 +153,7 @@ static bool draw_lines(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
             dgx_ui_lay_paper(paint, p->paper, w->x, filled, w->w, band_top - filled);
         }
         if (band_bottom > filled) filled = band_bottom;
+        if (band_top - paint->oy >= part[1] + part[3]) break; /* this row and those after it lie under the clip: not laid */
         /* the line of this row */
         int start = len, end = len;
         while (from < len && line <= top + k) {

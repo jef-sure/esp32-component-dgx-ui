@@ -68,6 +68,19 @@ static int square_class(int x, int y, int side, bool on)
 
 /* ---- the box: the mark's column, a gap, the text's field ---- */
 
+/* the mark's square: two points in from the edges, for the frame of the focus and a point of paper, as high as a line
+   of the text where there is one */
+static dgx_ui_rect_t mark_of(const dgx_ui_t *ui, const dgx_ui_node_t *n)
+{
+    const dgx_ui_textbox_t *box  = n->widget->text;
+    const dgx_font_t       *font = box && box->style && box->style->count ? box->style->fonts[0].font : NULL;
+    const int               cell = dgx_ui_variant_usable(font) ? dgx_ui_grown(font->y_bottom_max - font->y_offset_lowest, dgx_ui_variant_scale16(&box->style->fonts[0], ui)) : n->h;
+    const int               margin = 2 * dgx_ui_points(ui, 1);
+    int                     side   = DGX_MIN(cell, n->h - 2 * margin);
+    side                           = DGX_MAX(DGX_MIN(side, n->w - 2 * margin), 0); /* the margin on the right too, where there is no text */
+    return dgx_ui_rect(n->x + margin, n->y + (n->h - side) / 2, side, side);
+}
+
 static void draw_inside(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, class_fn class_of, bool on)
 {
     const dgx_ui_node_t       *n    = dgx_ui_node(ui, i);
@@ -79,12 +92,8 @@ static void draw_inside(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui
     if (!dgx_ui_variant_usable(font)) font = NULL;
     const int s    = font ? dgx_ui_variant_scale16(&box->style->fonts[0], ui) : 16; /* the sixteenths of a pixel a pixel of the font takes */
     const int cell = font ? dgx_ui_grown(font->y_bottom_max - font->y_offset_lowest, s) : n->h;
-    /* the mark two points in from the edges: the frame of the focus, then a point of paper */
-    const int point = dgx_ui_points(ui, 1), margin = 2 * point;
-    int       side  = cell < n->h - 2 * margin ? cell : n->h - 2 * margin;
-    if (side > n->w - 2 * margin) side = n->w - 2 * margin; /* the margin on the right too, where there is no text */
-    if (side < 0) side = 0;
-    const int     mark_x = n->x + margin, mark_y = n->y + (n->h - side) / 2, gap = side / 2;
+    const dgx_ui_rect_t square = mark_of(ui, n);
+    const int           mark_x = square.x, mark_y = square.y, side = square.w, margin = mark_x - n->x, gap = side / 2;
     const uint8_t index[CLASSES] = {
         [AROUND] = p->paper,
         [MARK]   = off ? p->disabled : p->mark,
@@ -145,9 +154,13 @@ static void draw_checked(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_u
 {
     const dgx_ui_node_t *n = dgx_ui_node(ui, i);
     dgx_ui_frame_t       frame;
+    dgx_ui_rect_t        kept;
+    const bool           alone = dgx_ui_value_alone(paint, ui, n); /* the mark's square */
+    if (alone && !dgx_ui_draw_only(paint, mark_of(ui, n), &kept)) return;
     if (dgx_ui_frame_begin(paint, ui, i, dgx_ui_rect(n->x, n->y, n->w, n->h), ((const dgx_ui_check_look_t *)look->params)->focused, &frame))
         draw_inside(look, paint, ui, i, class_of, on);
     dgx_ui_frame_end(paint, ui, &frame);
+    if (alone) dgx_screen_clip(paint->scr, kept.x, kept.y, kept.w, kept.h);
 }
 
 bool dgx_ui_draw_radio(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)

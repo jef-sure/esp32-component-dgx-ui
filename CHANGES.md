@@ -18,7 +18,10 @@
   says so; the example Dashboard has it on.
 - A ring scale with soft edges is drawn 3 to 4 times faster on an ESP32-S3, its buttons too, the picture the same. It
   takes 1.5 KB of flash more.
-- `dgx_ui_paint_changes()` tells the arc's rectangle of a ring scale whose value moved, and no longer all of its box.
+- `dgx_ui_paint_changes()` tells only what changed, and no longer all of the box, when the value alone moved of a ring
+  scale, a level bar, a slider, a list, a radio button or a checkbox. The slider, the radio button and the checkbox are
+  drawn by `dgx_ui_paint()` so too.
+- A text of several lines is drawn 1.4 to 1.6 times faster in strips of 16 rows: a word is measured once.
 - A step of a spinner draws, and `dgx_ui_paint_changes()` tells, only where the ends of its arc went, not all of its ring: a
   soft one 4 times faster on an ESP32 drawn in strips of 16 rows. It takes 0.6 KB of flash more.
 - Fixed: the builder's gallery drew the example in Tcl without its appearance, its fonts and its scale; it draws it now as

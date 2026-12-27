@@ -110,6 +110,10 @@ bool dgx_ui_draw_list(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
                        ((n->state.bits ^ n->state_drawn.bits) & DGX_UI_DISABLED);
     for (int r = 0; r < rows; ++r) {
         if (!whole && r != picked && r != was) continue;
+        if (!whole && dgx_ui_telling(paint)) {
+            paint->strips->only(paint, dgx_ui_rect(n->x, n->y + r * rh, rw, r == rows - 1 ? n->h - r * rh : rh));
+            continue;
+        }
         draw_row(paint, n, f, scale, box->style->align, r, rows, rh, rw, top + r, text, r == picked ? bar : p->paper, r == picked ? bar_ink : ink);
     }
     if (bw && whole) {

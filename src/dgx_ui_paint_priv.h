@@ -237,6 +237,22 @@ void dgx_ui_frame_end(dgx_ui_paint_t *paint, const dgx_ui_t *ui, const dgx_ui_fr
 typedef void (*dgx_ui_face_t)(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int fx, int fy, int fw, int fh, uint32_t face, uint32_t ink, const dgx_ui_t *ui);
 void dgx_ui_draw_button_face(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, dgx_ui_face_t inside);
 
+/* only the value of a widget moved since it was drawn, its bits the same and nothing else changed */
+static inline bool dgx_ui_value_alone(const dgx_ui_paint_t *paint, const dgx_ui_t *ui, const dgx_ui_node_t *n)
+{
+    return !paint->whole && !(n->marks & (DGX_UI_MARK_CHANGED | DGX_UI_MARK_FIT)) && dgx_ui_bits_shown(ui, n) == n->state_drawn.bits;
+}
+
+/* a pass that tells and draws nothing (dgx_ui_paint_changes()): what a look names is told in place of its widget */
+static inline bool dgx_ui_telling(const dgx_ui_paint_t *paint)
+{
+    return paint->strips && paint->strips->only && !paint->composing;
+}
+
+/* a look that changes only a rectangle of its widget: named when the pass tells, false, nothing to draw; else the clip
+   cut to it for the look to draw the widget under, the clip there was kept in `kept` for it to give back */
+bool dgx_ui_draw_only(dgx_ui_paint_t *paint, dgx_ui_rect_t rect, dgx_ui_rect_t *kept);
+
 /* a control drawn with no place for its value (its widget's .value NULL), told in the log by the look that draws it,
    once a look: its number, its tag and its kind in words (dgx_ui_control_looks.c). A program of no control carries
    none of the words */

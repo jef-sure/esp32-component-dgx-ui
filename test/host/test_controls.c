@@ -94,7 +94,14 @@ int main(void)
     dgx_ui_set_value(&ui, sw, 1);
     CHECK(once_in_box(panel, &pp, sw, 6));
     dgx_ui_set_value(&ui, sl, 7);
-    CHECK(once_in_box(panel, &pp, sl, 7));
+    {
+        /* the columns from the knob's old place, the left edge, to its right edge now, once, and no other */
+        const dgx_ui_node_t *n = dgx_ui_node(&ui, sl);
+        const int            knob = dgx_ui_points(&ui, DGX_UI_KNOB), right = (n->w - knob) * 7 / 10 + knob;
+        panel_count_from_now(panel);
+        dgx_ui_paint(&ui, &pp, 7);
+        CHECK(panel_twice(panel) == 0 && panel_written_outside(panel, n->x, n->y, n->x + right, n->y + n->h) == 0 && panel_written(panel) == right * n->h);
+    }
     dgx_ui_set_value(&ui, ic, 1);
     CHECK(once_in_box(panel, &pp, ic, 8));
     dgx_ui_set_value(&ui, ic, 5);

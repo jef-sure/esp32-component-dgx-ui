@@ -1201,7 +1201,7 @@ typedef void (*dgx_ui_paint_changes_t)(void *ctx, dgx_ui_rect_t rect);
 
 | Call | What it does |
 | ---- | ------------ |
-| `bool dgx_ui_paint_changes(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms, dgx_ui_paint_changes_t tell, void *ctx)` | The pass `dgx_ui_paint()` would make, over the same marks, with nothing written. Every part of a widget it would draw is told to `tell` as a rectangle of the tree's screen, in its pixels, and the widget is marked drawn. It returns what `dgx_ui_paint()` would, and fills `wake_ms` the same. |
+| `bool dgx_ui_paint_changes(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms, dgx_ui_paint_changes_t tell, void *ctx)` | The pass `dgx_ui_paint()` would make, over the same marks, with nothing written. Every part of a widget it would draw is told to `tell` as a rectangle of the tree's screen, in its pixels, and the widget is marked drawn. Of a ring scale, a level bar, a slider, a list, a radio button or a checkbox whose value alone moved only what that changed is told. It returns what `dgx_ui_paint()` would, and fills `wake_ms` the same. |
 
 The tree is then a layer in another compositor's picture, which composes each rectangle told by
 `dgx_ui_paint_area_to()`.

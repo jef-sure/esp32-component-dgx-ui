@@ -3,7 +3,7 @@
  * panel, the other told on a counting panel of its own, each rectangle told composed by dgx_ui_paint_area_to() into a
  * piece and put on a mirror, as another compositor's strips would. At every step: nothing written on the telling
  * panel, every pixel the painter wrote inside a rectangle told, the mirror equal to the painted panel. The first pass
- * tells the root, a second call at once nothing; a slider moved its box; a label added to a frame the frame alone; a
+ * tells the root, a second call at once nothing; a slider moved the columns its knob left and took; a label added to a frame the frame alone; a
  * widget removed its parent; a widget hidden and shown; dgx_ui_redraw() of one; the screen turned the root. A look
  * with time told at every call, its moment come or not, the wake the painter's; a canvas made and kept while told. A
  * widget wholly under the band not told, its marks kept, told with the band's place when it goes; half under a popup
@@ -173,6 +173,12 @@ static bool same_rect(dgx_ui_rect_t a, const dgx_ui_node_t *node)
     return a.x == node->x && a.y == node->y && a.w == node->w && a.h == node->h;
 }
 
+/* columns of a node, of its whole height and not all of them */
+static bool columns_of(dgx_ui_rect_t a, const dgx_ui_node_t *node)
+{
+    return a.x >= node->x && a.x + a.w <= node->x + node->w && a.w > 0 && a.w < node->w && a.y == node->y && a.h == node->h;
+}
+
 /* told inside a function of the program: another tree told by another function */
 static tree_t         inner_tree;
 static dgx_ui_paint_t inner_paint;
@@ -207,9 +213,9 @@ int main(void)
     CHECK(pass(0) == 0 && told.count == 1 && same_rect(told.at[0], dgx_ui_node(&told_tree.ui, 0)));
     CHECK(pass(1) == 0 && told.count == 0);
 
-    /* a slider moved: its box alone */
+    /* a slider moved: the columns its knob left and took */
     for (int k = 0; k < 2; ++k) dgx_ui_set_value(&both[k]->ui, both[k]->slider, 40);
-    CHECK(pass(2) == 0 && told.count == 1 && same_rect(told.at[0], dgx_ui_node(&told_tree.ui, told_tree.slider)));
+    CHECK(pass(2) == 0 && told.count == 1 && columns_of(told.at[0], dgx_ui_node(&told_tree.ui, told_tree.slider)));
 
     /* a label added to the frame: the frame's box, not the label's as well */
     for (int k = 0; k < 2; ++k) dgx_ui_text_set(&both[k]->ui, dgx_ui_add(&both[k]->ui, both[k]->frame, &both[k]->added_w), "new");
@@ -383,7 +389,7 @@ int main(void)
     dgx_ui_set_value(&told_tree.ui, told_tree.slider, 33);
     outer_told.count = inner_told.count = 0;
     dgx_ui_paint_changes(&told_tree.ui, &telling_paint, 6000, collect_outer, &outer_told);
-    CHECK(outer_told.count == 1 && same_rect(outer_told.at[0], dgx_ui_node(&told_tree.ui, told_tree.slider)));
+    CHECK(outer_told.count == 1 && columns_of(outer_told.at[0], dgx_ui_node(&told_tree.ui, told_tree.slider)));
     CHECK(inner_told.count == 1 && same_rect(inner_told.at[0], dgx_ui_node(&inner_tree.ui, 0)));
 
     /* nobody told: the tree marked drawn all the same, a call after it tells nothing */

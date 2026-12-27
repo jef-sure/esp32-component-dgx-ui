@@ -918,7 +918,7 @@ bool dgx_ui_draw_ring(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
     const struct dgx_ui_ring_dot_t *dot  = own && own->look ? own->look->dot : NULL;
     const int                       mark = dot ? dgx_ui_mark_now(n) : 0;
     if (dot) dot->laid(&r, mark, moved ? marked : mark);
-    if (moved && paint->strips && paint->strips->only && !paint->composing) { /* told, not drawn: the arc's, the mark's */
+    if (moved && dgx_ui_telling(paint)) { /* told, not drawn: the arc's, the mark's */
         paint->strips->only(paint, dgx_ui_rect(x0, y0, x1 - x0, y1 - y0));
         for (int k = 0; dot && marked != mark && k < 2; ++k)
             paint->strips->only(paint, dgx_ui_rect(r.square[k][0], r.square[k][1], r.square[k][2] - r.square[k][0], r.square[k][3] - r.square[k][1]));
@@ -1163,7 +1163,7 @@ bool dgx_ui_draw_spinner(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_u
         const int32_t turned = r.start - (int32_t)((uint32_t)last * 360 / steps) * DEGREE;
         if (turned) count = ends_of(&r, turned < 0 ? turned + 360 * DEGREE : turned, now.angle, at);
         else at[0] = dgx_ui_rect(n->x, n->y, 0, 0); /* within the step */
-        if (paint->strips && paint->strips->only && !paint->composing) /* told, not drawn */
+        if (dgx_ui_telling(paint))
             for (int k = 0; k < count; ++k) paint->strips->only(paint, at[k]);
     }
     for (int k = 0; k < count; ++k) rows_of(&r, at[k].x, at[k].y, at[k].x + at[k].w, at[k].y + at[k].h, &now, NULL);

@@ -506,11 +506,11 @@ covers; a dialog or a list leaves the tree under it seen. See
 | a tree from a description in JSON, when the program loads one | about 8 KB, and in RAM the widgets it describes, 60 bytes<!-- sizeof dgx_ui_widget_t --> each beside their nodes, with their texts |
 | the statistics of painting, when the program names them | about 1.8 KB for the measured pass and its line, and 104 bytes<!-- sizeof dgx_ui_paint_stats_t --> of the program's RAM |
 | a picture button, when a widget names the look | about 0.8 KB beside buttons with a text and pictures; 2.8 KB in a program with no picture yet, the drawing of pictures coming with it |
-| a level bar, when a widget names the look | about 0.9 KB |
+| a level bar, when a widget names the look | about 1.1 KB |
 | a ring scale, when a widget names the look | about 4.7 KB |
 | a mark on a ring scale, when a widget has one | about 1.4 KB |
 | soft edges of a ring scale, when its look names them | about 2.7 KB |
-| a checkbox or radio buttons, when a widget names the look | about 1.9 KB for a checkbox, 1.7 KB for radio buttons; both, 2.1 KB |
+| a checkbox or radio buttons, when a widget names the look | about 2.2 KB for a checkbox, 2 KB for radio buttons; both, 2.4 KB |
 | the frame of the focus, once in a program that names the look of a button, a dropdown, a radio button or a checkbox | about 0.5 KB |
 | drawing through the buffer for a display of 18 or 24 bits, when the program names it | about 0.6 KB, and 5 KB of DGX |
 | a picture for the background, when the program sets one | about 0.5 KB |

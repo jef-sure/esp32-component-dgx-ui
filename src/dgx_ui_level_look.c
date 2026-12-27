@@ -49,15 +49,21 @@ static void lay_filled(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, const dgx_
     lay_along(paint, n, p->from, at, b, p->fill);
 }
 
+static dgx_ui_rect_t rect_along(const dgx_ui_node_t *n, int from, int a, int b)
+{
+    switch (from) {
+    case DGX_UI_FROM_RIGHT: return dgx_ui_rect(n->x + n->w - b, n->y, b - a, n->h);
+    case DGX_UI_FROM_TOP: return dgx_ui_rect(n->x, n->y + a, n->w, b - a);
+    case DGX_UI_FROM_BOTTOM: return dgx_ui_rect(n->x, n->y + n->h - b, n->w, b - a);
+    default: return dgx_ui_rect(n->x + a, n->y, b - a, n->h);
+    }
+}
+
 static void lay_along(dgx_ui_paint_t *paint, const dgx_ui_node_t *n, int from, int a, int b, uint8_t color)
 {
     if (b <= a) return;
-    switch (from) {
-    case DGX_UI_FROM_RIGHT: dgx_ui_lay_paper(paint, color, n->x + n->w - b, n->y, b - a, n->h); break;
-    case DGX_UI_FROM_TOP: dgx_ui_lay_paper(paint, color, n->x, n->y + a, n->w, b - a); break;
-    case DGX_UI_FROM_BOTTOM: dgx_ui_lay_paper(paint, color, n->x, n->y + n->h - b, n->w, b - a); break;
-    default: dgx_ui_lay_paper(paint, color, n->x + a, n->y, b - a, n->h); break;
-    }
+    const dgx_ui_rect_t part = rect_along(n, from, a, b);
+    dgx_ui_lay_paper(paint, color, part.x, part.y, part.w, part.h);
 }
 
 bool dgx_ui_draw_level(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t *ui, int i, uint32_t now_ms)
@@ -80,6 +86,7 @@ bool dgx_ui_draw_level(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_
         const bool recolored  = p->bands_by != DGX_UI_BANDS_BY_PLACE && color_of(p, drawn) != bar; /* by place the colours stay */
         b                     = was_filled < now_filled ? now_filled : was_filled;
         a                     = recolored ? 0 : was_filled < now_filled ? was_filled : now_filled;
+        if (dgx_ui_telling(paint)) return paint->strips->only(paint, rect_along(n, p->from, a, b)), false;
     }
     lay_filled(paint, n, p, length, a, b < now_filled ? b : now_filled, bar);
     lay_along(paint, n, p->from, a > now_filled ? a : now_filled, b, p->track);
