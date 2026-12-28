@@ -13,8 +13,10 @@
 - `values` of a chart in Tcl gives a series all its values at once, a list or a vector of DGX.
 - The example tcl_aircon has a page for a screen that stands: the tiles two by two under the dial; the
   texts in the dial are sized by the dial.
-- dgx-ui takes DGX 0.13.3 or a later 0.13; the preview module is made on it. DGX 0.13.3 refuses scripts of Tcl compiled
-  by an earlier DGX: a pack of files that holds some is made again with the firmware.
+- dgx-ui takes DGX 0.13.4 or a later 0.13; the preview module is made on it. It refuses scripts of Tcl compiled by a DGX
+  before 0.13.3: a pack of files that holds some is made again with the firmware.
+- Charts are drawn 1.5 to 19 times faster in strips of 16 rows on an ESP32, bars the most, the picture the same: DGX
+  0.13.4 works out only what reaches each strip.
 - Fixed: a chart with a fixed scale, `-from` and `-to` in Tcl, `min` and `max` in C and in a page of JSON, stopped being
   drawn once its values had changed more times than the top of the scale.
 - A chart is redrawn sooner: the axes and the legend stay while the scale does, and its strips take up to 16 KB of the heap
