@@ -6,6 +6,8 @@
   of an appearance made C names its looks, `<prefix>_look_<name>`.
 - The example thermostat cools as well as heats: orange while it heats, blue while it cools, grey while it does nothing;
   its switch Heat is now On.
+- The example Bands: a page in constant motion, drawn in memory and sent by the bands of DGX, `dgx_bands.h`, with a switch
+  that turns to straight drawing and back.
 - `winfo` of Tcl, as Tk has it, in points where Tk tells pixels: `screenwidth` and `screenheight`, by which a script
   chooses its page for a screen that lies or stands, `screenmmwidth` and `screenmmheight`; of a widget `exists`, `width`,
   `height`, `x`, `y`, `ismapped` and `viewable`; of the finger `pointerx` and `pointery`.

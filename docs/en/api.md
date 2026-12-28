@@ -1220,7 +1220,8 @@ The tree is then a layer in another compositor's picture, which composes each re
 - `tell` may note the rectangle or compose it at once. `tell` `NULL`: nobody is told, the tree is marked drawn.
 - It is in a file of its own: about 0.6 KB for a program that calls it, nothing for one that does not.
 
-The recipe: [The tree as a layer in another compositor's strips](cookbook.md#the-tree-as-a-layer-in-another-compositors-strips).
+The recipes: [A page sent by bands](cookbook.md#a-page-sent-by-bands), through the bands of DGX, and
+[The tree as a layer in another compositor's strips](cookbook.md#the-tree-as-a-layer-in-another-compositors-strips).
 
 ### A drawn background
 

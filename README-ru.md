@@ -152,6 +152,7 @@ void app_main(void)
 | ![Пример «Термостат»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.0/docs/images/example-thermostat.png) | [Термостат](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/examples/thermostat/README.md): круговой регулятор желаемой температуры, внутри — температура в комнате, в кольце − и + |
 | ![Пример «Панель»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.0/docs/images/example-dashboard.png) | [Панель](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/examples/dashboard/README.md): четыре показания, у первого — график, который рисуется по столбцу |
 | ![Пример «Меню со страницами»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.0/docs/images/example-menu.png) | [Меню со страницами](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/examples/menu/README.md): шесть кнопок с картинками; одна открывает вторую страницу, её кнопка < возвращает назад |
+| ![Пример «Полосы»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.0/docs/images/example-bands.png) | [Полосы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/examples/bands/README.md): страница, где всё движется; она рисуется в памяти и отправляется полосами, без мерцания, а с одним буфером кадра и без разрывов |
 
 Ещё три программы, каждая для CYD и для окна на компьютере:
 

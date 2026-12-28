@@ -150,6 +150,7 @@ builds as it is: the page, its theme, its fonts and its program code.
 | ![The example Thermostat](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.0/docs/images/example-thermostat.png) | [Thermostat](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/examples/thermostat/README.md): a dial of the target temperature, the room temperature inside it, - and + in the ring |
 | ![The example Dashboard](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.0/docs/images/example-dashboard.png) | [Dashboard](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/examples/dashboard/README.md): four readings, the first with a graph drawn a column at a time |
 | ![The example Menu with pages](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.0/docs/images/example-menu.png) | [Menu with pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/examples/menu/README.md): six image buttons; one opens a second page, and its < button goes back |
+| ![The example Bands](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.0/docs/images/example-bands.png) | [Bands](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/examples/bands/README.md): a page in constant motion, drawn in memory and sent in bands: no flicker, and no tearing with one frame buffer |
 
 Three more programs, each for the CYD and for a window on a PC:
 

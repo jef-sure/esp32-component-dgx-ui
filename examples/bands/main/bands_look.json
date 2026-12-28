@@ -1,0 +1,14 @@
+{
+  "dgx-ui": 1,
+  "name": "bands_look",
+  "colors": {"paper": "#12161e", "ink": "#e8e8de", "fill": "#2c3c56", "border": "#44556a", "accent": "#f0a03c", "dim": "#9aa7b8", "wave": "#4cb4f0"},
+  "styles": {
+    "text": {"fonts": ["text"], "flags": ["middle"]},
+    "small": {"fonts": ["small"]},
+    "big": {"fonts": ["bands_big"]}
+  },
+  "looks": {
+    "ring": {"draw": "ring", "params": {"fill": "accent", "track": "fill", "paper": null, "width": 10, "start": 0, "sweep": 360, "soft": true}},
+    "switch": {"draw": "switch", "params": {"track": "fill", "fill": "accent", "knob": "ink", "focused": "ink", "disabled": "border"}}
+  }
+}

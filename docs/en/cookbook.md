@@ -69,6 +69,7 @@ and the loop of the task that owns the tree, is written in [Getting started](get
 - [How long a pass takes](#how-long-a-pass-takes)
 - [A mirror of the screen](#a-mirror-of-the-screen)
 - [The tree as a layer in another compositor's strips](#the-tree-as-a-layer-in-another-compositors-strips)
+- [A page sent by bands](#a-page-sent-by-bands)
 - [Turning the screen](#turning-the-screen)
 - [Testing an interface on the computer](#testing-an-interface-on-the-computer)
 
@@ -4144,6 +4145,44 @@ What to keep to:
   [A mirror of the screen](#a-mirror-of-the-screen).
 - **What it costs.** About 0.6 KB for a program that calls `dgx_ui_paint_changes()`, and the drawn background's 0.5 KB;
   nothing for one that does not.
+
+## A page sent by bands
+
+DGX draws and sends a picture by bands, `dgx_bands.h`: it asks for the places that changed in pieces, each a small
+screen in internal memory, and sends every piece whole. A look of the program's own may then lay its paper and draw over
+it, with no flicker on a display behind a bus, and a DSI or RGB display with one frame buffer does not tear while a
+frame is drawn in less than two scans. The page tells what changed
+and draws the pieces:
+
+```c
+#include "dgx_bands.h"
+#include "dgx_ui_paint.h"
+
+/* told for every place of the page that is to be drawn: marked for the next frame */
+static void bands_changed(void *ctx, dgx_ui_rect_t r)
+{
+    dgx_bands_mark((dgx_screen_t *)ctx, r.x, r.y, r.w, r.h);
+}
+
+/* a pass of the loop, in the place of dgx_ui_paint(); dgx_bands_start(paint->scr) called once before the loop */
+static bool bands_frame(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms)
+{
+    const bool busy = dgx_ui_paint_changes(ui, paint, now_ms, bands_changed, paint->scr);
+    if (dgx_bands_begin(paint->scr)) {
+        dgx_band_t band;
+        while (dgx_bands_next(paint->scr, &band)) dgx_ui_paint_area_to(ui, paint, band.scr, NULL, band.x, band.y, band.w, band.h);
+    }
+    return busy;
+}
+```
+
+- **The loop** sleeps as before: `dgx_ui_wake()` after the pass, as after `dgx_ui_paint()`.
+- **What moves** is put, before the pass, where it is at `dgx_bands_shown_us()`, the time the frame will be seen.
+- **The display** has 16 or 24 bits, or `dgx_bands_start()` returns an error and the page is drawn by `dgx_ui_paint()`.
+  The pieces take 16 rows of the display each, one to three of them, of internal memory.
+- **Two frame buffers** do not tear without the bands, and straight drawing gives more frames there: the bands are for
+  one.
+- **The whole program** is the example [bands](../../examples/bands), with the frames a second on two boards.
 
 ## Turning the screen
 

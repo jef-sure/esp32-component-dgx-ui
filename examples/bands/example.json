@@ -1,0 +1,8 @@
+{
+  "dgx-ui-example": 1,
+  "order": 13,
+  "name": "Bands",
+  "say": "A page that moves all the time, drawn in memory and sent by bands: no flicker, and no tearing where DGX knows the scan.",
+  "code": "A loop of the program's own: what changed told to DGX, and drawn piece by piece as DGX asks.",
+  "least": [320, 240]
+}

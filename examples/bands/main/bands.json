@@ -1,0 +1,27 @@
+{
+  "dgx-ui": 1,
+  "name": "bands",
+  "tree": {
+    "kind": "box",
+    "flags": ["column"],
+    "pad": 12,
+    "gap": 8,
+    "children": [
+      {"kind": "box", "flags": ["row", "rest"], "gap": 16, "children": [
+        {"kind": "own", "look": "ring", "value": "turn", "max": 3600, "want": ["40%", 0], "flags": ["stretch"]},
+        {"kind": "box", "flags": ["column", "rest", "stretch"], "children": [
+          {"kind": "box", "flags": ["rest"]},
+          {"kind": "label", "id": "rate", "style": "big", "text": "--", "text_size": 8},
+          {"kind": "label", "style": "small", "text": "frames a second"},
+          {"kind": "box", "flags": ["rest"]}
+        ]}
+      ]},
+      {"kind": "own", "look": "waves", "value": "moment", "max": 9999, "want": [0, 60]},
+      {"kind": "box", "flags": ["row"], "gap": 4, "want": [0, 40], "children": [
+        {"kind": "label", "id": "slowest", "style": "text", "text": "", "text_size": 24, "flags": ["rest", "stretch"]},
+        {"kind": "label", "style": "text", "text": "Bands", "want": [52, 0], "flags": ["stretch"]},
+        {"kind": "switch", "value": "by_bands", "max": 1, "want": [72, 40], "on_event": "way_changed"}
+      ]}
+    ]
+  }
+}

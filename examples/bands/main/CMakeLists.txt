@@ -1,0 +1,12 @@
+idf_component_register(SRCS "main.c")
+dgx_fonts_scale(FIT 320 240 FRACTION)  # the page in points of a frame of 320 x 240, as large as the display lets it
+dgx_ui_appearance(bands_look.json)
+dgx_ui_tree(bands.json APPEARANCE bands_look.json)
+dgx_ui_program(bands.c)
+dgx_ui_texts(bands_big_texts bands_big)
+dgx_font_need(bands_big SIZE 40pt BITS 4 POSTSCRIPT DejaVuSans-Bold TEXTS ${bands_big_texts} LETTERS "-0123456789")
+dgx_ui_texts(text_texts text)
+dgx_font_need(text SIZE 16pt BITS 4 POSTSCRIPT DejaVuSans TEXTS ${text_texts} LETTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ,.:%°-")
+dgx_ui_texts(small_texts small)
+dgx_font_need(small SIZE 13pt BITS 4 POSTSCRIPT DejaVuSans TEXTS ${small_texts} LETTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ,.:%°/-")
+dgx_fonts_files()
