@@ -52,6 +52,7 @@
 
 #include "dgx_ui.h"
 #include "dgx_ui_appearance.h"
+#include "dgx_ui_bands.h"
 #include "dgx_ui_di.h"
 #include "dgx_ui_msg.h"
 #include "dgx_ui_paint.h"
@@ -143,6 +144,10 @@ typedef struct dgx_ui_run_t {
     int                           module_kb; ///< the KB of the common heap its interpreter may hold, twice as many on a computer of 64 bits; 0: DGX_UI_RUN_MODULE_KB
     const struct dgx_ui_picture_name_t *pictures; ///< what -image of the module's buttons names (dgx_ui_tcl_pictures())
     int                           picture_count;
+    /** How the tree is drawn: &dgx_ui_drawing_bands, in memory and sent by the bands of DGX, as a display with one frame
+        buffer, or with no copy of its picture, asks for. The display that cannot be drawn so, or no memory for the
+        pieces: told in the log, and nothing runs. NULL: straight on the screen, dgx_ui_paint(). */
+    const dgx_ui_drawing_t       *drawing;
 } dgx_ui_run_t;
 
 #if CONFIG_DGX_ENABLE_TCL
@@ -182,8 +187,8 @@ static inline uint32_t dgx_ui_run_now(void)
 /**
  * @brief The program's tree run on its screen in the calling task: the page added, the loop until message() says
  * false. The tickers stopped, the messages left in the queue done with, the memory given back, then it returns.
- * @return false: nothing run, as no screen or page was given, the memory was short, or the page had no room in the
- * nodes (the log says which); true: the loop ran and ended.
+ * @return false: nothing run, as no screen or page was given, the memory was short, the page had no room in the
+ * nodes, or the screen cannot be drawn the way drawing asks (the log says which); true: the loop ran and ended.
  */
 static inline bool dgx_ui_run(const dgx_ui_run_t *run)
 {
@@ -225,6 +230,14 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
     if (run->unit16 > 0) dgx_ui_init16(&ui, nodes, count, run->unit16);
     else dgx_ui_init(&ui, nodes, count, run->unit > 0 ? run->unit : 1);
     if (run->mm_w > 0 && run->mm_h > 0) dgx_ui_screen_mm(run->mm_w, run->mm_h); /* what a finger reaches */
+    if (run->drawing) {
+        const esp_err_t started = run->drawing->start(run->scr);
+        if (started != ESP_OK) {
+            /* not drawn straight instead: on a display made for the bands that tears, or is not seen at all */
+            ESP_LOGE(TAG, "the screen cannot be drawn the way asked for: %s", esp_err_to_name(started));
+            goto freed;
+        }
+    }
 #if CONFIG_DGX_ENABLE_TCL
     if (!scripts && run->module) {
         /* the standard runtime: the module in an interpreter of the loop's own */
@@ -343,7 +356,8 @@ static inline bool dgx_ui_run(const dgx_ui_run_t *run)
             if (scripts && begun) due = dgx_tcl_step(scripts->tcl, now, DGX_UI_RUN_TCL_STEPS);
 #endif
             dgx_ui_time(&ui, now);
-            dgx_ui_paint(&ui, &paint, now);
+            if (run->drawing) run->drawing->paint(&ui, &paint, now);
+            else dgx_ui_paint(&ui, &paint, now);
             /* asleep until a message comes, or until the moment a widget or a script asks for: a tick at least, none
                while a script is still ready */
             uint32_t ms = dgx_ui_wake(&paint, &ui, now);
@@ -372,6 +386,7 @@ freed:
         free(runtime);
     }
 #endif
+    if (run->drawing) run->drawing->stop(run->scr);
     dgx_ui_free(&ui);
 out:
     if (queue) vQueueDelete(queue);

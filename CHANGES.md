@@ -8,6 +8,8 @@
   its switch Heat is now On.
 - The example Bands: a page in constant motion, drawn in memory and sent by the bands of DGX, `dgx_bands.h`, with a switch
   that turns to straight drawing and back.
+- `dgx_ui_run()` draws by the bands of DGX: `.drawing = &dgx_ui_drawing_bands`. A loop of the program's own calls
+  `dgx_ui_paint_bands()`, `dgx_ui_bands.h`. `CONFIG_DGX_UI_RUN_BANDS` tells other components the field is there.
 - `winfo` of Tcl, as Tk has it, in points where Tk tells pixels: `screenwidth` and `screenheight`, by which a script
   chooses its page for a screen that lies or stands, `screenmmwidth` and `screenmmheight`; of a widget `exists`, `width`,
   `height`, `x`, `y`, `ismapped` and `viewable`; of the finger `pointerx` and `pointery`.

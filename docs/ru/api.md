@@ -18,6 +18,7 @@
 | [`dgx_ui_tcl.h`](#dgx_ui_tclh) | страницы на Tcl из DGX: команды dgx-ui, как Tk пишет свои виджеты, страница из JSON, взятая скриптом |
 | [`dgx_ui_tcl_main.h`](#dgx_ui_tcl_mainh) | весь main.c программы на Tcl из `dgx_ui_tcl_program()` |
 | [`dgx_ui_paint.h`](#dgx_ui_painth) | отрисовка, облики и их параметры |
+| [`dgx_ui_bands.h`](#dgx_ui_bandsh) | дерево, нарисованное в памяти и отправленное полосами DGX |
 | [`dgx_ui_chart.h`](#dgx_ui_charth) | график с осями и легендой: его ряды, значения и облик |
 | [`dgx_ui_dropdown.h`](#dgx_ui_dropdownh) | раскрытый выпадающий список: его строки во всплывающем окне |
 | [`dgx_ui_transition.h`](#dgx_ui_transitionh) | страницы, которые сменяются сдвигом или плавной сменой |
@@ -991,6 +992,7 @@ typedef struct dgx_ui_run_t {
     int                        module_kb;    /* its interpreter's KB of the common heap; 0: DGX_UI_RUN_MODULE_KB */
     const struct dgx_ui_picture_name_t *pictures; /* what -image of its buttons names */
     int                        picture_count;
+    const dgx_ui_drawing_t    *drawing;      /* &dgx_ui_drawing_bands: by the bands of DGX; NULL: straight on the screen */
 } dgx_ui_run_t;
 ```
 
@@ -1019,7 +1021,7 @@ void app_main(void)
 
 | Вызов или имя | Что это |
 | ---- | ---------- |
-| `bool dgx_ui_run(const dgx_ui_run_t *run)` | Дерево программы на её экране, в вызывающей задаче; ей нужен стек: нарисованная страница берёт до 3,4 КБ на ESP32 и 4,1 КБ с экраном DGX в памяти, поэтому `app_main` дают 8 КБ, `CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192` в `sdkconfig.defaults`; пока `message()` не скажет `false`; затем тикеры остановлены, оставшиеся в очереди сообщения закрыты, память отдана. `false` — ничего не запущено: не дан экран или страница, не хватило памяти, страница не поместилась в узлы; что именно — в журнале. |
+| `bool dgx_ui_run(const dgx_ui_run_t *run)` | Дерево программы на её экране, в вызывающей задаче; ей нужен стек: нарисованная страница берёт до 3,4 КБ на ESP32 и 4,1 КБ с экраном DGX в памяти, поэтому `app_main` дают 8 КБ, `CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192` в `sdkconfig.defaults`; пока `message()` не скажет `false`; затем тикеры остановлены, оставшиеся в очереди сообщения закрыты, память отдана. `false` — ничего не запущено: не дан экран или страница, не хватило памяти, страница не поместилась в узлы или экран нельзя рисовать так, как просит `drawing`; что именно — в журнале. |
 | `uint32_t dgx_ui_run_now(void)` | Время цикла в мс, по `esp_timer` |
 | `dgx_ui_run_pointer_t`, `dgx_ui_run_gestures_t` | `dgx_di_pointer_t` и `dgx_ui_di_gestures_t` с DGX-DI, `void` без него |
 | `DGX_UI_RUN_INPUT` | `INT_MIN`, номер собственного тика ввода цикла: номер программы — любой другой |
@@ -1831,6 +1833,30 @@ static const dgx_ui_widget_t climate_dial = {.kind = DGX_UI_OWN, .flags = DGX_UI
 `&dgx_ui_ring_mark`. В программе без меток её 1,4 КБ нет; метка без `.look` не показывается. Свой облик программы, который
 рисует метку по-своему, указывает свой `dgx_ui_mark_look_t`, `{.of = dgx_ui_mark_of}`: с ним виджет перерисовывается, когда
 метка сдвинулась, — а где она стоит, говорит `dgx_ui_mark_of(node)`. Рецепт: [Второе значение на регуляторе](cookbook.md#второе-значение-на-регуляторе).
+
+## dgx_ui_bands.h
+
+Дерево, нарисованное в памяти и отправленное полосами DGX, `dgx_bands.h`, с `CONFIG_DGX_ENABLE_VSCREEN`. Рецепт:
+[Страница, отправленная полосами](cookbook.md#страница-отправленная-полосами).
+
+```c
+typedef struct dgx_ui_drawing_t {
+    esp_err_t (*start)(dgx_screen_t *scr);
+    bool (*paint)(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms);
+    void (*stop)(dgx_screen_t *scr);
+} dgx_ui_drawing_t;
+```
+
+| Вызов или имя | Что это |
+| ---- | ---------- |
+| `bool dgx_ui_paint_bands(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms)` | `dgx_ui_paint()` полосами: изменившееся помечается, а куски, которые просит DGX, рисуются и отправляются. Возвращает то же, что вернул бы `dgx_ui_paint()`, и так же заполняет `wake_ms`. После `dgx_bands_start(paint->scr)`, один раз; без него ничего не рисуется. |
+| `dgx_ui_drawing_t` | Способ рисования для цикла `dgx_ui_run()`, его поле `drawing`: `start()` — до того, как страница добавлена, и если он вернул не `ESP_OK`, цикл не запускается; `paint()` — вместо `dgx_ui_paint()`; `stop()` — когда цикл закончился |
+| `const dgx_ui_drawing_t dgx_ui_drawing_bands` | Полосами: `dgx_bands_start()`, `dgx_ui_paint_bands()`, `dgx_bands_stop()` |
+| `CONFIG_DGX_UI_RUN_BANDS` | Всегда `y`, в каждой версии, где есть это поле: его проверяет в своём Kconfig другой компонент |
+
+- Дерево ведёт либо `dgx_ui_paint_bands()`, либо `dgx_ui_paint()`, но не оба: программа, которая переходит с одного на
+  другое, помечает всё дерево, `dgx_ui_redraw()` корня.
+- Часть куска рядом с корнем, который меньше экрана, заливается цветом `background` отрисовки. Поле `cover` остаётся пустым.
 
 ## dgx_ui_chart.h
 

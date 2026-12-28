@@ -6,6 +6,8 @@ showing the CYD and run with its touches, in an ESP-IDF shell. It prints a line 
     shown: is the root's on_event told DGX_UI_EVENT_SHOWN under dgx_ui_run() before the first tick?
     page:  does the action page, with a tree of the contexts' table, open a second page under dgx_ui_run()?
     tile:  is an own widget told DGX_UI_EVENT_ACTIVATED by a touch on the label inside it?
+    bands: does dgx_ui_run() draw a page by the bands of DGX, its field drawing?
+    refused: does it run nothing on a screen the bands cannot draw?
 
 The answers and the way each example takes are in README.md beside it.
 """
@@ -25,7 +27,7 @@ def main():
     if code:
         print(log[-4000:], file=sys.stderr)
         sys.exit(f"test_probe.py: the probe did not build or run: {code}")
-    for question in ("shown", "page", "tile"):
+    for question in ("shown", "page", "tile", "bands", "refused"):
         said = next((line for line in log.splitlines() if line.startswith(question + ":")), f"{question}: no")
         print(said)
     sys.exit(0)

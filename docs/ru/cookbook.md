@@ -4199,38 +4199,32 @@ static bool layer_show(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms)
 
 DGX умеет рисовать и отправлять картинку полосами, `dgx_bands.h`: изменившиеся места он просит по кускам, каждый — небольшой
 экран во внутренней памяти, и отправляет кусок целиком. Поэтому свой облик программы может закрасить фон и рисовать поверх
-него, не мерцая на дисплее за шиной, а на DSI и RGB с одним
-буфером кадра картинка не рвётся, пока кадр рисуется быстрее двух развёрток. Страница сообщает, что изменилось, и рисует
-куски:
+него, не мерцая на дисплее за шиной, а на DSI и RGB с одним буфером кадра картинка не рвётся, пока кадр рисуется быстрее
+двух развёрток. С циклом `dgx_ui_run()` это одно поле, `.drawing = &dgx_ui_drawing_bands`, и `CONFIG_DGX_ENABLE_VSCREEN=y`
+в `sdkconfig.defaults`. Свой цикл программы вызывает `dgx_ui_paint_bands()` вместо `dgx_ui_paint()`:
 
 ```c
 #include "dgx_bands.h"
-#include "dgx_ui_paint.h"
+#include "dgx_ui_bands.h"
 
-/* told for every place of the page that is to be drawn: marked for the next frame */
-static void bands_changed(void *ctx, dgx_ui_rect_t r)
+/* a pass of a loop of the program's own; dgx_bands_start(paint->scr) called once before the loop */
+static bool bands_frame(dgx_ui_t *ui, dgx_ui_paint_t *paint)
 {
-    dgx_bands_mark((dgx_screen_t *)ctx, r.x, r.y, r.w, r.h);
-}
-
-/* a pass of the loop, in the place of dgx_ui_paint(); dgx_bands_start(paint->scr) called once before the loop */
-static bool bands_frame(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms)
-{
-    const bool busy = dgx_ui_paint_changes(ui, paint, now_ms, bands_changed, paint->scr);
-    if (dgx_bands_begin(paint->scr)) {
-        dgx_band_t band;
-        while (dgx_bands_next(paint->scr, &band)) dgx_ui_paint_area_to(ui, paint, band.scr, NULL, band.x, band.y, band.w, band.h);
-    }
-    return busy;
+    const uint32_t now_ms = (uint32_t)(dgx_bands_shown_us(paint->scr) / 1000); /* when the frame will be seen */
+    dgx_ui_time(ui, now_ms);
+    return dgx_ui_paint_bands(ui, paint, now_ms);
 }
 ```
 
 - **Цикл** спит как прежде: после прохода — `dgx_ui_wake()`, как и после `dgx_ui_paint()`.
 - **Всё, что движется,** перед проходом ставится туда, где оно будет в момент `dgx_bands_shown_us()`, когда кадр увидят.
-- **Дисплей** — 16 или 24 бита, иначе `dgx_bands_start()` возвращает ошибку, и страницу рисует `dgx_ui_paint()`. Куски
+- **Дисплей** — 16 или 24 бита, иначе `dgx_bands_start()` возвращает ошибку. `dgx_ui_run()` тогда пишет об этом в журнал и
+  возвращает `false`: дисплей, созданный под полосы, при прямом рисовании рвёт картинку или не показывает ничего. Куски
   занимают по 16 строк дисплея во внутренней памяти, от одного до трёх.
 - **Два буфера кадра** не рвут картинку и без полос, и прямое рисование даёт там больше кадров: полосы нужны, когда буфер один.
-- **Программа целиком** — пример [bands](../../examples/bands), там же число кадров в секунду на двух платах.
+- **Чего это стоит.** Около 14 КБ флеша на ESP32, почти всё — полосы и виртуальные экраны DGX, если их в программе ещё нет.
+- **Куски, нарисованные вручную,** с их временем, и страница, которая переходит с одного способа на другой, — пример
+  [bands](../../examples/bands), там же число кадров в секунду на двух платах.
 
 ## Поворот экрана
 

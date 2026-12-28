@@ -129,6 +129,7 @@ What the [README](../../README.md#features) says in short, in full. What each pa
 | `dgx_ui_tcl.h` | pages in the Tcl of DGX, as Tk writes its widgets; only with DGX's `DGX_ENABLE_TCL` | no |
 | `dgx_ui_tcl_main.h` | the whole main.c of a program in Tcl of `dgx_ui_tcl_program()` | no |
 | `dgx_ui_paint.h` | the painter and the looks: all that draws the widgets | yes |
+| `dgx_ui_bands.h` | the tree drawn in memory and sent by the bands of DGX | yes |
 | `dgx_ui_chart.h` | a chart with axes and a legend: series of the program's values, drawn by the charts of DGX | yes, through its look |
 | `dgx_ui_dropdown.h` | the list of a dropdown, opened as a popup | no |
 | `dgx_ui_transition.h` | pages that change by a slide or a crossfade: two pictures of the screen, composed by the painter and sent | yes |
@@ -516,6 +517,7 @@ covers; a dialog or a list leaves the tree under it seen. See
 | a picture for the background, when the program sets one | about 0.5 KB |
 | a canvas, when a widget has one | about 1.7 KB, a byte of RAM a pixel of its box, and a table of 512 bytes once |
 | `dgx_ui_paint_changes()`, when the program calls it | about 0.7 KB |
+| drawing by the bands of DGX, when the program names it | about 14 KB with DGX's bands and virtual screens, in a program that has neither yet |
 | transitions between pages, when the program names them | about 2.6 KB and 4.9 KB of DGX, two pictures of the screen in RAM, and DGX's virtual screens, 21 KB, if the program has them not yet |
 | colours, text styles and looks from a description, when the program loads one | about 5 KB over the loader of trees |
 | a tree made C when the program is built | no code of dgx-ui: its widgets, 60 bytes<!-- sizeof dgx_ui_widget_t --> of flash each |

@@ -17,6 +17,7 @@ things in words of their own; their usual names are in [The words of these pages
 | [`dgx_ui_tcl.h`](#dgx_ui_tclh) | pages in the Tcl of DGX: the commands of dgx-ui as Tk writes its widgets, a page of JSON taken up |
 | [`dgx_ui_tcl_main.h`](#dgx_ui_tcl_mainh) | the whole main.c of a program in Tcl of `dgx_ui_tcl_program()` |
 | [`dgx_ui_paint.h`](#dgx_ui_painth) | the painter, the looks and their parameters |
+| [`dgx_ui_bands.h`](#dgx_ui_bandsh) | a tree drawn in memory and sent by the bands of DGX |
 | [`dgx_ui_chart.h`](#dgx_ui_charth) | a chart with axes and a legend: its series, its values, its look |
 | [`dgx_ui_dropdown.h`](#dgx_ui_dropdownh) | the list of a dropdown, opened as a popup |
 | [`dgx_ui_transition.h`](#dgx_ui_transitionh) | pages that change by a slide or a crossfade |
@@ -979,6 +980,7 @@ typedef struct dgx_ui_run_t {
     int                        module_kb;    /* its interpreter's KB of the common heap; 0: DGX_UI_RUN_MODULE_KB */
     const struct dgx_ui_picture_name_t *pictures; /* what -image of its buttons names */
     int                        picture_count;
+    const dgx_ui_drawing_t    *drawing;      /* &dgx_ui_drawing_bands: by the bands of DGX; NULL: straight on the screen */
 } dgx_ui_run_t;
 ```
 
@@ -1008,7 +1010,7 @@ void app_main(void)
 
 | Call or name | What it is |
 | ---- | ---------- |
-| `bool dgx_ui_run(const dgx_ui_run_t *run)` | The program's tree run on its screen in the calling task, which needs the stack for it: a page drawn takes up to 3.4 KB on an ESP32, 4.1 KB with DGX's screen in RAM, so `app_main` is given 8 KB, `CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192` in `sdkconfig.defaults`; until `message()` says `false`; then the tickers stopped, the messages left in the queue done with, the memory given back. `false`: nothing run, as no screen or page was given, the memory was short, or the page had no room in the nodes; the log says which. |
+| `bool dgx_ui_run(const dgx_ui_run_t *run)` | The program's tree run on its screen in the calling task, which needs the stack for it: a page drawn takes up to 3.4 KB on an ESP32, 4.1 KB with DGX's screen in RAM, so `app_main` is given 8 KB, `CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192` in `sdkconfig.defaults`; until `message()` says `false`; then the tickers stopped, the messages left in the queue done with, the memory given back. `false`: nothing run, as no screen or page was given, the memory was short, the page had no room in the nodes, or the screen cannot be drawn the way `drawing` asks; the log says which. |
 | `uint32_t dgx_ui_run_now(void)` | The time of the loop in ms, of `esp_timer` |
 | `dgx_ui_run_pointer_t`, `dgx_ui_run_gestures_t` | `dgx_di_pointer_t` and `dgx_ui_di_gestures_t` with DGX-DI, `void` without |
 | `DGX_UI_RUN_INPUT` | `INT_MIN`, the number of the loop's own tick of the input: a number of the program's is any other |
@@ -1813,6 +1815,31 @@ of the program's own that draws a mark in its own way names a `dgx_ui_mark_look_
 `{.of = dgx_ui_mark_of}`, which has the widget drawn when its mark moves, and asks `dgx_ui_mark_of(node)` where it
 stands. The recipe:
 [A second value on a dial](cookbook.md#a-second-value-on-a-dial).
+
+## dgx_ui_bands.h
+
+A tree drawn in memory and sent by the bands of DGX, its `dgx_bands.h`, with `CONFIG_DGX_ENABLE_VSCREEN`. The recipe:
+[A page sent by bands](cookbook.md#a-page-sent-by-bands).
+
+```c
+typedef struct dgx_ui_drawing_t {
+    esp_err_t (*start)(dgx_screen_t *scr);
+    bool (*paint)(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms);
+    void (*stop)(dgx_screen_t *scr);
+} dgx_ui_drawing_t;
+```
+
+| Call or name | What it is |
+| ---- | ---------- |
+| `bool dgx_ui_paint_bands(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms)` | `dgx_ui_paint()` by bands: what changed is marked, and the pieces of it DGX asks for are drawn and sent. It returns what `dgx_ui_paint()` would, and fills `wake_ms` the same. After `dgx_bands_start(paint->scr)`, once; without it nothing is drawn. |
+| `dgx_ui_drawing_t` | A way of drawing for the loop of `dgx_ui_run()`, its field `drawing`: `start()` before the page is added, and anything but `ESP_OK` from it ends the run; `paint()` in the place of `dgx_ui_paint()`; `stop()` when the loop has ended |
+| `const dgx_ui_drawing_t dgx_ui_drawing_bands` | By bands: `dgx_bands_start()`, `dgx_ui_paint_bands()`, `dgx_bands_stop()` |
+| `CONFIG_DGX_UI_RUN_BANDS` | Always `y`, in every version that has the field: another component asks it in its Kconfig |
+
+- A tree is led by `dgx_ui_paint_bands()` or by `dgx_ui_paint()`, not by both: a program that goes from one to the other
+  marks the whole tree, `dgx_ui_redraw()` of its root.
+- What of a piece lies beside a root smaller than the screen is filled with the paint's `background`. The paint's `cover`
+  is left empty.
 
 ## dgx_ui_chart.h
 

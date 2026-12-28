@@ -10,4 +10,10 @@ config DGX_UI_HATCH
         drivers of 1-bit panels of DGX (SSD1306, SSD1309, SH1106, ST7565R, ST7920); a program that draws on
         a 1-bit virtual screen of its own turns it on. Off, a program carries none of it.
 
+# y in every version whose dgx_ui_run_t has the field drawing and whose dgx_ui_drawing_bands draws by bands: another
+# component asks it here, as Kconfig does not see versions
+config DGX_UI_RUN_BANDS
+    bool
+    default y
+
 endmenu

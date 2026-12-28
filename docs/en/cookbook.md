@@ -4151,38 +4151,34 @@ What to keep to:
 DGX draws and sends a picture by bands, `dgx_bands.h`: it asks for the places that changed in pieces, each a small
 screen in internal memory, and sends every piece whole. A look of the program's own may then lay its paper and draw over
 it, with no flicker on a display behind a bus, and a DSI or RGB display with one frame buffer does not tear while a
-frame is drawn in less than two scans. The page tells what changed
-and draws the pieces:
+frame is drawn in less than two scans. With the loop of `dgx_ui_run()` it is one field, `.drawing = &dgx_ui_drawing_bands`,
+and `CONFIG_DGX_ENABLE_VSCREEN=y` in `sdkconfig.defaults`. A loop of the program's own calls `dgx_ui_paint_bands()` in
+the place of `dgx_ui_paint()`:
 
 ```c
 #include "dgx_bands.h"
-#include "dgx_ui_paint.h"
+#include "dgx_ui_bands.h"
 
-/* told for every place of the page that is to be drawn: marked for the next frame */
-static void bands_changed(void *ctx, dgx_ui_rect_t r)
+/* a pass of a loop of the program's own; dgx_bands_start(paint->scr) called once before the loop */
+static bool bands_frame(dgx_ui_t *ui, dgx_ui_paint_t *paint)
 {
-    dgx_bands_mark((dgx_screen_t *)ctx, r.x, r.y, r.w, r.h);
-}
-
-/* a pass of the loop, in the place of dgx_ui_paint(); dgx_bands_start(paint->scr) called once before the loop */
-static bool bands_frame(dgx_ui_t *ui, dgx_ui_paint_t *paint, uint32_t now_ms)
-{
-    const bool busy = dgx_ui_paint_changes(ui, paint, now_ms, bands_changed, paint->scr);
-    if (dgx_bands_begin(paint->scr)) {
-        dgx_band_t band;
-        while (dgx_bands_next(paint->scr, &band)) dgx_ui_paint_area_to(ui, paint, band.scr, NULL, band.x, band.y, band.w, band.h);
-    }
-    return busy;
+    const uint32_t now_ms = (uint32_t)(dgx_bands_shown_us(paint->scr) / 1000); /* when the frame will be seen */
+    dgx_ui_time(ui, now_ms);
+    return dgx_ui_paint_bands(ui, paint, now_ms);
 }
 ```
 
 - **The loop** sleeps as before: `dgx_ui_wake()` after the pass, as after `dgx_ui_paint()`.
 - **What moves** is put, before the pass, where it is at `dgx_bands_shown_us()`, the time the frame will be seen.
-- **The display** has 16 or 24 bits, or `dgx_bands_start()` returns an error and the page is drawn by `dgx_ui_paint()`.
-  The pieces take 16 rows of the display each, one to three of them, of internal memory.
+- **The display** has 16 or 24 bits, or `dgx_bands_start()` returns an error. `dgx_ui_run()` then says so in the log and
+  returns `false`: a display made for the bands tears when it is drawn straight, or shows nothing. The pieces take 16
+  rows of the display each, one to three of them, of internal memory.
 - **Two frame buffers** do not tear without the bands, and straight drawing gives more frames there: the bands are for
   one.
-- **The whole program** is the example [bands](../../examples/bands), with the frames a second on two boards.
+- **What it costs.** About 14 KB of flash on an ESP32, nearly all of it DGX's bands and virtual screens, in a program
+  that has neither yet.
+- **The pieces drawn by hand**, with their times, and a page that goes from one way to the other: the example
+  [bands](../../examples/bands), with the frames a second on two boards.
 
 ## Turning the screen
 

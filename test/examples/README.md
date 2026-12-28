@@ -19,7 +19,7 @@ The examples of `examples/` are whole projects. Two checks hold every one of the
 ## The probe
 
 `python3 test/examples/test_probe.py <work dir> <dgx-ui dir> <boards dir>`, in an ESP-IDF shell, builds `probe/` and
-runs it with its touches. It answers three questions of what the examples lean on, under `board_dgx_ui_run()` of
+runs it with its touches. It answers five questions of what the examples lean on, under `board_dgx_ui_run()` of
 boards, which runs `dgx_ui_run()`:
 
 | Question | The answer | What the examples do |
@@ -27,8 +27,10 @@ boards, which runs `dgx_ui_run()`:
 | **shown:** is the root's `on_event` told `DGX_UI_EVENT_SHOWN` before the first tick? | no | a start of the program's goes into `.started` of its `main.c`, one field more |
 | **page:** does the action `page`, with a tree of the contexts' table, open a second page? | yes | a second page is a tree of its own, its root told `DGX_UI_EVENT_SHOWN` |
 | **tile:** is an `own` told `DGX_UI_EVENT_ACTIVATED` by a touch on a label inside it? | no | a tile is a button of a picture, with its label under it |
+| **bands:** does `dgx_ui_run()` draw a page by the bands of DGX, its field `drawing`? | yes | |
+| **refused:** does it run nothing on a screen the bands cannot draw, one of 1 bit? | yes | |
 
-Answered on 2026-12-03 with dgx-ui 0.1.15 and boards 0.2.5.
+The first three answered on 2026-12-03 with dgx-ui 0.1.15 and boards 0.2.5, the last two on 2026-12-28 with DGX 0.13.4.
 
 A header of the program given to `dgx_ui_names(x_names.txt HEADERS ...)` is not named `x_names.h`: that is the name of
 the header the call makes, which the made `.c` includes first.
