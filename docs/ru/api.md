@@ -851,8 +851,8 @@ struct dgx_ui_textbox_t {
 Строка виджета и то, как она раскладывается, 28 байт<!-- sizeof dgx_ui_textbox_t -->. Программа задаёт `buf`, `size`, `lines` и `style` через
 `dgx_ui_textbox_init()` и может читать `buf`. Остальное принадлежит библиотеке: вариант, в который подобран текст,
 первая показанная строка и то, что считает облик текста в несколько строк. Флаги `DGX_UI_TEXTBOX_START`,
-`DGX_UI_TEXTBOX_CAME`, `DGX_UI_TEXTBOX_ENDED`, `DGX_UI_TEXTBOX_COUNTED`, `DGX_UI_TEXTBOX_SEEN`, `DGX_UI_TEXTBOX_WHOLE`
-и `DGX_UI_TEXTBOX_CARET` — курсор поля, как облик нарисовал его в последний раз, — тоже принадлежат библиотеке; что они значат для программы, говорит `dgx_ui_text_state()`. Текстовое поле
+`DGX_UI_TEXTBOX_CAME`, `DGX_UI_TEXTBOX_ENDED`, `DGX_UI_TEXTBOX_COUNTED`, `DGX_UI_TEXTBOX_SEEN`, `DGX_UI_TEXTBOX_WHOLE`,
+`DGX_UI_TEXTBOX_CARET` — курсор поля, как облик нарисовал его в последний раз, — и `DGX_UI_TEXTBOX_PLACED` — место букв однострочного текста запомнено — тоже принадлежат библиотеке; что они значат для программы, говорит `dgx_ui_text_state()`. Текстовое поле
 принадлежит одному виджету: второму виджету, который показывает тот же текст, нужно своё поле.
 
 Поле с `size`, равным 0, стоит над строковой константой — таким его делает `DGX_UI_TEXT_CONST()`: в его буфер

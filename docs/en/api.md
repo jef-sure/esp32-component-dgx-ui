@@ -837,8 +837,9 @@ struct dgx_ui_textbox_t {
 The string of a widget and how it is laid, 28 bytes<!-- sizeof dgx_ui_textbox_t -->. The program gives `buf`, `size`, `lines` and `style` through
 `dgx_ui_textbox_init()` and may read `buf`. The rest is the library's: the variant the text was fitted in, the first
 line shown, and what the look of lines and the handwriting count. Its flags `DGX_UI_TEXTBOX_START`, `DGX_UI_TEXTBOX_CAME`,
-`DGX_UI_TEXTBOX_ENDED`, `DGX_UI_TEXTBOX_COUNTED`, `DGX_UI_TEXTBOX_SEEN`, `DGX_UI_TEXTBOX_WHOLE` and
-`DGX_UI_TEXTBOX_CARET`, a field's caret as its look last drew it, are the library's
+`DGX_UI_TEXTBOX_ENDED`, `DGX_UI_TEXTBOX_COUNTED`, `DGX_UI_TEXTBOX_SEEN`, `DGX_UI_TEXTBOX_WHOLE`,
+`DGX_UI_TEXTBOX_CARET`, a field's caret as its look last drew it, and
+`DGX_UI_TEXTBOX_PLACED`, the place of the letters of one line kept, are the library's
 too; what they mean to the program, `dgx_ui_text_state()` says. A text box is one widget's: a second widget
 that shows the same text has a box of its own.
 

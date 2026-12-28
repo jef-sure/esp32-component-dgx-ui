@@ -366,7 +366,8 @@ int main(void)
     panel_count_from_now(panel);
     for (uint32_t ms = now + 10; tr.running && ms < now + 2000; ms += 20) dgx_ui_transition_frame(&tr, &paint, ms);
     now += 2000;
-    CHECK(!tr.running && written_outside(box_of(&home, place)) == (int)(box_of(&home, clock_i).w * box_of(&home, clock_i).h));
+    const int clock_px = written_outside(box_of(&home, place)); /* of the clock, the place of its digits at least */
+    CHECK(!tr.running && clock_px > 0 && clock_px <= (int)(box_of(&home, clock_i).w * box_of(&home, clock_i).h));
     CHECK(off_fresh(now) == 0 && quiet_pass(now += 10));
     CHECK(dgx_ui_page_back(&home) && logged("P2- P1+ ") && pass_any(now += 10) == 0);
     CHECK(dgx_ui_page_open_by(&home, &p2, &paint, &tr, DGX_UI_SLIDE_LEFT) && tr.running && logged("P1- P2+ "));

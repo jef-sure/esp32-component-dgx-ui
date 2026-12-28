@@ -2,13 +2,16 @@
  * dgx_ui_text_look.c
  *
  *  The look of a text of one line, the default of a LABEL: the variant of the style it goes into, set in a field of
- *  DGX, cut with an ellipsis when none takes it whole. A value drawn again writes its field once and nothing else.
+ *  DGX, cut with an ellipsis when none takes it whole. A value drawn again writes its field once and nothing else; to
+ *  a pass that tells what changed (dgx_ui_paint_changes()) it names the columns of the letters, before and after.
  *  Several lines, a scroll and letters appearing are the look of lines, dgx_ui_lines_look.c, named by a widget that
  *  wants them: a program of labels does not carry it.
  *
  *  Copyright (c) 2026 Anton Petrusevich
  *      Author: Anton Petrusevich
  */
+
+#include <limits.h>
 
 #include "dgx_draw.h"
 #include "dgx_ui_paint_priv.h"
@@ -96,12 +99,27 @@ bool dgx_ui_draw_text(const dgx_ui_look_t *look, dgx_ui_paint_t *paint, dgx_ui_t
     /* the text, cut with an ellipsis when it does not go in */
     char      line[DGX_UI_LINE + sizeof ELLIPSIS];
     const int n = (int)strlen(text);
-    if (n <= DGX_UI_LINE && dgx_ui_grown(dgx_ui_width_of(f, text, n), s) <= w->w) {
+    int       wide = n <= DGX_UI_LINE ? dgx_ui_grown(dgx_ui_width_of(f, text, n), s) : INT_MAX; /* of the line drawn */
+    if (wide <= w->w) {
         memcpy(line, text, (size_t)n + 1);
     } else {
         const int keep = cut_for(f, s, text, w->w, NULL);
         memcpy(line, text, (size_t)keep);
         memcpy(line + keep, ELLIPSIS, sizeof ELLIPSIS);
+        wide = w->w;
+    }
+    /* the columns of the letters in the field, half a letter's height to spare on each side: a letter may reach out of
+       its advance */
+    const int spare = cell / 2, free = w->w - wide, start = st->align == DGX_FONT_ALIGN_LEFT ? 0 : st->align == DGX_FONT_ALIGN_RIGHT ? free : free / 2;
+    const int from = DGX_MAX(start - spare, 0), to = DGX_MIN(start + wide + spare, w->w);
+    if (!paint->composing && paint->part + 1 >= paint->parts) {
+        /* the text alone changed: only the columns of the one before and of this one are told */
+        if (!paint->whole && (box->flags & DGX_UI_TEXTBOX_PLACED) && dgx_ui_telling(paint)) {
+            const int first = DGX_MIN(from, box->total_lines), last = DGX_MAX(to, box->total_letters);
+            paint->strips->only(paint, dgx_ui_rect(w->x + first, top, last - first, cell));
+        }
+        box->total_lines = (uint16_t)from, box->total_letters = (uint16_t)to;
+        box->flags |= DGX_UI_TEXTBOX_PLACED;
     }
     dgx_font_context_t ctx = {.scr = paint->scr, .font = f, .color = ink, .bg = paper, .field = w->w, .align = st->align};
     dgx_ui_field_text(paint, &ctx, s, x, base - oy, line, p->paper);

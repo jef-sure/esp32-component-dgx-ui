@@ -92,6 +92,7 @@ enum {
     DGX_UI_TEXTBOX_SEEN    = 1u << 4, ///< its look showed all it will show of the text (dgx_ui_text_state())
     DGX_UI_TEXTBOX_WHOLE   = 1u << 5, ///< its letters shown whole by the program (dgx_ui_text_whole()): no time for them
     DGX_UI_TEXTBOX_CARET   = 1u << 6, ///< a field's caret as its look last drew it: shown
+    DGX_UI_TEXTBOX_PLACED  = 1u << 7, ///< the look of one line keeps where in its field the letters it drew lie
 };
 
 /**
@@ -114,7 +115,7 @@ struct dgx_ui_textbox_t {
     /* the rest private: the library's own, and they may change in any version */
     uint32_t                   since_ms;  ///< when the text was first drawn: its scroll and its letters count from it
     uint16_t                   letters_drawn; ///< the look of lines: the letters come when it last drew; handwriting: the ms of its time written
-    uint16_t                   total_lines, total_letters; ///< the look of lines: of the text laid, while COUNTED
+    uint16_t                   total_lines, total_letters; ///< the look of lines: of the text laid, while COUNTED; of one line: the columns of its letters, from and to, while PLACED
     uint8_t                    flags;     ///< DGX_UI_TEXTBOX_*
 };
 

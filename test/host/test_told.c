@@ -3,7 +3,8 @@
  * slider the places its knob left and took, a list the two rows, a radio button and a checkbox their mark, and not the
  * whole box. At every step of a run what was told, composed again, leaves the picture of the tree drawn whole; the same
  * tree drawn on a panel behind a bus is that picture too, no pixel written twice. A change of the state, a press or the
- * focus, and a list whose window moved tell what they need. On a panel of 16 bits straight or 18 through the strips
+ * focus, and a list whose window moved tell what they need. A text of one line tells the place of its letters, those
+ * before and those after, and not its field. On a panel of 16 bits straight or 18 through the strips
  * (PANEL_BITS, by the Makefile).
  */
 #include <string.h>
@@ -14,6 +15,7 @@
 #include "dgx_ui_text.h"
 #include "dgx_vscreen.h"
 #include "fonts/TerminusTTFMedium12.h"
+#include "fonts/DejaVuSansBook32.h"
 #include "panel.h"
 
 static uint32_t       colors[4];
@@ -103,6 +105,55 @@ static void run(const char *what, dgx_ui_widget_t w, const char *text, int top, 
     dgx_ui_paint_free(&paint), dgx_ui_paint_free(&telling);
 }
 
+/* a text of one line set to one text after another in a field far wider than most of them: the pixels a step may tell,
+   when the text before and the new one take the same variant, are those of their letters with a letter's height to spare */
+static void run_text(const char *what, const dgx_ui_text_style_t *of, int width)
+{
+    static const char *const     say[] = {"58", "60", "", "7", "WWWWWWW", "jjj", "1", "a text far longer than its field takes, cut", "fly", "59", "59"};
+    static const dgx_ui_widget_t root  = {.kind = DGX_UI_BOX};
+    char                         buf[64];
+    dgx_ui_textbox_t             box;
+    dgx_ui_widget_t              own = {.kind = DGX_UI_LABEL, .at_x = 5, .at_y = 4, .want_w = (int16_t)width, .want_h = 30, .text = &box};
+    int                          off = 0, large = 0, small = 0, before = 0;
+    dgx_ui_textbox_init(&box, buf, sizeof buf, 1, of);
+    dgx_ui_init(&trees[1], nodes[1], 3, 1);
+    dgx_ui_add(&trees[1], -1, &root);
+    const int i = dgx_ui_add(&trees[1], 0, &own);
+    telling     = (dgx_ui_paint_t){.scr = &panel->sbus.scr, .colors = colors, .color_count = 4};
+    dgx_ui_paint_changes(&trees[1], &telling, 0, NULL, NULL);
+    dgx_fill_rectangle(seen, 0, 0, PANEL_W, PANEL_H, colors[0]);
+    for (int k = 0; k < 3 * (int)(sizeof say / sizeof say[0]); ++k) {
+        const char *text    = say[(k * 4 + k / 11) % (int)(sizeof say / sizeof say[0])];
+        const int   variant = box.variant;
+        dgx_ui_text_set(&trees[1], i, text);
+        told_count = 0;
+        dgx_ui_paint_changes(&trees[1], &telling, (uint32_t)k + 1, tell, NULL);
+        dgx_ui_paint_t onto = {.scr = seen, .colors = colors, .color_count = 4};
+        int            area = 0;
+        for (int j = 0; j < told_count && j < 16; ++j) {
+            area += told[j].w * told[j].h;
+            dgx_ui_paint_area(&trees[1], &onto, told[j].x, told[j].y, told[j].w, told[j].h);
+        }
+        dgx_ui_paint_free(&onto);
+        const dgx_font_t        *font  = of->fonts[box.variant].font;
+        const dgx_font_context_t ctx   = {.font = font};
+        const int                cell  = font->y_bottom_max - font->y_offset_lowest, now = text[0] ? dgx_font_bounds(&ctx, text, NULL, NULL) : 0;
+        const int                most  = (now > before ? now : before) + 2 * cell;
+        if (k && variant == box.variant && most < width) large += area > most * cell, ++small;
+        before = now;
+        dgx_ui_paint_t whole = {.scr = fresh, .colors = colors, .color_count = 4};
+        dgx_fill_rectangle(fresh, 0, 0, PANEL_W, PANEL_H, colors[0]);
+        dgx_ui_paint_area_to(&trees[1], &whole, fresh, NULL, 0, 0, PANEL_W, PANEL_H);
+        dgx_ui_paint_free(&whole);
+        for (int y = 0; y < PANEL_H; ++y)
+            for (int x = 0; x < PANEL_W; ++x) off += dgx_get_pixel(seen, x, y) != dgx_get_pixel(fresh, x, y);
+    }
+    CHECK(off == 0 && large == 0 && (small > 5 || of->count > 1));
+    if (off || large) fprintf(stderr, "  %s: %d pixels off, %d of %d steps tell too much\n", what, off, large, small);
+    dgx_ui_free(&trees[1]);
+    dgx_ui_paint_free(&telling);
+}
+
 int main(void)
 {
     panel = panel_make();
@@ -124,5 +175,14 @@ int main(void)
         "Apple\nBanana\nCherry\nDamson\nElder\nFig\nGrape", 6, 2 * 17 * W);
     run("a radio button", (dgx_ui_widget_t){.kind = DGX_UI_RADIO, .max = 1, .step = 1, .at_x = 5, .at_y = 4, .want_w = W, .want_h = 24, .look = &dgx_ui_look_radio}, "One", 1, 16 * 16);
     run("a checkbox", (dgx_ui_widget_t){.kind = DGX_UI_SWITCH, .max = 1, .at_x = 5, .at_y = 4, .want_w = W, .want_h = 24, .look = &dgx_ui_look_checkbox}, "One", 1, 16 * 16);
+    static const dgx_ui_font_variant_t two[] = {{.font = &DejaVuSansBook32}, {.font = &TerminusTTFMedium12}};
+    for (int align = 0; align < 3; ++align)
+        for (int flags = 0; flags < 2; ++flags) {
+            const dgx_ui_text_style_t one = {.fonts = fonts, .count = 1, .align = (dgx_font_align_t)align, .flags = (uint8_t)(flags ? DGX_UI_STYLE_MIDDLE : 0)};
+            const dgx_ui_text_style_t fit = {.fonts = two, .count = 2, .align = (dgx_font_align_t)align, .flags = one.flags};
+            run_text("a text of one font", &one, PANEL_W - 10);
+            run_text("a text of two fonts", &fit, PANEL_W - 10);
+            run_text("a text in a narrow field", &fit, 60);
+        }
     CHECK_DONE();
 }

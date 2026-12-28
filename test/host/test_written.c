@@ -338,7 +338,7 @@ int main(void)
         done_one();
     }
 
-    /* the tree a layer of another compositor: the widget written is told */
+    /* the tree a layer of another compositor: the letters of the widget written are told, those before and after */
     {
         static char                  text[20] = "Before";
         static dgx_ui_textbox_t      box;
@@ -352,10 +352,12 @@ int main(void)
         strcpy(text, "After");
         dgx_ui_text_written(&tree, i);
         dgx_ui_paint_changes(&tree, &paint, 10, collect, &told);
-        const dgx_ui_node_t *n    = dgx_ui_node(&tree, i);
-        bool                 seen = false;
+        const dgx_font_context_t ctx     = {.font = style.fonts[box.variant].font};
+        const int                letters = dgx_font_bounds(&ctx, "Before", NULL, NULL);
+        const dgx_ui_node_t     *n       = dgx_ui_node(&tree, i);
+        bool                     seen    = false;
         for (int k = 0; k < told.count; ++k)
-            seen |= told.at[k].x <= n->x && told.at[k].y <= n->y && told.at[k].x + told.at[k].w >= n->x + n->w && told.at[k].y + told.at[k].h >= n->y + n->h;
+            seen |= told.at[k].x <= n->x && told.at[k].x + told.at[k].w >= n->x + letters && told.at[k].y >= n->y && told.at[k].h >= ctx.font->y_bottom_max - ctx.font->y_offset_lowest;
         CHECK(told.count >= 1 && seen);
         done_one();
     }
