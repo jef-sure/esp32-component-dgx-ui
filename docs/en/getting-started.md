@@ -25,7 +25,7 @@ assumed: every part of the program is explained where it appears.
   240 on SPI.
 - A Sensirion SCD41 CO2 sensor on I2C. An SCD40 or an SCD43 does too: the commands are the same, they differ in
   accuracy and modes.
-- DGX 0.13.4 or a later 0.13. It comes by itself with dgx-ui.
+- DGX 0.13.5 or a later 0.13. It comes by itself with dgx-ui.
 - On the build machine, beside ESP-IDF: a C compiler of its own, the development files of FreeType, `pkg-config`,
   fontconfig and one of the faces DejaVu Sans, Liberation Sans, Noto Sans, FreeSans and Arial, of which DGX makes the
   program's fonts as it builds it. On Debian and Ubuntu:
@@ -62,7 +62,7 @@ dgx-ui and the driver of the sensor are both in the ESP Component Registry. In
 
 ```yaml
 dependencies:
-  jef-sure/dgx-ui: "^0.2.0"
+  jef-sure/dgx-ui: "^0.2.1"
   jef-sure/scd4x: "^0.3.0"
 ```
 

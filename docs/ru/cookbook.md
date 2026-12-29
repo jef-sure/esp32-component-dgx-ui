@@ -1084,11 +1084,11 @@ static int weather_show(dgx_ui_t *ui, int parent)
   файла, ничего из этого не попадает.
 - **При сборке программы отвергается**, словами и со строкой файла имён: ассет, которого DGX не сделал, палитра с
   непрозрачностью из PNG, картинка, которую облик виджета не рисует. Список — на странице инструмента,
-  [A picture of a file](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/tools/README.md#a-picture-of-a-file)
+  [A picture of a file](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/tools/README.md#a-picture-of-a-file)
   (на английском).
 - **Построитель страниц** сам берёт PNG: считает его цвета, предлагает глубину и записывает PNG рядом с `images.txt`,
   потребность и строку файла имён
-  ([editor/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/editor/README.md#a-picture-from-a-png-file),
+  ([editor/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/editor/README.md#a-picture-from-a-png-file),
   на английском).
 
 ## Значок с мягкими краями
@@ -1157,7 +1157,7 @@ static void icons_show(dgx_ui_t *ui, int parent)
   на 64 рисуется за 9,4 мс маской и за 9,1 мс картинкой в 16 бит; на 10-дюймовой P4 — за 2,1 и 1,8 мс.
 - **Построитель страниц** видит мягкие края PNG и предлагает маску в 4 бита для одного цвета и картинку в 16 бит для
   нескольких, а виджетам, которые её показывают, ставит этот облик
-  ([editor/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/editor/README.md#a-picture-from-a-png-file),
+  ([editor/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/editor/README.md#a-picture-from-a-png-file),
   на английском).
 
 ## Рамка из девяти картинок
@@ -2947,7 +2947,7 @@ static int made_page_load(const char *json, size_t len, void *memory, size_t siz
   и `page` пишутся в файле без выражения. Выражение — это C без пробелов.
 - **Без `NAMES`** имена превращаются в C по правилу, `"settings.volume"` становится `&settings.volume`, а то,
   чего у программы нет, находит компилятор. Правило и страница самого инструмента:
-  [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.0/tools/README.md).
+  [tools/README.md](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/tools/README.md).
 - **`HEADERS`** — заголовки программы, которые включает сделанный файл: те, что объявляют упомянутое в выражениях.
 - **Сколько это стоит**: только само дерево. На ESP32 программа с этой страницей, переведённой на C, на 7,5 КБ
   меньше той, что её загружает. Виджеты — константы во флеше, по 60 байт<!-- sizeof dgx_ui_widget_t -->; в ОЗУ лежат узлы, как у любого
@@ -4220,7 +4220,8 @@ static bool bands_frame(dgx_ui_t *ui, dgx_ui_paint_t *paint)
 - **Всё, что движется,** перед проходом ставится туда, где оно будет в момент `dgx_bands_shown_us()`, когда кадр увидят.
 - **Дисплей** — 16 или 24 бита, иначе `dgx_bands_start()` возвращает ошибку. `dgx_ui_run()` тогда пишет об этом в журнал и
   возвращает `false`: дисплей, созданный под полосы, при прямом рисовании рвёт картинку или не показывает ничего. Куски
-  занимают по 16 строк дисплея во внутренней памяти, от одного до трёх.
+  занимают по 16 строк дисплея во внутренней памяти, от одного до трёх: 123 КБ на дисплее DSI 800x1280 при 16 битах с
+  одним буфером кадра, где кусок копируется, пока рисуется следующий.
 - **Два буфера кадра** не рвут картинку и без полос, и прямое рисование даёт там больше кадров: полосы нужны, когда буфер один.
 - **Чего это стоит.** Около 14 КБ флеша на ESP32, почти всё — полосы и виртуальные экраны DGX, если их в программе ещё нет.
 - **Куски, нарисованные вручную,** с их временем, и страница, которая переходит с одного способа на другой, — пример

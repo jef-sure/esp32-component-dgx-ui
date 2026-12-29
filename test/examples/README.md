@@ -30,7 +30,7 @@ boards, which runs `dgx_ui_run()`:
 | **bands:** does `dgx_ui_run()` draw a page by the bands of DGX, its field `drawing`? | yes | |
 | **refused:** does it run nothing on a screen the bands cannot draw, one of 1 bit? | yes | |
 
-The first three answered on 2026-12-03 with dgx-ui 0.1.15 and boards 0.2.5, the last two on 2026-12-28 with DGX 0.13.4.
+The first three answered on 2026-12-03 with dgx-ui 0.1.15 and boards 0.2.5, the last two on 2026-12-29 with DGX 0.13.5.
 
 A header of the program given to `dgx_ui_names(x_names.txt HEADERS ...)` is not named `x_names.h`: that is the name of
 the header the call makes, which the made `.c` includes first.

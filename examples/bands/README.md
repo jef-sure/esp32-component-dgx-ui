@@ -47,12 +47,13 @@ Frames a second of this page, compiled with the settings of the example, ESP-IDF
 | The board | By bands | Straight |
 | --- | --- | --- |
 | CYD, ESP32, 320x240 on SPI at 40 MHz | 63 | 70, the waves flicker |
-| Guition JC8012P4A1C, ESP32-P4, 800x1280 on DSI at 58 scans a second, one frame buffer | 57 | 190, the picture tears |
+| Guition JC8012P4A1C, ESP32-P4, 800x1280 on DSI at 60 scans a second, one frame buffer | 60 | 190, the picture tears |
 | the same, two frame buffers, as jef-sure/boards makes it | 29 | 59 |
 
-- A piece has little time: for 58 frames a second on the P4 all the pieces of a frame are to be drawn and copied
-  between two scans. `CONFIG_COMPILER_OPTIMIZATION_PERF` is in `sdkconfig.defaults` for that; with the default, for the
-  debugger, the P4 gives 45 frames. The page writes the time of its slowest piece under the waves.
+- A piece has little time: for 60 frames a second on the P4 all the pieces of a frame are to be drawn between two
+  scans, each copied while the next one is drawn. `CONFIG_COMPILER_OPTIMIZATION_PERF` is in `sdkconfig.defaults` for
+  that: with it the pieces of this page take a quarter less time. The page writes the time of its slowest piece under
+  the waves.
 - A tree is led by `dgx_ui_paint()` or by `dgx_ui_paint_changes()`, not by both at once: when the switch turns, the whole
   page is drawn anew.
 - The fonts are made by DGX at build time of DejaVu Sans of the build machine:
