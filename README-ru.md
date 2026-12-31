@@ -154,6 +154,16 @@ void app_main(void)
 | ![Пример «Меню со страницами»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.1/docs/images/example-menu.png) | [Меню со страницами](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/menu/README.md): шесть кнопок с картинками; одна открывает вторую страницу, её кнопка < возвращает назад |
 | ![Пример «Полосы»](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.1/docs/images/example-bands.png) | [Полосы](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/bands/README.md): страница, где всё движется; она рисуется в памяти и отправляется полосами, без мерцания, а с одним буфером кадра и без разрывов |
 
+Четыре программы на Tcl, без своего кода на C ([Страницы на Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/docs/ru/tk.md)):
+
+![Пример tcl_aircon: синий регулятор на 22°, над ним температура в комнате; справа плитки Mode, Preset, Fan и Swing с иконками](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.1/docs/images/example-tcl_aircon.png)
+
+- [tcl_aircon](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/tcl_aircon/README.md) — пульт на картинке; он управляет сплит-кондиционером марки TCL по UART,
+  вместо его модуля Wi-Fi;
+- [tcl_hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/tcl_hello/README.md) — термостат одним скриптом, на теме оформления из dgx-ui; с него удобно начать;
+- [tcl_look](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/tcl_look/README.md) — тот же скрипт со своими цветами, стилями и шрифтом;
+- [tcl_page](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/tcl_page/README.md) — страница термостата нарисована в редакторе страниц, её логика в скрипте.
+
 Ещё три программы, каждая для CYD и для окна на компьютере:
 
 - [hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/hello/main/main.c) — надпись и число, которое раз в секунду присылает другая задача, шрифтами, которые

@@ -152,6 +152,16 @@ builds as it is: the page, its theme, its fonts and its program code.
 | ![The example Menu with pages](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.1/docs/images/example-menu.png) | [Menu with pages](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/menu/README.md): six image buttons; one opens a second page, and its < button goes back |
 | ![The example Bands](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.1/docs/images/example-bands.png) | [Bands](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/bands/README.md): a page in constant motion, drawn in memory and sent in bands: no flicker, and no tearing with one frame buffer |
 
+Four programs written in Tcl, with no C code of their own ([Pages in Tcl](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/docs/en/tk.md)):
+
+![The example tcl_aircon: a dial at 22° in blue, the room temperature over it; on the right the tiles Mode, Preset, Fan and Swing with their icons](https://raw.githubusercontent.com/jef-sure/esp32-component-dgx-ui/0.2.1/docs/images/example-tcl_aircon.png)
+
+- [tcl_aircon](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/tcl_aircon/README.md): the panel in the picture; it controls a split air conditioner of the brand
+  TCL over a UART, in place of its Wi-Fi module;
+- [tcl_hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/tcl_hello/README.md): a thermostat in one script, on the theme dgx-ui ships; the one to start with;
+- [tcl_look](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/tcl_look/README.md): the same script with its own colours, styles and font;
+- [tcl_page](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/tcl_page/README.md): the thermostat's page drawn in the page editor, its logic in a script.
+
 Three more programs, each for the CYD and for a window on a PC:
 
 - [hello](https://github.com/jef-sure/esp32-component-dgx-ui/blob/0.2.1/examples/hello/main/main.c): a label and a counter that another task sends once a second, in the fonts DGX
